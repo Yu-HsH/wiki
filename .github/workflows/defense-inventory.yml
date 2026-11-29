@@ -1,0 +1,74 @@
+name: Defense inventory isolated verification
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/defense-inventory.yml'
+      - 'server-proposals/defense-inventory-cap-20261130/**'
+      - 'scripts/verify-defense-inventory*.mjs'
+      - 'scripts/verify-s5-duel-v4-browser-ci.mjs'
+      - 'utils/defenseInventoryPolicy.js'
+      - 'components/wiki-race/race/ItemRewardActions.jsx'
+      - 'components/group-items-jungle/Phase2Panels.jsx'
+      - 'pages/DuelV4Page.jsx'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: defense-inventory-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  defense-cap:
+    name: 76-migration baseline, defense acquisition and real browser rewards
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      CI: 'true'
+      SUPABASE_TELEMETRY_DISABLED: '1'
+      DUEL_REMATCH_TARGET_RESET_REVIEW: '1'
+      DEFENSE_INVENTORY_REVIEW: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Stage the exact registered production rematch migration for this isolated stack
+        run: cp server-proposals/defense-inventory-cap-20261130/baseline/20261129150457_duel_v4_rematch_target_reset.sql supabase/migrations/
+      - name: Start disposable production-baseline Supabase
+        run: npx --no-install supabase start --yes --exclude vector
+      - name: Open admission for isolated test accounts
+        run: |
+          docker exec -i --user postgres supabase_db_wiki-packet13-r2-clean158 \
+            psql -Xw -U postgres -d postgres -v pr63_ci_database=postgres < scripts/open-pr63-ci-admission.psql
+      - name: Apply defense candidates and verify public RPC behavior, security and restoration
+        run: node scripts/verify-defense-inventory-ci.mjs
+      - name: Verify all existing pgTAP suites with the candidate
+        run: npx --no-install supabase test db --local
+      - name: Verify two-connection acquisition serialization
+        run: node scripts/verify-defense-inventory-contention.mjs
+      - name: Install isolated Chromium
+        run: npx --no-install playwright install --with-deps chromium
+      - name: Verify actual v4 and S5 gameplay, reward actions and rematches
+        run: node scripts/verify-s5-duel-v4-browser-ci.mjs
+      - name: Upload actual defense and browser evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: defense-inventory-evidence
+          path: |
+            test-results/defense-inventory/*.json
+            test-results/defense-inventory/*.log
+            test-results/s5-v4-browser/*.png
+            test-results/s5-v4-browser/*.json
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Destroy the disposable local database
+        if: always()
+        run: npx --no-install supabase stop --no-backup || true

@@ -16,6 +16,7 @@ import { repoRoot, runPsql } from "./supabase-runtime-common.mjs";
 import { itemRaceBrowserRuntime } from "./item-race-review-runtime.mjs";
 import { checkClockInRace, checkItemReadFailure, instrumentGroupAudio, recordStart,
   skipGroupIntro, verifyGroupAudio } from "./item-race-review-checks.mjs";
+import { verifyV4DefenseRewards, verifyS5DefenseRewards } from "./verify-defense-inventory-browser.mjs";
 import { verifyS5LiveRecovery } from "./verify-s5-live-recovery-check.mjs";
 import { createS5SustainedLifecycleHost, installS5SustainedTransport, summarizeS5SustainedFailure,
   verifyS5GameLifecyclePreflight, verifyS5SustainedPlay } from "./verify-s5-sustained-play-check.mjs";
@@ -797,6 +798,10 @@ async function groupRound(count) {
     }
     log("S5 actual 320/360/390/430px mobile viewport + F5 layout");
   }
+  if (process.env.DEFENSE_INVENTORY_REVIEW === "1" && count === 3 && !sustained) {
+    await verifyS5DefenseRewards({room,session,agent:agents[0],binding,sql,engineSql,rpc,directory,waitFor});
+    log("S5 actual pending defense replacement, legacy excess and discard");
+  }
   if (sustained) {
     await verifyS5GameLifecyclePreflight({agent:agents[0],room,session,apiUrl:env.API_URL});
     await verifyS5SustainedPlay({ agents, room, session, apiUrl:env.API_URL, directory, localReview,
@@ -870,6 +875,10 @@ async function duelRound() {
     "duel v4 actual UI start",70,400);
   for(const a of agents) await a.page.locator(".duel-v4-document").waitFor({state:"visible",timeout:30000});
   log("duel v4 actual UI start, document and two-slot inventory dock");
+  if (process.env.DEFENSE_INVENTORY_REVIEW === "1") {
+    await verifyV4DefenseRewards({room,agent:agents[0],sql,rpc,directory,waitFor});
+    log("v4 actual pending defense replacement, legacy excess and discard");
+  }
   sql(`update duel_v4.grants set item_id='ink' where room_id=${quote(room)} and user_id=${quote(members[0].id)} and slot=1;
        update duel_v4.grants set item_id='parry' where room_id=${quote(room)} and user_id=${quote(members[1].id)} and slot=1;`);
   await host.reload({waitUntil:"domcontentloaded"});

@@ -50,6 +50,8 @@
 .item-race-bookmark { margin: 0 .5rem .2rem auto; display: block; font-size: .75rem; min-height: 34px; }
 .item-race-reward { display: flex; align-items: center; flex-wrap: wrap; gap: .45rem; }
 .item-race-reward .s5-final-slot-icon { width: 46px; height: 46px; }
+.item-race-reward-actions { display: flex; align-items: center; flex-wrap: wrap; gap: .45rem; }
+.item-race-reward-rule { flex-basis: 100%; margin: .25rem 0; font-size: .85rem; }
 .wr-race .wr-race-hud:has(> .item-race-utility) { flex-wrap: wrap; position: sticky; top: 0; }
 .item-race-utility {
   display: flex; flex-wrap: wrap; flex-basis: 100%; min-width: 0; grid-area: utility;
