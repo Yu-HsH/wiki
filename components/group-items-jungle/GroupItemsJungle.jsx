@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import WikiViewer from "./S5WikiViewer.jsx";
 import { normalizeTitle } from "../../services/wikiService.js";
-import { itemRaceFailure, itemRaceFailureMessage } from "../../services/itemRaceRecovery.js";
+import { createItemRaceReader, itemRaceFailure, itemRaceFailureMessage } from "../../services/itemRaceRecovery.js";
 import { HudArrow, HudBrand, HudDoc, HudStat, RaceFrame, RaceHud } from "./S5RaceParts.jsx";
 import PlaytestItemsHud from "../group-items-playtest/PlaytestItemsHud.jsx";
 import ItemImpactEffect from "../group-items-playtest/ItemImpactEffect.jsx";
@@ -55,7 +55,7 @@ function supplyDeadline(startedAt, supply) {
   return nextRound === 0 ? startedAt : startedAt + (20 + (nextRound - 1) * 25) * 1000;
 }
 
-function PlayingGroup({ scope, transport, journal, makeRequestId, loadDocument, prepareLink, target, warningWindowMs, refreshMs, onPulse, subscribe, itemPresentation, kionDock, players = [], roomRoster, matchClock, roomActions, explorationHints, gameAudioRoute, audioControls, lifecycle, enteredFromLobby, connectionFailure, onAuthFailure, onRoomRefresh, onItemReady }) {
+function PlayingGroup({ scope, transport, journal, makeRequestId, loadDocument, prepareLink, startTitle, target, warningWindowMs, refreshMs, onPulse, subscribe, itemPresentation, kionDock, players = [], roomRoster, matchClock, roomActions, explorationHints, gameAudioRoute, audioControls, lifecycle, enteredFromLobby, connectionFailure, onAuthFailure, onRoomRefresh, onItemReady }) {
   const product = isProductS4Scope(scope);
   const s5 = isS5Scope(scope);
   const [moveMotion, approveMoveMotion] = useRaceMotion();
@@ -113,10 +113,9 @@ function PlayingGroup({ scope, transport, journal, makeRequestId, loadDocument, 
   useEffect(() => {
     const session = createGroupItemsSession({ scope, transport, journal, makeRequestId });
     const presentation = createS25InkPresentation({ useReactionClock: s5 });
+    const lifetime = new AbortController();
     let alive = true;
-    let refreshing = false;
-    let queued = false;
-    let queuedRecovery = false;
+    let needsRecovery = true;
     let streamConnected = !subscribe;
     let failed = false;
     let recoveringRead = false;
@@ -148,7 +147,7 @@ function PlayingGroup({ scope, transport, journal, makeRequestId, loadDocument, 
         if (next !== deadline) {
           clearTimeout(deadlineTimer);
           deadline = next;
-          if (Number.isFinite(next)) deadlineTimer = setTimeout(()=>void refresh(),
+          if (Number.isFinite(next)) deadlineTimer = setTimeout(()=>void refresh(false, { trailing:true }),
             Math.max(0,next-(self.warningNow??frame.now)+80));
         }
       }
@@ -196,6 +195,7 @@ function PlayingGroup({ scope, transport, journal, makeRequestId, loadDocument, 
     function stop(error) {
       if (!alive) return;
       failed = true;
+      lifetime.abort();
       itemPaused.current = true;
       onItemReady?.(scope, false);
       itemPresentation?.stop?.();
@@ -208,34 +208,32 @@ function PlayingGroup({ scope, transport, journal, makeRequestId, loadDocument, 
       setTrapChoices(null);
       setFailure(error?.message ?? "SESSION_UNAVAILABLE");
     }
-    async function refresh(recovering=false) {
-      if (!alive || failed) return;
-      if (refreshing) {
-        if (product) { queued=true; queuedRecovery ||= recovering; }
-        return;
+    const readState = createItemRaceReader(async signal => {
+      const recovering = needsRecovery || recoveringRead;
+      needsRecovery = false;
+      const restored = recovering ? await session.recover({ signal }) : null;
+      const state = recovering ? session.snapshot() : await session.refresh({ signal });
+      if (!alive) return;
+      presentation.accept(state.presentation,{ recovering });
+      if (recovering && product) {
+        itemPresentation?.recover?.(state);
+        resultCursor = state.presentation.recipientEventSeq ?? 0n;
+        shownResult = null;
+        setLiveCue(null);
       }
-      refreshing = true;
-      recovering ||= recoveringRead;
-      try {
-        const restored = recovering ? await session.recover() : null;
-        const state = recovering ? session.snapshot() : await session.refresh();
-        if (!alive) return;
-        presentation.accept(state.presentation,{ recovering });
-        if (recovering && product) {
-          itemPresentation?.recover?.(state);
-          resultCursor = state.presentation.recipientEventSeq ?? 0n;
-          shownResult = null;
-          setLiveCue(null);
-        }
-        recoveringRead = false;
-        if (streamConnected) reportItemConnection(null);
-        if (restored?.some(Boolean)) {
-          const observed = restored.filter(Boolean);
-          for (const receipt of observed) seenReceipts.current.add(receipt.receiptId);
-          setLastReceipt(observed.at(-1));
-        }
-        draw();
-      } catch (error) {
+      recoveringRead = false;
+      if (streamConnected) reportItemConnection(null);
+      if (restored?.some(Boolean)) {
+        const observed = restored.filter(Boolean);
+        for (const receipt of observed) seenReceipts.current.add(receipt.receiptId);
+        setLastReceipt(observed.at(-1));
+      }
+      draw();
+    }, lifetime.signal, {
+      // Recovery may include several receipt reads. The adapter times each RPC
+      // separately; a slow state response must not consume a receipt's budget.
+      timeoutMs:0,
+      onError(error) {
         const reason = itemRaceFailure(error);
         if (product && alive && !isScopeFailure(error)) {
           recoveringRead = true;
@@ -244,21 +242,19 @@ function PlayingGroup({ scope, transport, journal, makeRequestId, loadDocument, 
           reportItemConnection(reason);
           if (reason.kind === "auth") void onAuthFailure?.(scope.actorId);
         } else stop(error);
-      } finally {
-        refreshing = false;
-        if (queued) {
-          const recover = queuedRecovery;
-          queued=false; queuedRecovery=false;
-          void refresh(recover);
-        }
-      }
+      },
+    });
+    function refresh(recovering=false, { trailing=false } = {}) {
+      if (!alive || failed) return Promise.resolve(undefined);
+      needsRecovery ||= recovering;
+      return readState({ trailing:product && trailing });
     }
     void refresh(true);
     const render = setInterval(draw,50);
     const poll = Number.isFinite(refreshMs) && refreshMs>0 ? setInterval(()=>void refresh(),refreshMs) : null;
-    const unsubscribe = subscribe?.((recovering,connected)=>{
+    const unsubscribe = subscribe?.((recovering,connected,trailing=false)=>{
       streamConnected = connected;
-      if (connected) void refresh(recovering);
+      if (connected) void refresh(recovering, { trailing });
       else {
         clearTimeout(deadlineTimer);
         deadline = null;
@@ -267,7 +263,7 @@ function PlayingGroup({ scope, transport, journal, makeRequestId, loadDocument, 
         reportItemConnection({ kind:"connection" });
       }
     });
-    return () => { alive=false; itemPresentation?.stop?.(); session.close(); active.current=null; clearInterval(render); clearInterval(poll); clearTimeout(pulseTimer); clearTimeout(deadlineTimer); unsubscribe?.(); };
+    return () => { alive=false; lifetime.abort(); itemPresentation?.stop?.(); session.close(); active.current=null; clearInterval(render); clearInterval(poll); clearTimeout(pulseTimer); clearTimeout(deadlineTimer); unsubscribe?.(); };
   },[scope,transport,journal,makeRequestId,refreshMs,onPulse,subscribe,itemPresentation,product,s5,finalAssets,startedAt,deadlineAt,onAuthFailure,onItemReady,reportItemConnection]);
 
   const pageId = view?.self?.currentPageId;
@@ -292,7 +288,7 @@ function PlayingGroup({ scope, transport, journal, makeRequestId, loadDocument, 
       if (reason.kind === "stale-document" && product) {
         setDocumentFailure(reason.kind);
         const entry = active.current;
-        await entry?.refresh();
+        await entry?.refresh(false, { trailing:true });
         if (abort.signal.aborted || !entry || active.current !== entry) return;
         const current = entry.session.snapshot()?.self;
         if (current?.progressVersion !== progressVersion || current?.currentSnapshotId !== snapshotId) return;
@@ -367,7 +363,7 @@ function PlayingGroup({ scope, transport, journal, makeRequestId, loadDocument, 
       if (operation === "trap_options" && receipt?.code === "TRAP_OPTIONS") {
         setTrapChoices({ input, options:receipt.options });
       }
-      void entry.refresh();
+      void entry.refresh(false, { trailing:true });
     }).catch(error=>{
       if (active.current !== entry) return;
       const reason = itemRaceFailure(error);
@@ -440,8 +436,10 @@ function PlayingGroup({ scope, transport, journal, makeRequestId, loadDocument, 
   };
   return <div className="group-items-jungle">
     <RaceFrame mode="group" label="그룹 아이템 경기" motion={moveMotion}>
-      {view && <ItemRaceStart matchKey={scope.sessionId} startedAt={lifecycle?.started_at}
-        now={view.now} enteredFromLobby={enteredFromLobby} />}
+      <ItemRaceStart matchKey={scope.sessionId} startedAt={lifecycle?.started_at}
+        now={view?.now} enteredFromLobby={enteredFromLobby}
+        documentReady={Boolean(article)} documentError={documentFailure || disconnected}
+        startTitle={startTitle ?? article?.title} targetTitle={target?.title} />
       <RaceHud>
         <HudBrand mode="그룹 아이템전"/>
         <div className="product-item-race-course">

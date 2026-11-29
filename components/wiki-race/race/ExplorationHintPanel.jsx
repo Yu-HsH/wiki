@@ -3,7 +3,7 @@ import { useAuth } from "../../../authContext.jsx";
 import { getExplorationHints } from "../../../services/explorationHintService.js";
 import { checkItemRaceSession } from "../../../services/itemModeEntryService.js";
 import { itemRaceFailure } from "../../../services/itemRaceRecovery.js";
-import "./explorationHintPanel.css";
+import ExplorationHintPanelView from "./ExplorationHintPanelView.jsx";
 
 function readSeenTitles(key) {
   try {
@@ -20,6 +20,8 @@ function HintPanel({ mode, roomId, actorId, seenKey }) {
   const [open, setOpen] = useState(false);
   const [visible, setVisible] = useState(() => !document.hidden);
   const [seen, setSeen] = useState(() => readSeenTitles(seenKey));
+  const [clock, setClock] = useState(() => Date.now());
+  const syncedAt = useRef(Date.now());
   const retry = useRef(null);
 
   useEffect(() => {
@@ -35,6 +37,8 @@ function HintPanel({ mode, roomId, actorId, seenKey }) {
       try {
         const data = await getExplorationHints(mode, roomId, signal);
         if (lifetime.signal.aborted) return;
+        syncedAt.current = Date.now();
+        setClock(syncedAt.current);
         setHints(data);
         setFailure(null);
         const timeUntilNext = Date.parse(data?.nextAt) - Date.parse(data?.serverNow);
@@ -68,6 +72,12 @@ function HintPanel({ mode, roomId, actorId, seenKey }) {
   }, [actorId, mode, roomId]);
 
   useEffect(() => {
+    if (!visible || !hints?.nextAt) return undefined;
+    const timer = window.setInterval(() => setClock(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [visible, hints?.nextAt]);
+
+  useEffect(() => {
     if (!open || !visible || document.hidden || failure === "denied" || !hints?.titles.some(title => !seen.has(title))) return;
     const next = new Set([...seen, ...hints.titles]);
     setSeen(next);
@@ -81,23 +91,10 @@ function HintPanel({ mode, roomId, actorId, seenKey }) {
     : failure === "denied" ? "이 경기의 힌트를 볼 권한을 확인할 수 없어요."
     : failure ? "힌트를 불러오지 못했어요." : undefined;
 
-  return <aside className="wr-exploration-hints" aria-label="탐험 힌트">
-    <details onToggle={event => setOpen(event.currentTarget.open)}>
-      <summary>탐험 힌트{" "}
-        <span aria-live="polite" aria-atomic="true">{unread > 0
-          ? <strong className="wr-exploration-hints__new">새 힌트 {unread}개</strong>
-          : titles.length > 0 && `${titles.length}개`}</span>
-      </summary>
-      <div className="wr-exploration-hints__body">
-        {message && <p role="status">{message} <button type="button" className="wr-race-btn"
-          onClick={() => void retry.current?.()}>다시 확인</button></p>}
-        {titles.length > 0 ? <ul>{titles.map(title => <li key={title}>{title}</li>)}</ul>
-          : !message && <p role="status">{hints
-            ? "경기 시작 5분 뒤부터 목표 문서로 이어지는 문서명이 공개돼요."
-            : "탐험 힌트를 확인하는 중이에요."}</p>}
-      </div>
-    </details>
-  </aside>;
+  const remaining = failure ? NaN : Date.parse(hints?.nextAt) - Date.parse(hints?.serverNow) - Math.max(0, clock - syncedAt.current);
+  return <ExplorationHintPanelView titles={titles} unread={unread} message={message} loaded={Boolean(hints)}
+    nextSeconds={Number.isFinite(remaining) ? Math.max(0, Math.ceil(remaining / 1000)) : null}
+    onOpenChange={setOpen} onRetry={() => void retry.current?.()} />;
 }
 
 export default function ExplorationHintPanel({ mode, roomId }) {

@@ -8,6 +8,8 @@ const noticeMs = 4800;
 export const effectTime = value => value === 'infinity' ? Infinity : Date.parse(value);
 export const activeV4Effects = (effects, now) => (effects ?? []).filter(effect =>
   effectTime(effect.startsAt) <= now && now < effectTime(effect.expiresAt));
+export const activeV4Search = (search, now) => search && Number.isFinite(now) &&
+  (search.draft === true && search.expiresAt == null || effectTime(search.expiresAt) > now) ? search : null;
 
 export function appendDuelV4Notice(previous, notice, now) {
   const settled = notice.settlesItem && previous.find(entry => entry.pendingItem === notice.settlesItem && entry.until > now);

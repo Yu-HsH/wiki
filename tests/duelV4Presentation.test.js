@@ -1,10 +1,20 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { activeV4Effects, appendDuelV4Notice, createDuelV4Presentation, duelV4AttackFeedback } from '../services/duelV4Presentation.js';
+import { activeV4Effects, activeV4Search, appendDuelV4Notice, createDuelV4Presentation, duelV4AttackFeedback } from '../services/duelV4Presentation.js';
 
 const stamp = offset => new Date(Date.UTC(2026, 10, 25) + offset).toISOString();
 const projection = (offset, extra = {}) => ({ version: offset, serverTime: stamp(offset), warnings: [], attackResults: [], effects: [], inventory: [], players: [], ...extra });
 const attack = (id, outcome, offset, item = 'ink') => ({ id, outcome, item_id: item, actor_id: 'A', target_id: 'B', resolved_at: stamp(offset) });
+
+test('v4 search expires at its server deadline even while the next state read is delayed', () => {
+  const search={id:'search',draft:false,expiresAt:stamp(15000),lastResult:{query:'문서',count:2}};
+  assert.equal(activeV4Search(search,Date.parse(stamp(14999))),search);
+  assert.equal(activeV4Search(search,Date.parse(stamp(15000))),null);
+  assert.equal(activeV4Search(search,Date.parse(stamp(22000))),null);
+  const draft={id:'draft',draft:true,expiresAt:null};
+  assert.equal(activeV4Search(draft,Date.parse(stamp(22000))),draft,'opening an unused search does not start its timer');
+  assert.equal(activeV4Search(null,Date.parse(stamp(22000))),null);
+});
 
 function capture() {
   const audio = [];
@@ -78,7 +88,7 @@ test('v4 connects its accepted self-use receipts to the selected S5 motions and 
     ['SHIELD_ACTIVE', 'shield-activate', 'edit_protection/activate'], ['BOOKMARK_SAVED', 'bookmark-save', 'path_bookmark/save'],
     ['BOOKMARK_RETURNED', 'bookmark-return', 'path_bookmark/return'], ['UNDONE', 'undo', 'rollback/use'],
     ['EFFECT_CLEARED', 'correction', 'emergency_correction/success'], ['LINK_INDEX_OPEN', 'links', 'links_only/reveal'],
-    ['ITEM_ENHANCED', 'enhancement', 'enhance_scroll/apply'], ['ITEM_WEAKENED', 'weakening', 'weakening_curse/apply'],
+    ['ITEM_ENHANCED', 'enhancement', 'enhance_scroll/apply'],
     ['THUNDER_SELF_STUN', 'thunder-self', 'thunder_judgment/self'], ['THIEF_STOLEN', 'thief-steal', 'thief_hand/steal'],
     ['THIEF_EMPTY', 'thief-empty', 'thief_hand/empty'], ['TRAP_INSTALLED', 'trap-install', null],
     ['TRAP_ARRIVAL', 'trap-hit', 'surprise_box/hit'], ['CANNON_LANDED', 'cannon-fire', 'dimension_cannon/fire'],
@@ -140,6 +150,16 @@ test('v4 plays curse impact once from a recipient event, independent of roulette
   observe(1300, projection(1300, { itemFeedback:[observedHit], rouletteSupplyWeakened:true }));
   observe(1400, projection(1400, { itemFeedback:[observedHit] }));
   assert.deepEqual(audio, ['weakening_curse/apply']);
+});
+
+test('v4 confirms a sent curse without replaying the recipient impact on the sender', () => {
+  const { presenter, notices, audio } = capture();
+  presenter.receipt({ id:'curse-sent', operation:'item', itemId:'weakening' }, { code:'ITEM_WEAKENED' });
+  assert.equal(presenter.scene(),null);
+  assert.deepEqual(audio,[]);
+  assert.match(notices[0].text,/상대 아이템 약화/);
+  presenter.receipt({ id:'curse-sent', operation:'item', itemId:'weakening' }, { code:'ITEM_WEAKENED' });
+  assert.equal(notices.length,1);
 });
 
 test('v4 keeps a newly delivered result readable after a delayed poll without replaying the scene or sound', () => {

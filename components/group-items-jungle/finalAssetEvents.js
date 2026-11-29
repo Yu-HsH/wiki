@@ -61,7 +61,8 @@ export function finalReceiptSignal(receipt,warningItem) {
       ? signal('search','document_find/scan') : null;
     case 'link_index': return code==='LINK_INDEX_ACTIVE' ? signal('links','links_only/reveal') : null;
     case 'enhancement': return code==='ENHANCEMENT_ACTIVE' ? signal('enhancement','enhance_scroll/apply') : null;
-    case 'weakening': return code==='WEAKENING_APPLIED' ? signal('weakening','weakening_curse/apply') : null;
+    case 'weakening': return code==='WEAKENING_APPLIED'
+      ? { notice:true,direction:'outbound',label:'상대에게 약화저주를 적용했어요.' } : null;
     case 'thunder': return ['THUNDER_SELF_PENALTY','THUNDER_SELF_STUN'].includes(code)
       ? signal('thunder-self','thunder_judgment/self') : null;
     case 'thief':

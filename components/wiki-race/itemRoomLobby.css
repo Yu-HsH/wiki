@@ -1,0 +1,62 @@
+/* Item rooms reserve a reaction slot beside each participant, not a shared strip. */
+.item-room-kion-slot { display: flex; align-items: center; justify-content: center; min-width: 0; pointer-events: none; }
+.item-room-duel .wr-duel-player:not(.wr-duel-player--empty) {
+  display: grid; grid-template-columns: minmax(0, 1fr) 132px;
+  grid-template-areas: "tags tags" "profile emote" "status status";
+  align-items: center; justify-items: center; gap: 8px 12px;
+}
+.item-room-duel .wr-duel-player > .pcard { grid-area: profile; min-width: 0; width: 100%; }
+.item-room-duel .wr-duel-player > .wr-duel-player-tags { grid-area: tags; }
+.item-room-duel .wr-duel-player > .wr-status { grid-area: status; }
+.item-room-duel .item-room-kion-slot { grid-area: emote; min-height: 140px; }
+.item-room-duel .s5-kion-lobby-controls { padding-top: 10px; }
+.wr-room--group .wr-group-layout:has(> .s5-lobby-candidates) { grid-template-columns: minmax(0, .85fr) minmax(0, 1.25fr); align-items: start; }
+.wr-room--group .wr-group-layout:has(> .s5-lobby-candidates) > aside { min-width: 0; }
+.wr-room--group .s5-lobby-candidates .wr-course { padding: 16px; gap: 12px; }
+.wr-room--group .s5-lobby-candidates .wr-course > p { margin: 0; font-size: 13px; line-height: 1.7; }
+.wr-room--group .s5-lobby-candidates .wr-target-search { gap: 8px; }
+.wr-room--group .s5-lobby-candidates .wr-search-field { min-height: 44px; }
+.wr-room--group .s5-lobby-candidates .wr-search-field input { font-size: 14px; }
+.wr-room--group .s5-lobby-ready { border-top: 1px solid #d6c7a7; padding-top: 12px; }
+.wr-room--group .s5-lobby-ready p { font-size: 13px; line-height: 1.6; }
+.wr-room--group .item-room-party .wr-party-head { padding-bottom: 10px; border-bottom: 1px solid #d6c7a7; }
+.wr-room--group .item-room-party .wr-party-count { font-size: 36px; }
+.wr-room--group .item-room-party .wr-roster { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.wr-room--group .item-room-party .wr-roster:has(> .wr-roster-row:nth-child(5)) { max-block-size: min(60dvh, 40rem); overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; padding-inline-end: 4px; }
+.wr-room--group .item-room-party .wr-roster-row {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto 112px;
+  grid-template-areas: "profile status emote";
+  align-items: center; gap: 10px; min-height: 132px; padding: 10px 12px;
+}
+.wr-room--group .item-room-party .wr-roster-row > .pcard { grid-area: profile; width: 100%; min-width: 0; flex-basis: auto; padding: 0; }
+.wr-room--group .item-room-party .pcard-name-row { padding: 0; gap: 4px; }
+.wr-room--group .item-room-party .pcard-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; }
+.wr-room--group .item-room-party .pcard-title { overflow-wrap: break-word; }
+.wr-room--group .item-room-party .wr-roster-row > .wr-status { grid-area: status; position: static; white-space: nowrap; }
+.wr-room--group .item-room-party .item-room-kion-slot { grid-area: emote; min-height: 112px; }
+.wr-room--group .item-room-party .s5-kion-reaction .wr-kion-sticker { --wr-kion-size: 96px !important; }
+@media (min-width: 761px) and (max-width: 1050px) {
+  .wr-room--group .wr-group-layout:has(> .s5-lobby-candidates) { grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); gap: 12px; }
+  .wr-room--group .item-room-party .wr-roster-row { grid-template-columns: minmax(0, 1fr) 96px; grid-template-areas: "profile emote" "status emote"; gap: 3px 8px; }
+  .wr-room--group .item-room-party .wr-roster-row > .wr-status { justify-self: start; }
+  .item-room-duel .wr-duel-player:not(.wr-duel-player--empty) { grid-template-columns: minmax(0, 1fr) 100px; gap: 8px; padding: 14px; }
+  .item-room-duel .s5-kion-reaction .wr-kion-sticker { --wr-kion-size: 96px !important; }
+}
+@media (max-width: 760px) {
+  .wr-room--group .wr-group-layout:has(> .s5-lobby-candidates) { display: flex; flex-direction: column; }
+  .wr-room--group .wr-group-layout:has(> .s5-lobby-candidates) > aside { width: 100%; order: 0; }
+  .wr-room--group .wr-group-layout > .wr-group-main.s5-lobby-candidates { order: 1; }
+  .wr-room--group .item-room-party .wr-party-count { font-size: 30px; }
+  .wr-room--group .item-room-party .wr-party-ready { display: block; font-size: 12px; }
+  .wr-room--group .item-room-party .wr-roster:not(.is-collapsed) { display: grid; }
+  .wr-room--group .item-room-party .wr-roster-row { grid-template-columns: minmax(0, 1fr) 92px; grid-template-areas: "profile emote" "status emote"; min-height: 116px; gap: 3px 8px; padding: 8px 10px; }
+  .wr-room--group .item-room-party .wr-roster-row > .wr-status { justify-self: start; }
+  .wr-room--group .item-room-party .item-room-kion-slot { min-height: 100px; }
+  .wr-room--group .item-room-party .s5-kion-reaction .wr-kion-sticker { --wr-kion-size: 84px !important; }
+  .wr-room--duel .item-room-duel .wr-duel-players { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .wr-room--duel .item-room-duel .wr-duel-center { padding: 2px; }
+  .item-room-duel .wr-duel-player:not(.wr-duel-player--empty) { grid-template-columns: minmax(0, 1fr) 112px; grid-template-areas: "tags emote" "profile emote" "status emote"; gap: 4px 8px; padding: 12px; justify-items: start; }
+  .item-room-duel .wr-duel-player > .pcard { max-width: 100%; }
+  .item-room-duel .item-room-kion-slot { min-height: 116px; }
+  .item-room-duel .s5-kion-reaction .wr-kion-sticker { --wr-kion-size: 96px !important; }
+}

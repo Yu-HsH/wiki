@@ -15,7 +15,15 @@ on:
       - 'components/group-items-jungle/**'
       - 'scripts/verify-s5-duel-v4-browser-ci.mjs'
       - 'scripts/open-pr63-ci-admission.psql'
+      - 'docs/ops/sql/s5_presence_contention.review.sql'
+      - 'docs/ops/sql/s5_presence_contention.verify.sql'
   workflow_dispatch:
+    inputs:
+      validate_presence_review:
+        description: 'Validate the presence SQL review in disposable local Docker only'
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   contents: read
@@ -51,6 +59,26 @@ jobs:
         run: |
           docker exec -i --user postgres supabase_db_wiki-packet13-r2-clean158 \
             psql -Xw -U postgres -d postgres -v pr63_ci_database=postgres < scripts/open-pr63-ci-admission.psql
+      # This unapplied SQL candidate is tested only by explicit manual selection
+      # or the named review PR. Other PRs retain the migration-only database.
+      - name: Apply the selected presence SQL review to disposable Docker
+        if: >-
+          (github.event_name == 'workflow_dispatch' && inputs.validate_presence_review) ||
+          (github.event_name == 'pull_request' && github.head_ref == 'codex/wiki-race-playtest-followup-20261129')
+        run: |
+          docker exec -i --user postgres supabase_db_wiki-packet13-r2-clean158 \
+            psql -Xw -U postgres -d postgres --single-transaction -v ON_ERROR_STOP=1 -f - \
+            < docs/ops/sql/s5_presence_contention.review.sql
+      - name: Verify presence regression in the same disposable Docker database
+        if: >-
+          (github.event_name == 'workflow_dispatch' && inputs.validate_presence_review) ||
+          (github.event_name == 'pull_request' && github.head_ref == 'codex/wiki-race-playtest-followup-20261129')
+        run: |
+          docker exec -i --user postgres \
+            --env PGOPTIONS='-c app.s5_presence_review=local-only -c plpgsql.check_asserts=on' \
+            supabase_db_wiki-packet13-r2-clean158 \
+            psql -Xw -U postgres -d postgres -v ON_ERROR_STOP=1 -f - \
+            < docs/ops/sql/s5_presence_contention.verify.sql
       - name: Run every local pgTAP suite including S5 and duel v4
         run: npx --no-install supabase test db --local
       - name: Verify a rolled-back clock rejection left a diagnostic in local Postgres logs

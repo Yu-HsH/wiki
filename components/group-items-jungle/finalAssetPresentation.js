@@ -20,6 +20,10 @@ export function createFinalAssetPresentation(fallback,getAudio,now=()=>performan
   }
   function emit(key,signal) {
     if (!signal) return;
+    if (signal.notice) {
+      notices=[...notices.filter(notice=>notice.key!==key), {key,label:signal.label,until:now()+4200}];
+      return;
+    }
     if (signal.kind) {
       currentScenes();
       scenes=[...scenes.filter(scene=>scene.key!==key), {

@@ -44,7 +44,7 @@ export default function ScheduledItemCountdown({ roomId, startsAt, serverObserve
       scheduledElapsedMs:introOffset,
       motionEligible:introOffset < introMs,
     })}</div> : <>
-      <CountdownJournal value={tick ?? "…"} startTitle={startTitle} targetTitle={targetTitle} sequence />
+      <CountdownJournal value={tick ?? "출발 준비"} startTitle={startTitle} targetTitle={targetTitle} sequence />
       {reached && <p className="item-race-start-check">서버 시작 신호를 확인하고 있어요.</p>}
     </>}
   </div>;

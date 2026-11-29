@@ -1,4 +1,5 @@
-import React, { useEffect, useId, useRef, useState } from "react";
+import React, { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import "./KionEmotes.css";
 
 /** Shared sticker renderer. If a WebP is missing, never show a broken image. */
@@ -26,17 +27,62 @@ export function KionEmoteBubble({ preset, stale = false, className = "" }) {
 }
 
 /** Accessible standalone picker for future lobby, race and result contexts. */
-export function KionEmotePicker({ presets, onSend, disabled = false, label = "감정표현" }) {
+export function KionEmotePicker({ presets, onSend, disabled = false, label = "감정표현", portal = false }) {
   const [open, setOpen] = useState(false);
   const [direction, setDirection] = useState("above");
+  const [position, setPosition] = useState(null);
   const root = useRef(null);
   const trigger = useRef(null);
+  const panel = useRef(null);
   const panelId = useId();
+
+  useEffect(() => { if (disabled) setOpen(false); }, [disabled]);
+
+  useLayoutEffect(() => {
+    if (!open || disabled || !portal) return undefined;
+    const place = () => {
+      if (!trigger.current || !panel.current) return;
+      const rect = trigger.current.getBoundingClientRect();
+      const width = document.documentElement.clientWidth;
+      const height = window.innerHeight;
+      if (rect.bottom < 0 || rect.top > height) { setOpen(false); return; }
+      const margin = 12;
+      const gap = 8;
+      // On short race viewports, scroll the picker rather than cover item/parry controls.
+      const hudBottom = trigger.current.closest(".s5-kion-floating")
+        ? document.querySelector(".wr-race-hud")?.getBoundingClientRect().bottom ?? 0 : 0;
+      const safeTop = Math.max(margin, hudBottom ? hudBottom + gap : margin);
+      const above = Math.max(0, rect.top - safeTop - gap);
+      const below = Math.max(0, height - rect.bottom - margin - gap);
+      const nextDirection = below >= 410 || below >= above ? "below" : "above";
+      const maxHeight = Math.min(440, nextDirection === "below" ? below : above);
+      const panelWidth = Math.min(352, width - margin * 2);
+      const panelHeight = Math.min(panel.current.scrollHeight + 2, maxHeight);
+      const next = {
+        width: panelWidth,
+        maxHeight,
+        left: Math.max(margin, Math.min(rect.right - panelWidth, width - panelWidth - margin)),
+        top: nextDirection === "below" ? rect.bottom + gap : Math.max(safeTop, rect.top - gap - panelHeight),
+      };
+      setDirection(nextDirection);
+      setPosition(previous => previous && Object.keys(next).every(key => previous[key] === next[key]) ? previous : next);
+    };
+    place();
+    const observer = new ResizeObserver(place);
+    if (panel.current) observer.observe(panel.current);
+    window.addEventListener("resize", place);
+    window.addEventListener("scroll", place, true);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", place);
+      window.removeEventListener("scroll", place, true);
+    };
+  }, [open, disabled, portal]);
 
   useEffect(() => {
     if (!open) return undefined;
     const onOutside = (event) => {
-      if (!root.current?.contains(event.target)) setOpen(false);
+      if (!root.current?.contains(event.target) && !panel.current?.contains(event.target)) setOpen(false);
     };
     const onEscape = (event) => {
       if (event.key !== "Escape") return;
@@ -56,6 +102,7 @@ export function KionEmotePicker({ presets, onSend, disabled = false, label = "�
     // of the viewport must open below rather than escape the screen.
     const top = trigger.current?.getBoundingClientRect().top ?? 0;
     setDirection(top < Math.min(window.innerHeight * 0.55, 420) ? "below" : "above");
+    setPosition(null);
     setOpen((wasOpen) => !wasOpen);
   };
 
@@ -65,6 +112,25 @@ export function KionEmotePicker({ presets, onSend, disabled = false, label = "�
     trigger.current?.focus();
   };
 
+  const picker = open && !disabled && (
+    <div ref={panel} id={panelId} role="group" aria-label="키온 감정표현 선택" data-position={direction}
+      className={"wr-kion-picker__panel" + (portal ? " wr-kion-picker__panel--floating" : "")}
+      style={portal ? { ...position, visibility: position ? "visible" : "hidden" } : undefined}>
+      {portal && <div className="wr-kion-picker__heading"><strong>키온 감정표현</strong>
+        <button type="button" aria-label="감정표현 선택 닫기" onClick={() => { setOpen(false); trigger.current?.focus(); }}>×</button>
+      </div>}
+      <div className="wr-kion-picker__grid">
+        {(presets || []).map((preset) => (
+          <button type="button" key={preset.id} className="wr-kion-picker__option"
+            aria-label={"감정표현 보내기: " + preset.label} onClick={() => selected(preset)}>
+            <KionEmoteSticker preset={preset} size={portal ? 64 : 48} />
+            <span>{preset.label}</span>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+
   return (
     <div className="wr-kion-picker" ref={root}>
       <button type="button" ref={trigger} className="wr-kion-picker__trigger" disabled={disabled}
@@ -72,20 +138,7 @@ export function KionEmotePicker({ presets, onSend, disabled = false, label = "�
         onClick={toggle}>
         🙂 {label} <span aria-hidden="true">{open ? "▾" : "▴"}</span>
       </button>
-      {open && !disabled && (
-        <div id={panelId} role="group" aria-label="키온 감정표현 선택" data-position={direction} className="wr-kion-picker__panel">
-          <div className="wr-kion-picker__grid">
-            {(presets || []).map((preset) => (
-              <button type="button" key={preset.id} className="wr-kion-picker__option"
-                aria-label={"감정표현 보내기: " + preset.label}
-                onClick={() => selected(preset)}>
-                <KionEmoteSticker preset={preset} size={48} />
-                <span>{preset.label}</span>
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
+      {portal && picker ? createPortal(picker, document.body) : picker}
     </div>
   );
 }

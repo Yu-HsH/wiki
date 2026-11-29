@@ -47,9 +47,11 @@ export function createGroupItemsContainerAdapters({ scope, readIdentity, invoke 
   }
 
   const transport = Object.freeze({
-    state: caller => call("state", caller, null, AbortSignal.timeout(8000)),
+    state: (caller, signal) => call("state", caller, null,
+      AbortSignal.any([AbortSignal.timeout(8000), ...(signal ? [signal] : [])])),
     act: (caller, command) => call("act", caller, command),
-    receipt: (caller, requestId) => call("receipt", caller, { requestId }),
+    receipt: (caller, requestId, signal) => call("receipt", caller, { requestId },
+      AbortSignal.any([AbortSignal.timeout(8000), ...(signal ? [signal] : [])])),
   });
 
   async function loadDocument({ pageId, revisionId, snapshotId, progressVersion, signal }) {
