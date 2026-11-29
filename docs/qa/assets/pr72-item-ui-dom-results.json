@@ -1,0 +1,17 @@
+{
+  "passed": 11,
+  "checks": [
+    "Participant-key portals attach both reactions to their own actual ItemRoomRoster cards, with different public profile IDs.",
+    "Muting removes reactions; a participant departure removes the stale portal without changing the remaining card.",
+    "Picker uses a body portal and viewport-clamped inline position; selection sends once; Escape restores focus; outside pointer closes.",
+    "Disconnected controls remain disabled.",
+    "Race reaction/control dock mounts outside the HUD and carries each sender name.",
+    "With a supplied short-viewport HUD geometry, the picker reserves the item/parry header and limits its own scrolling height.",
+    "With supplied combat geometry, an open picker reserves the footer, dismisses when a resized footer or HUD leaves no usable space, and reopens after space is released.",
+    "Body-portal search/link launchers reserve their hit area on narrow phones, including position changes during combat and later unmount.",
+    "Mounted article navigation reserves a right lane; the open picker also avoids the top shortcut, a narrow phone raises the controls, and an expanded mobile outline dismisses the picker until the outline closes.",
+    "At 844×390, a right-hand picker stays open after the left top shortcut or tool launchers mount; their separate horizontal column does not reduce its height.",
+    "Hint chips remain informational; open state callback and first/next unlock labels are retained."
+  ],
+  "limitation": "JSDOM verifies component behavior and DOM structure only; no browser pixel/layout verification was possible in this environment."
+}

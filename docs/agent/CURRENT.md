@@ -1,13 +1,16 @@
-# 현재 상태 — 운영 후속 키온 배치·재경기 목표 수정 준비
+# 현재 상태 — PR #72 추가 제보 수정·격리 검증 완료
 
-갱신 2026-11-29 KST. 기준 커밋 `b433100d68a24d055ae1908bb135f81a9ffe8cc8`은 PR #72 첫 검증 소스이며, 실제 운영 main은 `2eb9be429ed267c3555c46bd0838aba84ba25858`이다. 새 사용자 제보에 따라 `codex/wiki-race-postrelease-feedback-20261129`에서 수정 후보를 준비한다. 이번 후보의 main 반영·운영 DB·Edge·환경 변경은 실행하지 않았다.
+갱신 2026-11-29 KST. 기준 커밋 `d31ba7557d21126d422976e1052ef4e62a8d9cfa`는 최종 PR #72 검증 소스이며 이 결과 기록 커밋의 부모다. 실제 Actions checkout `9de342a1b05758d8e48853d3c909660d668f7953`와 동일 tree `e9a54300cc864ace07d31d00cf6d53eacd3a4899`를 확인했다. 운영 main은 `2eb9be429ed267c3555c46bd0838aba84ba25858`, Production alias는 `dpl_5dG4bv3JSUeKUuNwB6GJGoi9HKWo`를 유지한다.
 
-- [사용자 보고·코드] 키온 보내기가 문서 목차·맨 위로 버튼과 겹친다. 기존 패링 바 회피 외에 실제 내비게이션 위치를 배치에 반영하고, 두 실제 문서 viewer를 포함한 PC·모바일 fixture로 검증한다.
-- [코드] v4 재경기 서버가 새 방에 이전 목표를 복사한다. 신규 재경기 INSERT 한 곳의 target 복사만 제거하는 서버 검토 후보와 public RPC·실제 UI 회귀를 준비했다. 기존 생성 대기방·원본 결과·XP는 보존한다.
-- [정책 검토] 패링 두 개 또는 패링+정정 문제에는 방어 3종(패링·편집 보호·긴급 정정) 합계 한 개 제한을 권고한다. 룰렛·도둑·대기 보상도 영향을 받으므로 현재는 구체 정책 제안이며 지급 규칙은 변경하지 않았다.
-- [검증] 첫 검증 소스에서 Node 963/963·build·React DOM 10/10 통과. 위 기준 뒤 가로 화면 보정 작업 트리에서도 Node 963/963·build 및 React DOM 11/11·문법/diff 검사 통과. 실제 Chromium 16화면·PostgreSQL public RPC 확인은 격리 CI에서 진행하며 이전 PR #71 실행 결과와 구분한다.
-- [첫 CI 보정] 위 기준의 Frontend·Goal·Kion integrated 통과. Kion responsive는 14/16 완료 후 844×390 스크롤 뒤 picker가 닫혀 실패했다. 왼쪽 맨 위로 버튼이 오른쪽 picker와 가로로 겹치지 않아도 공간을 예약한 원인을 캡처·JSON으로 확인해 교차하는 버튼만 예약하도록 보정한다. 기존 클릭 기준을 유지한 다음 실행에서 전체 판정한다.
-- [근거] [후속 수정·검증 기록](../qa/POSTRELEASE-FEEDBACK-2026-11-29.md), [재경기 SQL 후보](../../server-proposals/duel-rematch-target-reset-20261129/README.md). 직전 운영 배포는 아래 기록대로 유지한다.
+**현재 판정: 키온 배치·신규 재경기 목표 수정 검증 완료 / 실행 대상 6개 CI success / 운영 적용은 새 승인 대기.** 결과 문서·캡처는 자동 배포를 차단한 `codex/wiki-race-pr72-validation-record-20261129`에 보존하며 검증 PR source를 추가 변경하지 않는다.
+
+- [코드·실측] 키온이 실제 목차·맨 위로·검색/링크 포털·전투 바를 함께 피하도록 수정했다. 실제 viewer/CSS의 **16/16 화면**, 목차·도구·키온 전송 및 **패링 클릭 30회**를 통과했다. 첫 844×390 실패는 반대 열 버튼까지 높이를 예약하던 원인을 고쳐 같은 검사 기준으로 재통과했다.
+- [코드·실측] v4 신규 재경기 INSERT의 이전 target 복사 한 곳만 제거하는 서버 후보를 검증했다. **34/34 public RPC 단언**, 함수 한 개 변경·권한 보존·원본 복원 연습, 실제 빈 목표/F5/재선택/시작 통과. 원본 경기·결과·XP와 이미 고른 새 목표를 보존한다.
+- [실측] 기존75 DB와 재경기 후보 DB 각각 **pgTAP 41파일/1,729검사** 및 실제 v4/S5 **3·4·8인** 완주·XP·F5·재경기 통과. 4분 유지 240.560/240.520초, 15초503/PGRST003 4회 후 3.519/5.034초 복구. 완주 전환의 일부 실패/읽기 취소 요청은 원본 JSON에 남아 있으며 요청 실패0을 주장하지 않는다.
+- [실측] Node **963/963**·build, 로컬 React DOM **11/11**, Goal·Kion integrated·responsive 성공. 15분/presence 별도 workflow는 기존 브랜치 조건으로 skipped이며 이번 통과 수에 포함하지 않는다.
+- [정책 제안] 방어 3종(패링·편집 보호·긴급 정정) 합계 한 개 보유를 권고한다. 룰렛·도둑·대기 보상까지 고려한 문서와 D01–D16 검사 계획만 작성했으며 **미구현·미배포**다.
+- [운영 경계] 이번 작업의 main·운영 DB·Edge·환경 쓰기0. DB 후보는 root75 이력 밖에 있으며, 실제 적용은 검증한 동일SQL의 새 forward migration과 프런트 PR #72 반영에 대한 AGENTS §1·§1.1 새 건별 승인을 따른다.
+- [근거] [최종 보고서](../qa/POSTRELEASE-FEEDBACK-2026-11-29.md), [검증 JSON](../qa/PR72-VALIDATION-2026-11-29.json), [SQL·복원 계획](../../server-proposals/duel-rematch-target-reset-20261129/README.md), [PR #72](https://github.com/Yu-HsH/wiki/pull/72). 이전 PR #71 배포 기록은 아래를 유지한다.
 
 ---
 

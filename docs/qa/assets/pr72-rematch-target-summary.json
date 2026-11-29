@@ -1,0 +1,41 @@
+{
+  "status": "passed",
+  "completedAt": "2026-11-29T13:51:09.634Z",
+  "source": {
+    "commit": "9de342a1b05758d8e48853d3c909660d668f7953",
+    "tree": "e9a54300cc864ace07d31d00cf6d53eacd3a4899",
+    "trackedChanges": []
+  },
+  "proposal": {
+    "candidateSha256": "f325562ca88971c0500fb7d77f3f1a53921e24725aac6925f00582cb1ca8aff8",
+    "regressionSha256": "9882fe7b3f3477b7999bb989ae92d9d1556645919c2cde3431ec22398e3783a7",
+    "originalFunctionSha256": "c577cd5fc56ddb1f3e426fc714aafeb4a7af7973a5648c8f2ba7840008a8edc9",
+    "candidateFunctionSha256": "d8df2a7fc4c7ddf122a25a47456897f91961026dc1f2965edbaf89b0f6fe5f73",
+    "productionFunctionExactHashMatched": true,
+    "productionObservationAt": "2026-11-29T13:29:53.518113Z"
+  },
+  "database": {
+    "migrationCount": 75,
+    "lastMigration": "20261128075609",
+    "presenceHelperExists": false,
+    "changedFunctions": [
+      "duel_v4.run_command(duel_v4.rooms,duel_v4.members,uuid,text,jsonb,timestamp with time zone)"
+    ],
+    "securityPreserved": true
+  },
+  "pgTap": {
+    "assertions": 34,
+    "pass": true,
+    "detail": "expected=34 ok=34 not_ok=0 plans=34 bail_out=false skip_todo=false dangerous=false"
+  },
+  "restoration": {
+    "originalDefinitionAndSecurityRestoredInTransaction": true,
+    "drillRolledBack": true
+  },
+  "limits": [
+    "Disposable Docker and synthetic users only",
+    "No root migration or production change",
+    "Browser verification is a separate later workflow step",
+    "Defense inventory policy is not implemented"
+  ]
+}

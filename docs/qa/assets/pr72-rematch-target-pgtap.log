@@ -1,0 +1,61 @@
+SET
+BEGIN
+DO
+CREATE EXTENSION
+INSERT 0 3
+INSERT 0 3
+INSERT 0 3
+INSERT 0 3
+INSERT 0 3
+INSERT 0 2
+CREATE FUNCTION
+CREATE TABLE
+CREATE TABLE
+CREATE FUNCTION
+CREATE FUNCTION
+ok 1 - Internal command keeps invoker security
+ok 2 - Internal command is not a new authenticated endpoint
+d7000000-0000-4000-8000-000000000001
+INSERT 0 1
+ok 3 - Source target selected
+d7000000-0000-4000-8000-000000000002
+ok 4 - Former guest joins source match
+d7000000-0000-4000-8000-000000000001
+ok 5 - Source match starts
+ok 6 - Source first actual verified move
+ok 7 - Source normal finish through verified goal
+ok 8 - Source result finalized
+UPDATE 1
+INSERT 0 1
+UPDATE 1
+ok 9 - Fresh rematch created
+ok 10 - Rematch has a new room identity
+ok 11 - New rematch does not inherit target
+ok 12 - Host state exposes target as unselected
+ok 13 - Only the creator joins automatically
+ok 14 - No inventory before a new start
+ok 15 - Same request replays the exact creation receipt
+d7000000-0000-4000-8000-000000000003
+ok 16 - An admitted outsider cannot join by guessed code
+ok 17 - An outsider cannot request the rematch
+d7000000-0000-4000-8000-000000000002
+ok 18 - Former guest joins the same new room
+ok 19 - Guest state also exposes no inherited target
+ok 20 - Guest cannot choose a new target
+d7000000-0000-4000-8000-000000000001
+ok 21 - Direct start requires a newly selected target
+ok 22 - Scheduled start also requires a newly selected target
+ok 23 - Rejected starts do not begin the match
+ok 24 - Host selects a fresh target
+ok 25 - Fresh target differs from the old match
+ok 26 - Creation replay stays idempotent after target selection
+ok 27 - A repeated rematch action returns the existing room
+ok 28 - Replay or rejoin does not clear the newly selected target
+ok 29 - Only one rematch room exists
+ok 30 - Repeated actions do not duplicate members
+ok 31 - Source course, completed history and XP remain unchanged
+ok 32 - New match starts after explicit target selection
+ok 33 - New match receives fresh initial inventory
+ok 34 - Starting a rematch still preserves the original result and XP
+1..34
+ROLLBACK

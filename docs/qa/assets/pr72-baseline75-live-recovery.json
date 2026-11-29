@@ -1,0 +1,3338 @@
+{
+  "commit": "9de342a1b05758d8e48853d3c909660d668f7953",
+  "tree": "e9a54300cc864ace07d31d00cf6d53eacd3a4899",
+  "uncommitted": true,
+  "trackedChanges": [],
+  "untrackedPaths": [
+    "test-results/integrated-finish-rematch/duel-done.png",
+    "test-results/integrated-finish-rematch/duel-loading.png",
+    "test-results/integrated-finish-rematch/duel-real-finish-rematch.png",
+    "test-results/integrated-finish-rematch/group-done.png",
+    "test-results/integrated-finish-rematch/group-loading.png",
+    "test-results/integrated-finish-rematch/group-real-finish-rematch.png",
+    "test-results/s5-v4-browser/duel-v4-finished-rematch.png",
+    "test-results/s5-v4-browser/duel-v4-game-320.png",
+    "test-results/s5-v4-browser/duel-v4-game-360.png",
+    "test-results/s5-v4-browser/duel-v4-game-390.png",
+    "test-results/s5-v4-browser/duel-v4-game-430.png",
+    "test-results/s5-v4-browser/duel-v4-parry-desktop.png",
+    "test-results/s5-v4-browser/duel-v4-parry-mobile-before-click.png",
+    "test-results/s5-v4-browser/s5-game-mobile-320.png",
+    "test-results/s5-v4-browser/s5-game-mobile-360.png",
+    "test-results/s5-v4-browser/s5-game-mobile-390.png",
+    "test-results/s5-v4-browser/s5-game-mobile-430.png",
+    "test-results/s5-v4-browser/s5-kion-mobile-390.png",
+    "test-results/s5-v4-browser/s5-reaction-clock-high-rtt.png"
+  ],
+  "recordedAt": "2026-11-29T13:53:04.616Z",
+  "passed": true,
+  "scope": "Three authenticated Chromium clients and disposable Supabase; client response fault injection, not reproduction of the original DB incident",
+  "requiredActiveHoldMs": 240000,
+  "fault": {
+    "player": 2,
+    "httpStatus": 503,
+    "code": "PGRST003",
+    "injectedResponses": 4,
+    "startedAtMs": 45001,
+    "releasedAtMs": 60001,
+    "maxConcurrentInjectedRequests": 1,
+    "routeErrors": 0
+  },
+  "checkpoints": [
+    {
+      "atMs": 336,
+      "stage": "healthy-before-fault",
+      "players": [
+        {
+          "player": 1,
+          "articlePresent": true,
+          "sameArticle": true,
+          "readOnly": false,
+          "reconnecting": false,
+          "phase": "playing",
+          "observations": 1,
+          "missing": 0,
+          "changed": 0,
+          "successfulStates": 0,
+          "supplyRound": null
+        },
+        {
+          "player": 2,
+          "articlePresent": true,
+          "sameArticle": true,
+          "readOnly": false,
+          "reconnecting": false,
+          "phase": "playing",
+          "observations": 1,
+          "missing": 0,
+          "changed": 0,
+          "successfulStates": 0,
+          "supplyRound": null
+        },
+        {
+          "player": 3,
+          "articlePresent": true,
+          "sameArticle": true,
+          "readOnly": false,
+          "reconnecting": false,
+          "phase": "playing",
+          "observations": 1,
+          "missing": 0,
+          "changed": 0,
+          "successfulStates": 0,
+          "supplyRound": null
+        }
+      ]
+    },
+    {
+      "atMs": 30439,
+      "stage": "healthy-before-fault",
+      "players": [
+        {
+          "player": 1,
+          "articlePresent": true,
+          "sameArticle": true,
+          "readOnly": false,
+          "reconnecting": false,
+          "phase": "playing",
+          "observations": 36,
+          "missing": 0,
+          "changed": 0,
+          "successfulStates": 8,
+          "supplyRound": 2
+        },
+        {
+          "player": 2,
+          "articlePresent": true,
+          "sameArticle": true,
+          "readOnly": false,
+          "reconnecting": false,
+          "phase": "playing",
+          "observations": 37,
+          "missing": 0,
+          "changed": 0,
+          "successfulStates": 8,
+          "supplyRound": 2
+        },
+        {
+          "player": 3,
+          "articlePresent": true,
+          "sameArticle": true,
+          "readOnly": false,
+          "reconnecting": false,
+          "phase": "playing",
+          "observations": 36,
+          "missing": 0,
+          "changed": 0,
+          "successfulStates": 9,
+          "supplyRound": 2
+        }
+      ]
+    },
+    {
+      "atMs": 60506,
+      "stage": "waiting-for-automatic-recovery",
+      "players": [
+        {
+          "player": 1,
+          "articlePresent": true,
+          "sameArticle": true,
+          "readOnly": false,
+          "reconnecting": false,
+          "phase": "playing",
+          "observations": 69,
+          "missing": 0,
+          "changed": 0,
+          "successfulStates": 17,
+          "supplyRound": 3
+        },
+        {
+          "player": 2,
+          "articlePresent": true,
+          "sameArticle": true,
+          "readOnly": true,
+          "reconnecting": true,
+          "phase": "playing",
+          "observations": 71,
+          "missing": 0,
+          "changed": 0,
+          "successfulStates": 12,
+          "supplyRound": 2
+        },
+        {
+          "player": 3,
+          "articlePresent": true,
+          "sameArticle": true,
+          "readOnly": false,
+          "reconnecting": false,
+          "phase": "playing",
+          "observations": 69,
+          "missing": 0,
+          "changed": 0,
+          "successfulStates": 18,
+          "supplyRound": 3
+        }
+      ]
+    },
+    {
+      "atMs": 90604,
+      "stage": "healthy-after-recovery",
+      "players": [
+        {
+          "player": 1,
+          "articlePresent": true,
+          "sameArticle": true,
+          "readOnly": false,
+          "reconnecting": false,
+          "phase": "playing",
+          "observations": 105,
+          "missing": 0,
+          "changed": 0,
+          "successfulStates": 26,
+          "supplyRound": 4
+        },
+        {
+          "player": 2,
+          "articlePresent": true,
+          "sameArticle": true,
+          "readOnly": false,
+          "reconnecting": false,
+          "phase": "playing",
+          "observations": 108,
+          "missing": 0,
+          "changed": 0,
+          "successfulStates": 21,
+          "supplyRound": 4
+        },
+        {
+          "player": 3,
+          "articlePresent": true,
+          "sameArticle": true,
+          "readOnly": false,
+          "reconnecting": false,
+          "phase": "playing",
+          "observations": 103,
+          "missing": 0,
+          "changed": 0,
+          "successfulStates": 27,
+          "supplyRound": 4
+        }
+      ]
+    },
+    {
+      "atMs": 120694,
+      "stage": "healthy-after-recovery",
+      "players": [
+        {
+          "player": 1,
+          "articlePresent": true,
+          "sameArticle": true,
+          "readOnly": false,
+          "reconnecting": false,
+          "phase": "playing",
+          "observations": 135,
+          "missing": 0,
+          "changed": 0,
+          "successfulStates": 33,
+          "supplyRound": 5
+        },
+        {
+          "player": 2,
+          "articlePresent": true,
+          "sameArticle": true,
+          "readOnly": false,
+          "reconnecting": false,
+          "phase": "playing",
+          "observations": 138,
+          "missing": 0,
+          "changed": 0,
+          "successfulStates": 29,
+          "supplyRound": 5
+        },
+        {
+          "player": 3,
+          "articlePresent": true,
+          "sameArticle": true,
+          "readOnly": false,
+          "reconnecting": false,
+          "phase": "playing",
+          "observations": 133,
+          "missing": 0,
+          "changed": 0,
+          "successfulStates": 35,
+          "supplyRound": 5
+        }
+      ]
+    },
+    {
+      "atMs": 150787,
+      "stage": "healthy-after-recovery",
+      "players": [
+        {
+          "player": 1,
+          "articlePresent": true,
+          "sameArticle": true,
+          "readOnly": false,
+          "reconnecting": false,
+          "phase": "playing",
+          "observations": 165,
+          "missing": 0,
+          "changed": 0,
+          "successfulStates": 44,
+          "supplyRound": 7
+        },
+        {
+          "player": 2,
+          "articlePresent": true,
+          "sameArticle": true,
+          "readOnly": false,
+          "reconnecting": false,
+          "phase": "playing",
+          "observations": 168,
+          "missing": 0,
+          "changed": 0,
+          "successfulStates": 40,
+          "supplyRound": 7
+        },
+        {
+          "player": 3,
+          "articlePresent": true,
+          "sameArticle": true,
+          "readOnly": false,
+          "reconnecting": false,
+          "phase": "playing",
+          "observations": 163,
+          "missing": 0,
+          "changed": 0,
+          "successfulStates": 46,
+          "supplyRound": 7
+        }
+      ]
+    },
+    {
+      "atMs": 180867,
+      "stage": "healthy-after-recovery",
+      "players": [
+        {
+          "player": 1,
+          "articlePresent": true,
+          "sameArticle": true,
+          "readOnly": false,
+          "reconnecting": false,
+          "phase": "playing",
+          "observations": 195,
+          "missing": 0,
+          "changed": 0,
+          "successfulStates": 53,
+          "supplyRound": 8
+        },
+        {
+          "player": 2,
+          "articlePresent": true,
+          "sameArticle": true,
+          "readOnly": false,
+          "reconnecting": false,
+          "phase": "playing",
+          "observations": 198,
+          "missing": 0,
+          "changed": 0,
+          "successfulStates": 49,
+          "supplyRound": 8
+        },
+        {
+          "player": 3,
+          "articlePresent": true,
+          "sameArticle": true,
+          "readOnly": false,
+          "reconnecting": false,
+          "phase": "playing",
+          "observations": 193,
+          "missing": 0,
+          "changed": 0,
+          "successfulStates": 55,
+          "supplyRound": 8
+        }
+      ]
+    },
+    {
+      "atMs": 210948,
+      "stage": "healthy-after-recovery",
+      "players": [
+        {
+          "player": 1,
+          "articlePresent": true,
+          "sameArticle": true,
+          "readOnly": false,
+          "reconnecting": false,
+          "phase": "playing",
+          "observations": 225,
+          "missing": 0,
+          "changed": 0,
+          "successfulStates": 61,
+          "supplyRound": 9
+        },
+        {
+          "player": 2,
+          "articlePresent": true,
+          "sameArticle": true,
+          "readOnly": false,
+          "reconnecting": false,
+          "phase": "playing",
+          "observations": 228,
+          "missing": 0,
+          "changed": 0,
+          "successfulStates": 58,
+          "supplyRound": 9
+        },
+        {
+          "player": 3,
+          "articlePresent": true,
+          "sameArticle": true,
+          "readOnly": false,
+          "reconnecting": false,
+          "phase": "playing",
+          "observations": 223,
+          "missing": 0,
+          "changed": 0,
+          "successfulStates": 63,
+          "supplyRound": 9
+        }
+      ]
+    }
+  ],
+  "realFinishAndRematchPassed": true,
+  "initialDocuments": [
+    {
+      "characters": 22,
+      "linkCount": 1
+    },
+    {
+      "characters": 22,
+      "linkCount": 1
+    },
+    {
+      "characters": 22,
+      "linkCount": 1
+    }
+  ],
+  "outageDocument": {
+    "atMs": 45512,
+    "stage": "503-outage",
+    "players": [
+      {
+        "player": 1,
+        "articlePresent": true,
+        "sameArticle": true,
+        "readOnly": false,
+        "reconnecting": false,
+        "phase": "playing",
+        "observations": 52,
+        "missing": 0,
+        "changed": 0,
+        "successfulStates": 12,
+        "supplyRound": 2
+      },
+      {
+        "player": 2,
+        "articlePresent": true,
+        "sameArticle": true,
+        "readOnly": true,
+        "reconnecting": true,
+        "phase": "playing",
+        "observations": 54,
+        "missing": 0,
+        "changed": 0,
+        "successfulStates": 12,
+        "supplyRound": 2
+      },
+      {
+        "player": 3,
+        "articlePresent": true,
+        "sameArticle": true,
+        "readOnly": false,
+        "reconnecting": false,
+        "phase": "playing",
+        "observations": 52,
+        "missing": 0,
+        "changed": 0,
+        "successfulStates": 13,
+        "supplyRound": 2
+      }
+    ]
+  },
+  "recoveredAtMs": 63520,
+  "recoveredDocument": {
+    "atMs": 63520,
+    "stage": "waiting-for-automatic-recovery",
+    "players": [
+      {
+        "player": 1,
+        "articlePresent": true,
+        "sameArticle": true,
+        "readOnly": false,
+        "reconnecting": false,
+        "phase": "playing",
+        "observations": 76,
+        "missing": 0,
+        "changed": 0,
+        "successfulStates": 18,
+        "supplyRound": 3
+      },
+      {
+        "player": 2,
+        "articlePresent": true,
+        "sameArticle": true,
+        "readOnly": false,
+        "reconnecting": false,
+        "phase": "playing",
+        "observations": 79,
+        "missing": 0,
+        "changed": 0,
+        "successfulStates": 13,
+        "supplyRound": 3
+      },
+      {
+        "player": 3,
+        "articlePresent": true,
+        "sameArticle": true,
+        "readOnly": false,
+        "reconnecting": false,
+        "phase": "playing",
+        "observations": 75,
+        "missing": 0,
+        "changed": 0,
+        "successfulStates": 19,
+        "supplyRound": 3
+      }
+    ]
+  },
+  "activeHoldMs": 240560,
+  "finalDocument": {
+    "atMs": 240560,
+    "stage": "healthy-after-recovery",
+    "players": [
+      {
+        "player": 1,
+        "articlePresent": true,
+        "sameArticle": true,
+        "readOnly": false,
+        "reconnecting": false,
+        "phase": "playing",
+        "observations": 255,
+        "missing": 0,
+        "changed": 0,
+        "successfulStates": 71,
+        "supplyRound": 10
+      },
+      {
+        "player": 2,
+        "articlePresent": true,
+        "sameArticle": true,
+        "readOnly": false,
+        "reconnecting": false,
+        "phase": "playing",
+        "observations": 258,
+        "missing": 0,
+        "changed": 0,
+        "successfulStates": 67,
+        "supplyRound": 10
+      },
+      {
+        "player": 3,
+        "articlePresent": true,
+        "sameArticle": true,
+        "readOnly": false,
+        "reconnecting": false,
+        "phase": "playing",
+        "observations": 253,
+        "missing": 0,
+        "changed": 0,
+        "successfulStates": 73,
+        "supplyRound": 10
+      }
+    ]
+  },
+  "elapsedMs": 259717,
+  "players": [
+    {
+      "player": 1,
+      "stateRequests": 73,
+      "successfulStates": 71,
+      "terminalStates": 2,
+      "invalidScopes": 0,
+      "failedRequests": 0,
+      "unreadableResponses": 0,
+      "maxConcurrentStateRequests": 1,
+      "successfulGoalClicks": 1,
+      "requestTimelineTruncated": false,
+      "serverObservationSpanMs": 235914,
+      "requestStartIntervals": {
+        "count": 72,
+        "minMs": 81,
+        "medianMs": 4499,
+        "p95Ms": 4501,
+        "maxMs": 4529
+      },
+      "failureRetryIntervals": null,
+      "initialSupplyRound": 1,
+      "lastSupplyRound": 10,
+      "supplyRoundsAfterRecovery": [
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "stateSamples": [
+        {
+          "receivedAtMs": 4142,
+          "startedAtMs": 4118,
+          "round": 1
+        },
+        {
+          "receivedAtMs": 8635,
+          "startedAtMs": 8617,
+          "round": 1
+        },
+        {
+          "receivedAtMs": 13132,
+          "startedAtMs": 13116,
+          "round": 1
+        },
+        {
+          "receivedAtMs": 17632,
+          "startedAtMs": 17617,
+          "round": 1
+        },
+        {
+          "receivedAtMs": 22132,
+          "startedAtMs": 22116,
+          "round": 1
+        },
+        {
+          "receivedAtMs": 23722,
+          "startedAtMs": 23702,
+          "round": 1
+        },
+        {
+          "receivedAtMs": 24059,
+          "startedAtMs": 24029,
+          "round": 2
+        },
+        {
+          "receivedAtMs": 26636,
+          "startedAtMs": 26616,
+          "round": 2
+        },
+        {
+          "receivedAtMs": 31133,
+          "startedAtMs": 31116,
+          "round": 2
+        },
+        {
+          "receivedAtMs": 35634,
+          "startedAtMs": 35617,
+          "round": 2
+        },
+        {
+          "receivedAtMs": 40154,
+          "startedAtMs": 40116,
+          "round": 2
+        },
+        {
+          "receivedAtMs": 44634,
+          "startedAtMs": 44617,
+          "round": 2
+        },
+        {
+          "receivedAtMs": 48712,
+          "startedAtMs": 48700,
+          "round": 2
+        },
+        {
+          "receivedAtMs": 48825,
+          "startedAtMs": 48804,
+          "round": 3
+        },
+        {
+          "receivedAtMs": 49130,
+          "startedAtMs": 49117,
+          "round": 3
+        },
+        {
+          "receivedAtMs": 53631,
+          "startedAtMs": 53617,
+          "round": 3
+        },
+        {
+          "receivedAtMs": 58128,
+          "startedAtMs": 58116,
+          "round": 3
+        },
+        {
+          "receivedAtMs": 62635,
+          "startedAtMs": 62616,
+          "round": 3
+        },
+        {
+          "receivedAtMs": 67129,
+          "startedAtMs": 67116,
+          "round": 3
+        },
+        {
+          "receivedAtMs": 71630,
+          "startedAtMs": 71617,
+          "round": 3
+        },
+        {
+          "receivedAtMs": 73713,
+          "startedAtMs": 73698,
+          "round": 3
+        },
+        {
+          "receivedAtMs": 74113,
+          "startedAtMs": 74088,
+          "round": 4
+        },
+        {
+          "receivedAtMs": 76131,
+          "startedAtMs": 76116,
+          "round": 4
+        },
+        {
+          "receivedAtMs": 80631,
+          "startedAtMs": 80616,
+          "round": 4
+        },
+        {
+          "receivedAtMs": 85129,
+          "startedAtMs": 85116,
+          "round": 4
+        },
+        {
+          "receivedAtMs": 89630,
+          "startedAtMs": 89616,
+          "round": 4
+        },
+        {
+          "receivedAtMs": 94129,
+          "startedAtMs": 94116,
+          "round": 4
+        },
+        {
+          "receivedAtMs": 98646,
+          "startedAtMs": 98616,
+          "round": 5
+        },
+        {
+          "receivedAtMs": 98882,
+          "startedAtMs": 98856,
+          "round": 5
+        },
+        {
+          "receivedAtMs": 103130,
+          "startedAtMs": 103116,
+          "round": 5
+        },
+        {
+          "receivedAtMs": 107631,
+          "startedAtMs": 107616,
+          "round": 5
+        },
+        {
+          "receivedAtMs": 112130,
+          "startedAtMs": 112116,
+          "round": 5
+        },
+        {
+          "receivedAtMs": 116629,
+          "startedAtMs": 116616,
+          "round": 5
+        },
+        {
+          "receivedAtMs": 121130,
+          "startedAtMs": 121116,
+          "round": 5
+        },
+        {
+          "receivedAtMs": 123713,
+          "startedAtMs": 123698,
+          "round": 5
+        },
+        {
+          "receivedAtMs": 124027,
+          "startedAtMs": 123996,
+          "round": 6
+        },
+        {
+          "receivedAtMs": 125701,
+          "startedAtMs": 125680,
+          "round": 6
+        },
+        {
+          "receivedAtMs": 130132,
+          "startedAtMs": 130116,
+          "round": 6
+        },
+        {
+          "receivedAtMs": 134651,
+          "startedAtMs": 134621,
+          "round": 6
+        },
+        {
+          "receivedAtMs": 139194,
+          "startedAtMs": 139116,
+          "round": 6
+        },
+        {
+          "receivedAtMs": 143631,
+          "startedAtMs": 143616,
+          "round": 6
+        },
+        {
+          "receivedAtMs": 148130,
+          "startedAtMs": 148116,
+          "round": 6
+        },
+        {
+          "receivedAtMs": 148725,
+          "startedAtMs": 148698,
+          "round": 7
+        },
+        {
+          "receivedAtMs": 148808,
+          "startedAtMs": 148779,
+          "round": 7
+        },
+        {
+          "receivedAtMs": 152634,
+          "startedAtMs": 152616,
+          "round": 7
+        },
+        {
+          "receivedAtMs": 157129,
+          "startedAtMs": 157116,
+          "round": 7
+        },
+        {
+          "receivedAtMs": 161631,
+          "startedAtMs": 161616,
+          "round": 7
+        },
+        {
+          "receivedAtMs": 166131,
+          "startedAtMs": 166116,
+          "round": 7
+        },
+        {
+          "receivedAtMs": 170630,
+          "startedAtMs": 170616,
+          "round": 7
+        },
+        {
+          "receivedAtMs": 173713,
+          "startedAtMs": 173698,
+          "round": 7
+        },
+        {
+          "receivedAtMs": 174079,
+          "startedAtMs": 174050,
+          "round": 8
+        },
+        {
+          "receivedAtMs": 175130,
+          "startedAtMs": 175116,
+          "round": 8
+        },
+        {
+          "receivedAtMs": 179631,
+          "startedAtMs": 179616,
+          "round": 8
+        },
+        {
+          "receivedAtMs": 184131,
+          "startedAtMs": 184116,
+          "round": 8
+        },
+        {
+          "receivedAtMs": 188631,
+          "startedAtMs": 188616,
+          "round": 8
+        },
+        {
+          "receivedAtMs": 193135,
+          "startedAtMs": 193117,
+          "round": 8
+        },
+        {
+          "receivedAtMs": 197632,
+          "startedAtMs": 197616,
+          "round": 8
+        },
+        {
+          "receivedAtMs": 198713,
+          "startedAtMs": 198698,
+          "round": 8
+        },
+        {
+          "receivedAtMs": 198843,
+          "startedAtMs": 198816,
+          "round": 9
+        },
+        {
+          "receivedAtMs": 202378,
+          "startedAtMs": 202116,
+          "round": 9
+        },
+        {
+          "receivedAtMs": 206631,
+          "startedAtMs": 206616,
+          "round": 9
+        },
+        {
+          "receivedAtMs": 211132,
+          "startedAtMs": 211116,
+          "round": 9
+        },
+        {
+          "receivedAtMs": 215631,
+          "startedAtMs": 215616,
+          "round": 9
+        },
+        {
+          "receivedAtMs": 220131,
+          "startedAtMs": 220116,
+          "round": 9
+        },
+        {
+          "receivedAtMs": 223725,
+          "startedAtMs": 223697,
+          "round": 10
+        },
+        {
+          "receivedAtMs": 224192,
+          "startedAtMs": 224163,
+          "round": 10
+        },
+        {
+          "receivedAtMs": 224632,
+          "startedAtMs": 224616,
+          "round": 10
+        },
+        {
+          "receivedAtMs": 229129,
+          "startedAtMs": 229116,
+          "round": 10
+        },
+        {
+          "receivedAtMs": 233658,
+          "startedAtMs": 233645,
+          "round": 10
+        },
+        {
+          "receivedAtMs": 238130,
+          "startedAtMs": 238116,
+          "round": 10
+        },
+        {
+          "receivedAtMs": 240109,
+          "startedAtMs": 240024,
+          "round": 10
+        }
+      ],
+      "requestTimeline": [
+        {
+          "kind": "state",
+          "startedAtMs": 4118,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 4142
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 8617,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 8634
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 13116,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 13130
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 17617,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 17630
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 22116,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 22132
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 23702,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 23722
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 24029,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 24057
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 26616,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 26635
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 31116,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 31132
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 35617,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 35633
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 40116,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 40153
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 44617,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 44633
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 48700,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 48711
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 48804,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 48824
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 49117,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 49128
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 53617,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 53629
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 58116,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 58127
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 62616,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 62633
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 67116,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 67128
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 71617,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 71628
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 73698,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 73711
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 74088,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 74111
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 76116,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 76130
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 80616,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 80629
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 85116,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 85128
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 89616,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 89628
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 94116,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 94128
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 98616,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 98645
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 98856,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 98881
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 103116,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 103129
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 107616,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 107629
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 112116,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 112129
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 116616,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 116627
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 121116,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 121129
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 123698,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 123712
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 123996,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 124026
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 125680,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 125698
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 130116,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 130131
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 134621,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 134650
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 139116,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 139193
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 143616,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 143630
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 148116,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 148129
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 148698,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 148724
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 148779,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 148806
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 152616,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 152634
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 157116,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 157128
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 161616,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 161630
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 166116,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 166129
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 170616,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 170629
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 173698,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 173712
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 174050,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 174077
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 175116,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 175130
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 179616,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 179630
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 184116,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 184129
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 188616,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 188630
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 193117,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 193134
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 197616,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 197630
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 198698,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 198711
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 198816,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 198841
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 202116,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 202377
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 206616,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 206630
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 211116,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 211131
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 215616,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 215630
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 220116,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 220130
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 223697,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 223724
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 224163,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 224189
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 224616,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 224631
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 229116,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 229128
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 233645,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 233657
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 238116,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 238129
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 240024,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 240089
+        },
+        {
+          "kind": "goal-link",
+          "startedAtMs": 240743,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 240773
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 240776,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 240782
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 240859,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 240876
+        }
+      ]
+    },
+    {
+      "player": 2,
+      "stateRequests": 75,
+      "successfulStates": 68,
+      "terminalStates": 2,
+      "invalidScopes": 0,
+      "failedRequests": 1,
+      "unreadableResponses": 0,
+      "maxConcurrentStateRequests": 1,
+      "successfulGoalClicks": 1,
+      "requestTimelineTruncated": false,
+      "serverObservationSpanMs": 236969,
+      "requestStartIntervals": {
+        "count": 74,
+        "minMs": 19,
+        "medianMs": 4499,
+        "p95Ms": 4504,
+        "maxMs": 7442
+      },
+      "failureRetryIntervals": {
+        "count": 3,
+        "minMs": 1762,
+        "medianMs": 3437,
+        "p95Ms": 3437,
+        "maxMs": 4638
+      },
+      "initialSupplyRound": 1,
+      "lastSupplyRound": 10,
+      "supplyRoundsAfterRecovery": [
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "stateSamples": [
+        {
+          "receivedAtMs": 3909,
+          "startedAtMs": 3892,
+          "round": 1
+        },
+        {
+          "receivedAtMs": 8407,
+          "startedAtMs": 8392,
+          "round": 1
+        },
+        {
+          "receivedAtMs": 12907,
+          "startedAtMs": 12892,
+          "round": 1
+        },
+        {
+          "receivedAtMs": 17410,
+          "startedAtMs": 17392,
+          "round": 1
+        },
+        {
+          "receivedAtMs": 21906,
+          "startedAtMs": 21892,
+          "round": 1
+        },
+        {
+          "receivedAtMs": 23722,
+          "startedAtMs": 23701,
+          "round": 1
+        },
+        {
+          "receivedAtMs": 24057,
+          "startedAtMs": 24028,
+          "round": 2
+        },
+        {
+          "receivedAtMs": 26409,
+          "startedAtMs": 26392,
+          "round": 2
+        },
+        {
+          "receivedAtMs": 30908,
+          "startedAtMs": 30893,
+          "round": 2
+        },
+        {
+          "receivedAtMs": 35406,
+          "startedAtMs": 35393,
+          "round": 2
+        },
+        {
+          "receivedAtMs": 39919,
+          "startedAtMs": 39901,
+          "round": 2
+        },
+        {
+          "receivedAtMs": 44406,
+          "startedAtMs": 44393,
+          "round": 2
+        },
+        {
+          "receivedAtMs": 63061,
+          "startedAtMs": 63044,
+          "round": 3
+        },
+        {
+          "receivedAtMs": 66908,
+          "startedAtMs": 66892,
+          "round": 3
+        },
+        {
+          "receivedAtMs": 71407,
+          "startedAtMs": 71393,
+          "round": 3
+        },
+        {
+          "receivedAtMs": 73726,
+          "startedAtMs": 73696,
+          "round": 4
+        },
+        {
+          "receivedAtMs": 74117,
+          "startedAtMs": 74093,
+          "round": 4
+        },
+        {
+          "receivedAtMs": 75906,
+          "startedAtMs": 75893,
+          "round": 4
+        },
+        {
+          "receivedAtMs": 80488,
+          "startedAtMs": 80393,
+          "round": 4
+        },
+        {
+          "receivedAtMs": 84913,
+          "startedAtMs": 84893,
+          "round": 4
+        },
+        {
+          "receivedAtMs": 89409,
+          "startedAtMs": 89393,
+          "round": 4
+        },
+        {
+          "receivedAtMs": 93907,
+          "startedAtMs": 93893,
+          "round": 4
+        },
+        {
+          "receivedAtMs": 98409,
+          "startedAtMs": 98393,
+          "round": 4
+        },
+        {
+          "receivedAtMs": 98713,
+          "startedAtMs": 98697,
+          "round": 5
+        },
+        {
+          "receivedAtMs": 98882,
+          "startedAtMs": 98856,
+          "round": 5
+        },
+        {
+          "receivedAtMs": 102909,
+          "startedAtMs": 102892,
+          "round": 5
+        },
+        {
+          "receivedAtMs": 107407,
+          "startedAtMs": 107392,
+          "round": 5
+        },
+        {
+          "receivedAtMs": 111907,
+          "startedAtMs": 111892,
+          "round": 5
+        },
+        {
+          "receivedAtMs": 116405,
+          "startedAtMs": 116393,
+          "round": 5
+        },
+        {
+          "receivedAtMs": 120908,
+          "startedAtMs": 120893,
+          "round": 5
+        },
+        {
+          "receivedAtMs": 123713,
+          "startedAtMs": 123697,
+          "round": 5
+        },
+        {
+          "receivedAtMs": 124026,
+          "startedAtMs": 123996,
+          "round": 6
+        },
+        {
+          "receivedAtMs": 125406,
+          "startedAtMs": 125392,
+          "round": 6
+        },
+        {
+          "receivedAtMs": 129906,
+          "startedAtMs": 129893,
+          "round": 6
+        },
+        {
+          "receivedAtMs": 134406,
+          "startedAtMs": 134393,
+          "round": 6
+        },
+        {
+          "receivedAtMs": 138906,
+          "startedAtMs": 138893,
+          "round": 6
+        },
+        {
+          "receivedAtMs": 143408,
+          "startedAtMs": 143393,
+          "round": 6
+        },
+        {
+          "receivedAtMs": 147908,
+          "startedAtMs": 147893,
+          "round": 6
+        },
+        {
+          "receivedAtMs": 148716,
+          "startedAtMs": 148696,
+          "round": 6
+        },
+        {
+          "receivedAtMs": 148812,
+          "startedAtMs": 148779,
+          "round": 7
+        },
+        {
+          "receivedAtMs": 152405,
+          "startedAtMs": 152392,
+          "round": 7
+        },
+        {
+          "receivedAtMs": 156908,
+          "startedAtMs": 156893,
+          "round": 7
+        },
+        {
+          "receivedAtMs": 161409,
+          "startedAtMs": 161393,
+          "round": 7
+        },
+        {
+          "receivedAtMs": 165905,
+          "startedAtMs": 165893,
+          "round": 7
+        },
+        {
+          "receivedAtMs": 170409,
+          "startedAtMs": 170393,
+          "round": 7
+        },
+        {
+          "receivedAtMs": 173715,
+          "startedAtMs": 173699,
+          "round": 7
+        },
+        {
+          "receivedAtMs": 174075,
+          "startedAtMs": 174050,
+          "round": 8
+        },
+        {
+          "receivedAtMs": 174906,
+          "startedAtMs": 174893,
+          "round": 8
+        },
+        {
+          "receivedAtMs": 179417,
+          "startedAtMs": 179397,
+          "round": 8
+        },
+        {
+          "receivedAtMs": 183910,
+          "startedAtMs": 183893,
+          "round": 8
+        },
+        {
+          "receivedAtMs": 188543,
+          "startedAtMs": 188393,
+          "round": 8
+        },
+        {
+          "receivedAtMs": 192908,
+          "startedAtMs": 192893,
+          "round": 8
+        },
+        {
+          "receivedAtMs": 197406,
+          "startedAtMs": 197392,
+          "round": 8
+        },
+        {
+          "receivedAtMs": 198726,
+          "startedAtMs": 198697,
+          "round": 9
+        },
+        {
+          "receivedAtMs": 198847,
+          "startedAtMs": 198816,
+          "round": 9
+        },
+        {
+          "receivedAtMs": 201911,
+          "startedAtMs": 201893,
+          "round": 9
+        },
+        {
+          "receivedAtMs": 206408,
+          "startedAtMs": 206394,
+          "round": 9
+        },
+        {
+          "receivedAtMs": 210909,
+          "startedAtMs": 210893,
+          "round": 9
+        },
+        {
+          "receivedAtMs": 215407,
+          "startedAtMs": 215393,
+          "round": 9
+        },
+        {
+          "receivedAtMs": 219908,
+          "startedAtMs": 219893,
+          "round": 9
+        },
+        {
+          "receivedAtMs": 223714,
+          "startedAtMs": 223698,
+          "round": 9
+        },
+        {
+          "receivedAtMs": 224193,
+          "startedAtMs": 224164,
+          "round": 10
+        },
+        {
+          "receivedAtMs": 224406,
+          "startedAtMs": 224392,
+          "round": 10
+        },
+        {
+          "receivedAtMs": 228906,
+          "startedAtMs": 228893,
+          "round": 10
+        },
+        {
+          "receivedAtMs": 233414,
+          "startedAtMs": 233398,
+          "round": 10
+        },
+        {
+          "receivedAtMs": 237908,
+          "startedAtMs": 237893,
+          "round": 10
+        },
+        {
+          "receivedAtMs": 240105,
+          "startedAtMs": 240021,
+          "round": 10
+        },
+        {
+          "receivedAtMs": 240892,
+          "startedAtMs": 240860,
+          "round": 10
+        }
+      ],
+      "requestTimeline": [
+        {
+          "kind": "state",
+          "startedAtMs": 3892,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 3908
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 8392,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 8406
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 12892,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 12906
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 17392,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 17408
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 21892,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 21905
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 23701,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 23718
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 24028,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 24056
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 26392,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 26408
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 30893,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 30907
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 35393,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 35405
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 39901,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 39918
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 44393,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 44404
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 45011,
+          "status": 503,
+          "injected": true,
+          "finishedAtMs": 45264
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 48698,
+          "status": 503,
+          "injected": true,
+          "finishedAtMs": 48950
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 50712,
+          "status": 503,
+          "injected": true,
+          "finishedAtMs": 50965
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 55602,
+          "status": 503,
+          "injected": true,
+          "finishedAtMs": 55854
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 63044,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 63058
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 66892,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 66907
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 71393,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 71405
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 73696,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 73724
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 74093,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 74115
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 75893,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 75905
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 80393,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 80486
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 84893,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 84911
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 89393,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 89408
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 93893,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 93907
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 98393,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 98408
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 98697,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 98711
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 98856,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 98880
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 102892,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 102908
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 107392,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 107406
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 111892,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 111906
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 116393,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 116404
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 120893,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 120907
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 123697,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 123712
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 123996,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 124026
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 125392,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 125405
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 129893,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 129905
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 134393,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 134404
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 138893,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 138905
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 143393,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 143407
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 147893,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 147907
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 148696,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 148714
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 148779,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 148811
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 152392,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 152404
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 156893,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 156907
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 161393,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 161407
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 165893,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 165904
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 170393,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 170407
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 173699,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 173714
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 174050,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 174074
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 174893,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 174905
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 179397,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 179416
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 183893,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 183908
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 188393,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 188542
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 192893,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 192906
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 197392,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 197405
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 198697,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 198725
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 198816,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 198846
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 201893,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 201909
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 206394,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 206407
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 210893,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 210908
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 215393,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 215406
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 219893,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 219907
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 223698,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 223713
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 224164,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 224192
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 224392,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 224405
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 228893,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 228905
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 233398,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 233413
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 237893,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 237907
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 240021,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 240098
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 240860,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 240891
+        },
+        {
+          "kind": "goal-link",
+          "startedAtMs": 241335,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 241368
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 241371,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 241376
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 241887,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 241905
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 241906,
+          "status": null,
+          "injected": false,
+          "failed": true,
+          "finishedAtMs": 241991
+        }
+      ]
+    },
+    {
+      "player": 3,
+      "stateRequests": 77,
+      "successfulStates": 74,
+      "terminalStates": 2,
+      "invalidScopes": 0,
+      "failedRequests": 1,
+      "unreadableResponses": 1,
+      "maxConcurrentStateRequests": 1,
+      "successfulGoalClicks": 1,
+      "requestTimelineTruncated": false,
+      "serverObservationSpanMs": 240381,
+      "requestStartIntervals": {
+        "count": 76,
+        "minMs": 19,
+        "medianMs": 4499,
+        "p95Ms": 4501,
+        "maxMs": 4578
+      },
+      "failureRetryIntervals": null,
+      "initialSupplyRound": 1,
+      "lastSupplyRound": 10,
+      "supplyRoundsAfterRecovery": [
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "stateSamples": [
+        {
+          "receivedAtMs": 493,
+          "startedAtMs": 481,
+          "round": 1
+        },
+        {
+          "receivedAtMs": 4999,
+          "startedAtMs": 4981,
+          "round": 1
+        },
+        {
+          "receivedAtMs": 9501,
+          "startedAtMs": 9482,
+          "round": 1
+        },
+        {
+          "receivedAtMs": 13996,
+          "startedAtMs": 13981,
+          "round": 1
+        },
+        {
+          "receivedAtMs": 18498,
+          "startedAtMs": 18481,
+          "round": 1
+        },
+        {
+          "receivedAtMs": 22999,
+          "startedAtMs": 22981,
+          "round": 1
+        },
+        {
+          "receivedAtMs": 23727,
+          "startedAtMs": 23690,
+          "round": 2
+        },
+        {
+          "receivedAtMs": 24058,
+          "startedAtMs": 24029,
+          "round": 2
+        },
+        {
+          "receivedAtMs": 27497,
+          "startedAtMs": 27481,
+          "round": 2
+        },
+        {
+          "receivedAtMs": 32102,
+          "startedAtMs": 32021,
+          "round": 2
+        },
+        {
+          "receivedAtMs": 36498,
+          "startedAtMs": 36482,
+          "round": 2
+        },
+        {
+          "receivedAtMs": 40994,
+          "startedAtMs": 40981,
+          "round": 2
+        },
+        {
+          "receivedAtMs": 45493,
+          "startedAtMs": 45481,
+          "round": 2
+        },
+        {
+          "receivedAtMs": 48730,
+          "startedAtMs": 48697,
+          "round": 3
+        },
+        {
+          "receivedAtMs": 48828,
+          "startedAtMs": 48804,
+          "round": 3
+        },
+        {
+          "receivedAtMs": 49995,
+          "startedAtMs": 49981,
+          "round": 3
+        },
+        {
+          "receivedAtMs": 54494,
+          "startedAtMs": 54481,
+          "round": 3
+        },
+        {
+          "receivedAtMs": 58993,
+          "startedAtMs": 58981,
+          "round": 3
+        },
+        {
+          "receivedAtMs": 63494,
+          "startedAtMs": 63482,
+          "round": 3
+        },
+        {
+          "receivedAtMs": 67995,
+          "startedAtMs": 67982,
+          "round": 3
+        },
+        {
+          "receivedAtMs": 72496,
+          "startedAtMs": 72481,
+          "round": 3
+        },
+        {
+          "receivedAtMs": 73713,
+          "startedAtMs": 73698,
+          "round": 3
+        },
+        {
+          "receivedAtMs": 74113,
+          "startedAtMs": 74088,
+          "round": 4
+        },
+        {
+          "receivedAtMs": 77002,
+          "startedAtMs": 76981,
+          "round": 4
+        },
+        {
+          "receivedAtMs": 81496,
+          "startedAtMs": 81482,
+          "round": 4
+        },
+        {
+          "receivedAtMs": 85992,
+          "startedAtMs": 85981,
+          "round": 4
+        },
+        {
+          "receivedAtMs": 90494,
+          "startedAtMs": 90481,
+          "round": 4
+        },
+        {
+          "receivedAtMs": 95000,
+          "startedAtMs": 94982,
+          "round": 4
+        },
+        {
+          "receivedAtMs": 98713,
+          "startedAtMs": 98696,
+          "round": 5
+        },
+        {
+          "receivedAtMs": 98881,
+          "startedAtMs": 98856,
+          "round": 5
+        },
+        {
+          "receivedAtMs": 99567,
+          "startedAtMs": 99486,
+          "round": 5
+        },
+        {
+          "receivedAtMs": 103993,
+          "startedAtMs": 103981,
+          "round": 5
+        },
+        {
+          "receivedAtMs": 108494,
+          "startedAtMs": 108481,
+          "round": 5
+        },
+        {
+          "receivedAtMs": 112993,
+          "startedAtMs": 112981,
+          "round": 5
+        },
+        {
+          "receivedAtMs": 117492,
+          "startedAtMs": 117481,
+          "round": 5
+        },
+        {
+          "receivedAtMs": 121993,
+          "startedAtMs": 121981,
+          "round": 5
+        },
+        {
+          "receivedAtMs": 123730,
+          "startedAtMs": 123697,
+          "round": 6
+        },
+        {
+          "receivedAtMs": 124026,
+          "startedAtMs": 123997,
+          "round": 6
+        },
+        {
+          "receivedAtMs": 126494,
+          "startedAtMs": 126481,
+          "round": 6
+        },
+        {
+          "receivedAtMs": 130995,
+          "startedAtMs": 130982,
+          "round": 6
+        },
+        {
+          "receivedAtMs": 135495,
+          "startedAtMs": 135480,
+          "round": 6
+        },
+        {
+          "receivedAtMs": 139995,
+          "startedAtMs": 139981,
+          "round": 6
+        },
+        {
+          "receivedAtMs": 144495,
+          "startedAtMs": 144481,
+          "round": 6
+        },
+        {
+          "receivedAtMs": 148714,
+          "startedAtMs": 148697,
+          "round": 6
+        },
+        {
+          "receivedAtMs": 148813,
+          "startedAtMs": 148781,
+          "round": 7
+        },
+        {
+          "receivedAtMs": 148995,
+          "startedAtMs": 148981,
+          "round": 7
+        },
+        {
+          "receivedAtMs": 153504,
+          "startedAtMs": 153484,
+          "round": 7
+        },
+        {
+          "receivedAtMs": 157994,
+          "startedAtMs": 157981,
+          "round": 7
+        },
+        {
+          "receivedAtMs": 162496,
+          "startedAtMs": 162482,
+          "round": 7
+        },
+        {
+          "receivedAtMs": 166994,
+          "startedAtMs": 166981,
+          "round": 7
+        },
+        {
+          "receivedAtMs": 171496,
+          "startedAtMs": 171481,
+          "round": 7
+        },
+        {
+          "receivedAtMs": 173732,
+          "startedAtMs": 173699,
+          "round": 8
+        },
+        {
+          "receivedAtMs": 174074,
+          "startedAtMs": 174050,
+          "round": 8
+        },
+        {
+          "receivedAtMs": 175995,
+          "startedAtMs": 175981,
+          "round": 8
+        },
+        {
+          "receivedAtMs": 180496,
+          "startedAtMs": 180481,
+          "round": 8
+        },
+        {
+          "receivedAtMs": 184996,
+          "startedAtMs": 184981,
+          "round": 8
+        },
+        {
+          "receivedAtMs": 189574,
+          "startedAtMs": 189559,
+          "round": 8
+        },
+        {
+          "receivedAtMs": 193994,
+          "startedAtMs": 193981,
+          "round": 8
+        },
+        {
+          "receivedAtMs": 198494,
+          "startedAtMs": 198481,
+          "round": 8
+        },
+        {
+          "receivedAtMs": 198713,
+          "startedAtMs": 198697,
+          "round": 8
+        },
+        {
+          "receivedAtMs": 198844,
+          "startedAtMs": 198816,
+          "round": 9
+        },
+        {
+          "receivedAtMs": 202996,
+          "startedAtMs": 202981,
+          "round": 9
+        },
+        {
+          "receivedAtMs": 207495,
+          "startedAtMs": 207481,
+          "round": 9
+        },
+        {
+          "receivedAtMs": 211997,
+          "startedAtMs": 211981,
+          "round": 9
+        },
+        {
+          "receivedAtMs": 216496,
+          "startedAtMs": 216481,
+          "round": 9
+        },
+        {
+          "receivedAtMs": 221003,
+          "startedAtMs": 220985,
+          "round": 9
+        },
+        {
+          "receivedAtMs": 223713,
+          "startedAtMs": 223698,
+          "round": 9
+        },
+        {
+          "receivedAtMs": 224192,
+          "startedAtMs": 224165,
+          "round": 10
+        },
+        {
+          "receivedAtMs": 225498,
+          "startedAtMs": 225483,
+          "round": 10
+        },
+        {
+          "receivedAtMs": 230002,
+          "startedAtMs": 229981,
+          "round": 10
+        },
+        {
+          "receivedAtMs": 234497,
+          "startedAtMs": 234481,
+          "round": 10
+        },
+        {
+          "receivedAtMs": 238995,
+          "startedAtMs": 238981,
+          "round": 10
+        },
+        {
+          "receivedAtMs": 240151,
+          "startedAtMs": 240061,
+          "round": 10
+        },
+        {
+          "receivedAtMs": 240892,
+          "startedAtMs": 240859,
+          "round": 10
+        }
+      ],
+      "requestTimeline": [
+        {
+          "kind": "state",
+          "startedAtMs": 481,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 492
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 4981,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 4998
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 9482,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 9500
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 13981,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 13995
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 18481,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 18496
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 22981,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 22998
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 23690,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 23726
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 24029,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 24057
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 27481,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 27495
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 32021,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 32101
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 36482,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 36497
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 40981,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 40993
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 45481,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 45492
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 48697,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 48728
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 48804,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 48827
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 49981,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 49994
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 54481,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 54493
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 58981,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 58992
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 63482,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 63493
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 67982,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 67993
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 72481,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 72495
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 73698,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 73711
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 74088,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 74111
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 76981,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 77000
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 81482,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 81495
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 85981,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 85991
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 90481,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 90493
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 94982,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 94998
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 98696,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 98711
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 98856,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 98880
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 99486,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 99565
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 103981,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 103992
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 108481,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 108493
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 112981,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 112992
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 117481,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 117491
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 121981,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 121992
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 123697,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 123729
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 123997,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 124026
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 126481,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 126492
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 130982,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 130994
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 135480,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 135494
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 139981,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 139994
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 144481,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 144494
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 148697,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 148713
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 148781,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 148813
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 148981,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 148994
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 153484,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 153502
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 157981,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 157993
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 162482,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 162495
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 166981,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 166993
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 171481,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 171495
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 173699,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 173730
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 174050,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 174073
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 175981,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 175994
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 180481,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 180495
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 184981,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 184995
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 189559,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 189572
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 193981,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 193993
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 198481,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 198493
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 198697,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 198713
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 198816,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 198841
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 202981,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 202995
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 207481,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 207494
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 211981,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 211996
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 216481,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 216495
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 220985,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 221001
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 223698,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 223712
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 224165,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 224189
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 225483,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 225497
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 229981,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 229997
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 234481,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 234496
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 238981,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 238994
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 240061,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 240147
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 240859,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 240890
+        },
+        {
+          "kind": "goal-link",
+          "startedAtMs": 241797,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 241831
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 241833,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 241837
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 241886,
+          "status": 200,
+          "injected": false,
+          "finishedAtMs": 241900
+        },
+        {
+          "kind": "state",
+          "startedAtMs": 241905,
+          "status": 200,
+          "injected": false,
+          "failed": true,
+          "finishedAtMs": 241950
+        }
+      ]
+    }
+  ]
+}
