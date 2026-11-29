@@ -6,23 +6,35 @@ import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { spawn } from "node:child_process";
 import { chromium } from "@playwright/test";
+import { parse, serialize } from "parse5";
 import { createClient } from "@supabase/supabase-js";
+import { buildSearchDocument } from "../supabase/functions/duel-search/document.mjs";
+import { readLinkSections } from "../supabase/functions/duel-search-v4/sections.mjs";
 import { repoRoot, runPsql } from "./supabase-runtime-common.mjs";
 import { itemRaceBrowserRuntime } from "./item-race-review-runtime.mjs";
 import { checkClockInRace, checkItemReadFailure, instrumentGroupAudio, recordStart,
   skipGroupIntro, verifyGroupAudio } from "./item-race-review-checks.mjs";
 import { verifyS5LiveRecovery } from "./verify-s5-live-recovery-check.mjs";
+import { installS5SustainedTransport, verifyS5SustainedPlay } from "./verify-s5-sustained-play-check.mjs";
 
-const localReview = process.argv[2] === "--review-local";
-const focused = localReview && process.argv[3] === "--focused";
-const only = focused ? process.argv[4] : null;
+const args = process.argv.slice(2);
+const localReview = args[0] === "--review-local";
+const modeArgs = localReview ? args.slice(1) : args;
+const sustained = modeArgs[0] === "--sustained" ? Number(modeArgs[1]) : null;
+const focused = localReview && modeArgs[0] === "--focused";
+const only = focused ? modeArgs[1] : null;
+assert.ok(modeArgs.length === 0 || (sustained !== null && modeArgs.length === 2 && [3,8].includes(sustained)) ||
+  (focused && modeArgs.length <= 2 && (!only || ["s5","v4"].includes(only))),
+  "Usage: [--review-local [--focused [s5|v4]]] | [--review-local] --sustained 3|8");
+if (sustained !== null) assert.ok(["baseline","presence-review"].includes(process.env.S5_VALIDATION_DB_VARIANT),
+  "Sustained QA requires S5_VALIDATION_DB_VARIANT=baseline|presence-review");
 const { container, env, evidenceRoot } = itemRaceBrowserRuntime(localReview);
 const admin = createClient(env.API_URL, env.SERVICE_ROLE_KEY,
   { auth: { persistSession: false, autoRefreshToken: false } });
 const token = randomUUID().slice(0, 8);
 const browserPort = localReview ? "59317" : "5187";
 const url = "http://127.0.0.1:"+browserPort;
-const directory = path.join(evidenceRoot, focused ? "s5-v4-focused" : "s5-v4-browser");
+const directory = path.join(evidenceRoot, sustained ? `s5-v4-sustained-${sustained}` : focused ? "s5-v4-focused" : "s5-v4-browser");
 fs.mkdirSync(directory, { recursive: true });
 const quote = value => "'" + String(value).replaceAll("'", "''") + "'";
 const sql = statement => {
@@ -30,6 +42,27 @@ const sql = statement => {
   if (result.status !== 0) throw Error("LOCAL SQL FAILED: " + result.stderr.slice(-2200));
   return result.stdout.trim();
 };
+function readSustainedSql(statement) {
+  // The runtime above has already pinned the disposable Docker container.
+  // Async I/O keeps Playwright's real WebSocket proxy and timers responsive
+  // while a diagnostic SELECT runs. This connection cannot write game data.
+  assert.ok(sustained);
+  return new Promise((resolve,reject)=>{
+    const child=spawn("docker",["exec","-i","--env",
+      "PGOPTIONS=-c default_transaction_read_only=on -c statement_timeout=10s -c lock_timeout=1s",
+      container,"psql","-U","postgres","-d","postgres","-X","-v","ON_ERROR_STOP=1","-At","-P","pager=off"],
+      {cwd:repoRoot,stdio:["pipe","pipe","pipe"]});
+    let output="",settled=false;
+    const finish=(error,value)=>{if(settled)return;settled=true;clearTimeout(timer);error?reject(error):resolve(value);};
+    const timer=setTimeout(()=>{child.kill("SIGTERM");finish(Error("SUSTAINED_READONLY_DIAGNOSTIC_TIMEOUT"));},15_000);
+    child.stdout.on("data",chunk=>{output+=chunk;if(output.length>2_000_000){child.kill("SIGTERM");finish(Error("SUSTAINED_DIAGNOSTIC_TOO_LARGE"));}});
+    child.stderr.resume();
+    child.on("error",()=>finish(Error("SUSTAINED_DIAGNOSTIC_PROCESS_FAILED")));
+    child.on("close",code=>finish(code===0?null:Error("SUSTAINED_READONLY_DIAGNOSTIC_FAILED"),output.trim()));
+    child.stdin.on("error",()=>finish(Error("SUSTAINED_DIAGNOSTIC_INPUT_FAILED")));
+    child.stdin.end(statement);
+  });
+}
 const log = message => console.log("PASS " + message);
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 async function waitFor(check, label, attempts = 75, interval = 450) {
@@ -81,13 +114,25 @@ const goal = { title: "S5v4 Goal " + token, pageId: pageId(3), revisionId: "103"
 const s5First = { title: "S5 첫 후보 " + token, pageId: pageId(11), revisionId: "111" };
 const s5Second = { title: "S5 둘째 후보 " + token, pageId: pageId(12), revisionId: "112" };
 const s5Candidates = [s5First, s5Second];
-const wiki = [start, middle, goal, ...s5Candidates];
-const outgoing = new Map([[start, middle], [middle, goal], [s5First, s5Second], [s5Second, s5First]]);
+const s5Loops = sustained ? [
+  { title: "S5 순환 문서 하나 " + token, pageId:pageId(13), revisionId:"113" },
+  { title: "S5 순환 문서 둘 " + token, pageId:pageId(14), revisionId:"114" },
+] : [];
+const wiki = [start, middle, goal, ...s5Candidates, ...s5Loops];
+const outgoing = new Map([[start, [middle]], [middle, [goal]],
+  [s5First, [s5Second, ...s5Loops]], [s5Second, [s5First, ...s5Loops]]]);
+for (const item of s5Loops) outgoing.set(item, [...s5Loops.filter(next=>next!==item), ...s5Candidates]);
 for (const item of wiki) {
   item.snapshotId = randomUUID();
-  const next = outgoing.get(item);
-  const link = next ? `<p><a href="/wiki/${encodeURIComponent(next.title)}">${next.title}</a></p>` : "";
+  const link = (outgoing.get(item) ?? []).map(next=>`<p><a href="/wiki/${encodeURIComponent(next.title)}">${next.title}</a></p>`).join("");
   item.html = `<div class="mw-parser-output"><h2>테스트 문서</h2>${link}</div>`;
+  if(sustained) {
+    const links=outgoing.get(item)??[];
+    const indexed=buildSearchDocument(item.html,{currentTitle:item.title,links},{parse,serialize});
+    item.searchNodes=indexed.textNodes;
+    const sections=readLinkSections(indexed.documentHtml,parse);
+    item.searchSections=Object.fromEntries(links.map(link=>[link.pageId,sections[link.title]??"본문"]));
+  }
 }
 function seedWiki() {
   sql("begin; insert into public.wiki_pages(page_id,canonical_title) values " +
@@ -95,7 +140,7 @@ function seedWiki() {
     "insert into public.wiki_page_snapshots(id,page_id,revision_id,canonical_title_snapshot) values " +
     wiki.map(p => `(${[p.snapshotId,p.pageId,p.revisionId,p.title].map(quote).join(",")})`).join(",") + ";" +
     "insert into public.wiki_snapshot_links(snapshot_id,target_page_id,target_revision_id,target_title_snapshot,link_text,ordinal) values " +
-    [...outgoing].map(([from,to]) => `(${[from.snapshotId,to.pageId,to.revisionId,to.title,to.title].map(quote).join(",")},0)`).join(",") + "; commit;");
+    [...outgoing].flatMap(([from,links]) => links.map((to,ordinal)=>`(${[from.snapshotId,to.pageId,to.revisionId,to.title,to.title].map(quote).join(",")},${ordinal})`)).join(",") + "; commit;");
 }
 const binding = { namespace:"ink-s4-product", schemaVersion:"candidate-v3", rulesVersion:"ink-s5-test-v1",
   catalogVersion:"ink-s5-test-v1", modePolicyVersion:"wikipedia-s5-test-v1", policyDigest:localReview ? token.repeat(8) : "a".repeat(64) };
@@ -133,12 +178,21 @@ function fixture(title) {
   const normalized = decodeURIComponent(String(title || "").replaceAll("_", " ")).toLowerCase();
   return wiki.find(p => p.title.toLowerCase() === normalized) || start;
 }
-async function interceptWiki(context) {
+async function interceptWiki(context,actorId) {
   await context.route("https://**/*", route => route.abort("blockedbyclient"));
-  await context.route("**/functions/v1/wiki-snapshot", route => {
+  await context.route("**/functions/v1/wiki-snapshot", async route => {
     let body = {}; try { body = route.request().postDataJSON() || {}; } catch {}
     const item = wiki.find(p => p.pageId === String(body.pageId) && p.revisionId === String(body.revisionId));
     if (!item) return route.fulfill({status:409,json:{code:"UNKNOWN_LOCAL_FIXTURE"}});
+    if(sustained&&body.includeDocument&&body.s5RoomId) {
+      // Mirror the trusted Edge's immutable document preparation using its
+      // actual public RPC and current-frame gate; never fake item availability.
+      const {error}=await admin.rpc("prepare_s5_wiki_document_v1",{
+        p_room:body.s5RoomId,p_actor:actorId,p_snapshot:item.snapshotId,
+        p_html:item.html,p_nodes:item.searchNodes,p_sections:item.searchSections,
+      });
+      if(error)return route.fulfill({status:503,json:{code:"LOCAL_DOCUMENT_INDEX_PREPARATION_FAILED"}});
+    }
     return route.fulfill({status:200,json:{snapshotId:item.snapshotId,pageId:item.pageId,revisionId:item.revisionId,
       canonicalTitle:item.title,documentHtml:item.html,links:[]}});
   });
@@ -146,13 +200,13 @@ async function interceptWiki(context) {
     const request = new URL(route.request().url()), params = request.searchParams;
     const item = fixture(params.get("page") || params.get("titles") ||
       (request.pathname.includes("/page/summary/") ? decodeURIComponent(request.pathname.split("/").at(-1)) : ""));
-    const next = outgoing.get(item);
+    const next = outgoing.get(item) ?? [];
     let data;
     if (request.pathname === "/w/api.php" && params.get("list") === "random")
       data = {query:{random:[{id:start.pageId,title:start.title,ns:0}]}};
     else if (request.pathname === "/w/api.php" && params.get("prop") === "links")
       data = {query:{pages:{[item.pageId]:{pageid:item.pageId,title:item.title,
-        links:next ? [{ns:0,title:next.title}] : []}}}};
+        links:next.map(link=>({ns:0,title:link.title}))}}}};
     else if (request.pathname === "/w/api.php" && params.get("action") === "parse")
       data = {parse:{title:item.title,pageid:item.pageId,revid:item.revisionId,text:{"*":item.html}}};
     else if (request.pathname.includes("/page/summary/"))
@@ -171,10 +225,11 @@ async function actor(user, width=390, groupAudio=false) {
     if (location.hostname==="127.0.0.1") localStorage.setItem("sb-127-auth-token",JSON.stringify(session));
   },user.session);
   if (groupAudio) await instrumentGroupAudio(context);
-  await interceptWiki(context);
+  await interceptWiki(context,user.id);
+  const sustainedTransport = sustained ? await installS5SustainedTransport(context,{apiUrl:env.API_URL}) : null;
   const page = await context.newPage();
   const errors=[]; page.on("pageerror", error=>errors.push(error.message));
-  return {user,context,page,errors};
+  return {user,context,page,errors,sustainedTransport};
 }
 async function navigate(actor, relative) {
   await actor.page.goto(url + relative, {waitUntil:"domcontentloaded",timeout:60000});
@@ -491,6 +546,51 @@ async function checkReviewedS5(room, session, agents) {
   await checkItemReadFailure({page:third.page,directory,waitFor});
 }
 
+// SELECT-only diagnostics. The sustained workload never writes game state,
+// grants, clocks, item probabilities, or transport results directly to SQL.
+async function inspectSustainedDatabase(room,session) {
+  return JSON.parse(await readSustainedSql(`select jsonb_build_object(
+    'environment',jsonb_build_object(
+      'variant',${quote(process.env.S5_VALIDATION_DB_VARIANT ?? '')},
+      'migrationCount',(select count(*) from supabase_migrations.schema_migrations),
+      'presenceHelperExists',to_regprocedure('ink_product.touch_match_presence_v1(uuid,uuid,bigint)') is not null,
+      'phase2Enabled',ink_product_engine.ink_s5_phase2_enabled_v1(${quote(session)}),
+      'functionDigests',(select jsonb_object_agg(name,case when oid is null then null else
+        encode(sha256(convert_to(pg_get_functiondef(oid),'UTF8')),'hex') end)
+        from (values
+          ('grantReader',to_regprocedure('ink_product.read_match_state_v1_grant(uuid,uuid)')),
+          ('legacyReader',to_regprocedure('ink_product.read_match_state_v1_legacy(uuid,uuid)')),
+          ('presenceHelper',to_regprocedure('ink_product.touch_match_presence_v1(uuid,uuid,bigint)'))
+        ) f(name,oid))),
+    'duplicateProductRequests',(select count(*) from
+      (select 1 from ink_product.match_receipts where room_id=${quote(room)}
+       group by room_id,actor_id,owner_epoch,request_id having count(*)>1) duplicates),
+    'duplicateEngineRequests',(select count(*) from
+      (select 1 from ink_product_engine.ink_receipts_v1 where session_id=${quote(session)}
+       group by session_id,principal_scope,principal_id,request_id having count(*)>1) duplicates),
+    'duplicateMovementSteps',(select count(*) from
+      (select 1 from ink_product_engine.ink_moves_v1 where session_id=${quote(session)}
+       group by session_id,receipt_id,receipt_step having count(*)>1) duplicates),
+    'productReceiptCount',(select count(*) from ink_product.match_receipts where room_id=${quote(room)}),
+    'engineReceiptCount',(select count(*) from ink_product_engine.ink_receipts_v1 where session_id=${quote(session)}),
+    'members',(select coalesce(jsonb_agg(jsonb_build_object(
+      'actorId',m.actor_id,'status',m.status,'engineStatus',e.player_status,
+      'progressVersion',e.progress_version,'productProgressVersion',m.progress_version,
+      'moveCount',e.move_count,'pageId',e.current_page_id,
+      'snapshotMatches',m.progress_version=e.progress_version and d.page_id=e.current_page_id and d.revision_id=e.current_revision_id,
+      'normalMoves',(select count(*) from ink_product_engine.ink_moves_v1 mv
+        where mv.session_id=e.session_id and mv.actor_participant_id=e.participant_id and mv.operation='normal_link'),
+      'naturalGrants',(select count(*) from ink_product_engine.ink_grants_v1 g
+        where g.session_id=e.session_id and g.owner_participant_id=e.participant_id and g.source_round is not null),
+      'consumedGrants',(select count(*) from ink_product_engine.ink_grants_v1 g
+        where g.session_id=e.session_id and g.owner_participant_id=e.participant_id and g.consumed_at is not null)
+    ) order by m.admission_order),'[]'::jsonb)
+    from ink_product.members m join ink_product_engine.ink_members_v1 e
+      on e.session_id=${quote(session)} and e.participant_id=m.participant_id and e.owner_epoch=m.owner_epoch
+    left join ink_product.wiki_snapshots d on d.id=m.snapshot_id
+    where m.room_id=${quote(room)}));`));
+}
+
 async function groupRound(count) {
   const members=users.slice(0,count);
   const agents=[];
@@ -544,7 +644,7 @@ async function groupRound(count) {
     await a.page.getByRole("button",{name:"키온 보내기"}).waitFor({state:"visible",timeout:40000});
   }
   log(`S5 ${count} authenticated Chromium clients see active gameplay and Kion dock`);
-  if(count===3) {
+  if(count===3 && !sustained) {
     if (localReview) {
       const responses = await Promise.all(members.map(async ({session})=>{
         const response = await fetch(env.API_URL+"/functions/v1/exploration-hints",{
@@ -588,7 +688,13 @@ async function groupRound(count) {
     }
     log("S5 actual 320/360/390/430px mobile viewport + F5 layout");
   }
-  if (count === 3) {
+  if (sustained) {
+    await verifyS5SustainedPlay({ agents, room, session, apiUrl:env.API_URL, directory, localReview,
+      loopDocuments:s5Loops.map(({title,pageId})=>({title,pageId})),
+      readRoom:()=>rpc(members[0],"get_group_items_product_room_v1",{p_room:room,p_binding:binding}),
+      inspectDatabase:()=>inspectSustainedDatabase(room,session),
+      finishAndRematch:()=>verifyS5FinishAndRematch(count,room,members,agents) });
+  } else if (count === 3) {
     await verifyS5LiveRecovery({ agents, room, session, apiUrl:env.API_URL,
       directory, localReview,
       finishAndRematch:()=>verifyS5FinishAndRematch(count,room,members,agents) });
@@ -748,7 +854,7 @@ async function duelRound() {
 }
 try {
   seedWiki(); seedS5();
-  for(let i=0;i<(focused?3:8);i++) await createUser(i+1);
+  for(let i=0;i<(sustained ?? (focused?3:8));i++) await createUser(i+1);
   server=spawn(process.execPath,[path.join(repoRoot,"node_modules","vite","bin","vite.js"),"--host","127.0.0.1","--port",browserPort,"--strictPort","--mode","s4-product-candidate"],{
     cwd:repoRoot,env:{...process.env,VITE_SUPABASE_URL:env.API_URL,VITE_SUPABASE_ANON_KEY:env.ANON_KEY,
       VITE_DUEL_ITEMS_V4_ENTRY:"1",VITE_GROUP_ITEMS_S5_ENTRY:"1",VITE_ENABLE_MODE_SERVER_FOLLOWUP:"1",VITE_MAINTENANCE:""},stdio:"ignore"});
@@ -758,18 +864,44 @@ try {
   async function caseRun(name,work){
     const starting=contexts.length;
     try { await work(); log(name+" PASS"); }
-    catch(error) { failures.push(name+": "+error.message); console.error("FAIL "+name,error.stack); }
+    catch(error) {
+      failures.push(name+": "+error.message); console.error("FAIL "+name,error.stack);
+      if(sustained&&!fs.existsSync(path.join(directory,`s5-${sustained}-sustained-play.json`))) {
+        fs.writeFileSync(path.join(directory,"sustained-runner-failure.json"),JSON.stringify({
+          outcome:"failed",stage:"group-setup-before-sustained-check",playerCount:sustained,
+          databaseVariant:process.env.S5_VALIDATION_DB_VARIANT,errorName:error.name??"Error",
+        },null,2)+"\n");
+        await Promise.all(contexts.slice(starting).map(async(context,index)=>{
+          const page=context.pages().at(-1);
+          await page?.screenshot({path:path.join(directory,`sustained-setup-failure-${index+1}.png`),
+            animations:"disabled",timeout:12_000}).catch(()=>{});
+        }));
+      }
+    }
     finally {
       await Promise.all(contexts.splice(starting).map(context=>context.close().catch(()=>{})));
     }
   }
-  if (!focused) await caseRun("S5 1400ms pre-server RTT reaction UI",verifyS5LatencyBrowser);
-  if (!only || only==="v4") await caseRun("duel v4 two-player",duelRound);
-  if (!only || only==="s5") {
-    for(const count of focused?[3]:[3,4,8]) await caseRun("S5 "+count+"-player",()=>groupRound(count));
+  if (sustained) {
+    await caseRun(`S5 ${sustained}-player sustained 15 minutes`,()=>groupRound(sustained));
+  } else {
+    if (!focused) await caseRun("S5 1400ms pre-server RTT reaction UI",verifyS5LatencyBrowser);
+    if (!only || only==="v4") await caseRun("duel v4 two-player",duelRound);
+    if (!only || only==="s5") {
+      for(const count of focused?[3]:[3,4,8]) await caseRun("S5 "+count+"-player",()=>groupRound(count));
+    }
   }
   if(failures.length) throw Error("ISOLATED BROWSER GATE FAILURES: "+failures.join(" | "));
   console.log("PASS LOCAL S5/DUEL-V4 MULTIACCOUNT BROWSER GATE");
+} catch(error) {
+  if(sustained&&!fs.existsSync(path.join(directory,`s5-${sustained}-sustained-play.json`))&&
+    !fs.existsSync(path.join(directory,"sustained-runner-failure.json"))) {
+    fs.writeFileSync(path.join(directory,"sustained-runner-failure.json"),JSON.stringify({
+      outcome:"failed",stage:"disposable-runtime-or-fixture-setup",playerCount:sustained,
+      databaseVariant:process.env.S5_VALIDATION_DB_VARIANT,errorName:error.name??"Error",
+    },null,2)+"\n");
+  }
+  throw error;
 } finally {
   await browser?.close().catch(()=>{});
   server?.kill("SIGTERM");

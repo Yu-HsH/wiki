@@ -61,21 +61,18 @@ jobs:
         run: |
           docker exec -i --user postgres supabase_db_wiki-packet13-r2-clean158 \
             psql -Xw -U postgres -d postgres -v pr63_ci_database=postgres < scripts/open-pr63-ci-admission.psql
-      # This unapplied SQL candidate is tested only by explicit manual selection
-      # or the named review PR. Other PRs retain the migration-only database.
+      # PR regression always uses the migration-only database. The separately
+      # named sustained gate compares baseline and review SQL on fresh stacks.
+      # Manual selection remains available for a focused SQL-candidate run.
       - name: Apply the selected presence SQL review to disposable Docker
         id: apply_presence_review
-        if: >-
-          (github.event_name == 'workflow_dispatch' && inputs.validate_presence_review) ||
-          (github.event_name == 'pull_request' && github.head_ref == 'codex/wiki-race-playtest-followup-20261129')
+        if: github.event_name == 'workflow_dispatch' && inputs.validate_presence_review
         run: |
           docker exec -i --user postgres supabase_db_wiki-packet13-r2-clean158 \
             psql -Xw -U postgres -d postgres --single-transaction -v ON_ERROR_STOP=1 -f - \
             < docs/ops/sql/s5_presence_contention.review.sql
       - name: Verify presence regression in the same disposable Docker database
-        if: >-
-          (github.event_name == 'workflow_dispatch' && inputs.validate_presence_review) ||
-          (github.event_name == 'pull_request' && github.head_ref == 'codex/wiki-race-playtest-followup-20261129')
+        if: github.event_name == 'workflow_dispatch' && inputs.validate_presence_review
         run: |
           docker exec -i --user postgres \
             --env PGOPTIONS='-c app.s5_presence_review=local-only -c plpgsql.check_asserts=on' \
@@ -104,9 +101,11 @@ jobs:
       - name: Verify presence row contention with two local connections
         if: >-
           !cancelled() && steps.apply_presence_review.outcome == 'success' &&
-          ((github.event_name == 'workflow_dispatch' && inputs.validate_presence_review) ||
-          (github.event_name == 'pull_request' && github.head_ref == 'codex/wiki-race-playtest-followup-20261129'))
-        run: node scripts/verify-s5-presence-concurrency-ci.mjs --local-only
+          github.event_name == 'workflow_dispatch' && inputs.validate_presence_review
+        run: |
+          set -o pipefail
+          mkdir -p test-results/s5-v4-browser
+          node scripts/verify-s5-presence-concurrency-ci.mjs --local-only 2>&1 | tee test-results/s5-v4-browser/presence-concurrency.log
       - name: Upload browser evidence
         if: always()
         uses: actions/upload-artifact@v4
@@ -116,6 +115,7 @@ jobs:
             test-results/integrated-finish-rematch/*.png
             test-results/s5-v4-browser/*.png
             test-results/s5-v4-browser/*.json
+            test-results/s5-v4-browser/*.log
           if-no-files-found: ignore
           retention-days: 7
       - name: Stop disposable Docker Supabase and delete its local volumes

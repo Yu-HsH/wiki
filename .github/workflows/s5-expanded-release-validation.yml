@@ -1,0 +1,152 @@
+name: S5 sustained play and migration rehearsal
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/s5-expanded-release-validation.yml'
+      - 'scripts/verify-s5-*.mjs'
+      - 'scripts/capture-s5-validation-diagnostics.mjs'
+      - 'scripts/item-race-review-*.mjs'
+      - 'scripts/supabase-runtime-common.mjs'
+      - 'components/group-items-jungle/**'
+      - 'components/wiki-race/race/**'
+      - 'services/itemRaceRecovery.js'
+      - 'services/itemRaceClock.js'
+      - 'supabase/migrations/**'
+      - 'docs/ops/sql/s5_presence_contention.*.sql'
+      - 'server-proposals/s5-presence-contention-20261129/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: s5-expanded-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  sustained-play:
+    # A long-running release check for this review, not an automatic production
+    # change. Every matrix member owns a different ephemeral GitHub runner.
+    if: github.event_name == 'workflow_dispatch' || github.head_ref == 'codex/wiki-race-playtest-followup-20261129'
+    name: 15-minute ${{ matrix.players }}-player / ${{ matrix.database }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        database: [baseline, presence-review]
+        players: [3, 8]
+    env:
+      CI: 'true'
+      SUPABASE_TELEMETRY_DISABLED: '1'
+      S5_VALIDATION_DB_VARIANT: ${{ matrix.database }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install locked dependencies and pinned Supabase CLI
+        run: npm ci
+      - name: Check sustained runner syntax
+        run: |
+          node --check scripts/verify-s5-duel-v4-browser-ci.mjs
+          node --check scripts/verify-s5-sustained-play-check.mjs
+      - name: Start fresh migration-only Docker Supabase
+        run: npx --no-install supabase start --yes --exclude vector
+      - name: Assert original 75-migration baseline before selecting the variant
+        run: |
+          docker exec -i --user postgres supabase_db_wiki-packet13-r2-clean158 \
+            psql -Xw -U postgres -d postgres -v ON_ERROR_STOP=1 <<'SQL'
+          DO $guard$
+          BEGIN
+            IF (SELECT count(*) FROM supabase_migrations.schema_migrations) <> 75 THEN
+              RAISE EXCEPTION 'Expected the unchanged 75-migration baseline';
+            END IF;
+            IF to_regprocedure('ink_product.touch_match_presence_v1(uuid,uuid,bigint)') IS NOT NULL THEN
+              RAISE EXCEPTION 'Baseline unexpectedly includes the proposed presence helper';
+            END IF;
+          END $guard$;
+          SQL
+      - name: Open admission for local fixtures only
+        run: |
+          docker exec -i --user postgres supabase_db_wiki-packet13-r2-clean158 \
+            psql -Xw -U postgres -d postgres -v pr63_ci_database=postgres < scripts/open-pr63-ci-admission.psql
+      - name: Apply the review SQL only in the selected comparison arm
+        if: matrix.database == 'presence-review'
+        run: |
+          docker exec -i --user postgres supabase_db_wiki-packet13-r2-clean158 \
+            psql -Xw -U postgres -d postgres --single-transaction -v ON_ERROR_STOP=1 -f - \
+            < docs/ops/sql/s5_presence_contention.review.sql
+      - name: Verify review SQL authority and scope before browser fixtures
+        if: matrix.database == 'presence-review'
+        run: |
+          docker exec -i --user postgres \
+            --env PGOPTIONS='-c app.s5_presence_review=local-only -c plpgsql.check_asserts=on' \
+            supabase_db_wiki-packet13-r2-clean158 \
+            psql -Xw -U postgres -d postgres -v ON_ERROR_STOP=1 -f - \
+            < docs/ops/sql/s5_presence_contention.verify.sql
+      - name: Install isolated Chromium
+        run: npx --no-install playwright install --with-deps chromium
+      - name: Sustain real navigation, natural items and separate recovery scenarios
+        run: node scripts/verify-s5-duel-v4-browser-ci.mjs --sustained ${{ matrix.players }}
+      - name: Preserve status and bounded local diagnostics even before browser startup
+        if: always()
+        run: node scripts/capture-s5-validation-diagnostics.mjs test-results/s5-v4-sustained-${{ matrix.players }} ${{ job.status }}
+      - name: Upload the exact comparison arm evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: s5-sustained-${{ matrix.database }}-${{ matrix.players }}-players
+          path: test-results/s5-v4-sustained-*/**/*
+          if-no-files-found: warn
+          retention-days: 7
+      - name: Stop disposable Docker Supabase and delete local volumes
+        if: always()
+        run: npx --no-install supabase stop --no-backup || true
+
+  public-contention-and-migration:
+    if: github.event_name == 'workflow_dispatch' || github.head_ref == 'codex/wiki-race-playtest-followup-20261129'
+    name: Public RPC contention, populated 75-to-76 migration and recovery rehearsal
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      CI: 'true'
+      SUPABASE_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install locked dependencies and pinned Supabase CLI
+        run: npm ci
+      - name: Check public RPC contention runner syntax
+        run: node --check scripts/verify-s5-public-contention-ci.mjs
+      - name: Start untouched 75-migration Docker Supabase
+        run: npx --no-install supabase start --yes --exclude vector
+      - name: Open admission for local fixtures only
+        run: |
+          docker exec -i --user postgres supabase_db_wiki-packet13-r2-clean158 \
+            psql -Xw -U postgres -d postgres -v pr63_ci_database=postgres < scripts/open-pr63-ci-admission.psql
+      # The runner populates a real match first, captures definitions and ACLs,
+      # then applies the CLI-generated proposal from a separate temp workdir.
+      # Original supabase/migrations stays at 75 files throughout this job.
+      - name: Exercise public state/action/supply contention and rehearse migration/recovery
+        run: node scripts/verify-s5-public-contention-ci.mjs --local-only
+      - name: Preserve status and bounded local diagnostics even before fixture startup
+        if: always()
+        run: node scripts/capture-s5-validation-diagnostics.mjs test-results/s5-public-contention ${{ job.status }}
+      - name: Upload migration, public RPC and recovery evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: s5-public-contention-and-migration
+          path: test-results/s5-public-contention/**/*
+          if-no-files-found: warn
+          retention-days: 7
+      - name: Stop disposable Docker Supabase and delete local volumes
+        if: always()
+        run: npx --no-install supabase stop --no-backup || true

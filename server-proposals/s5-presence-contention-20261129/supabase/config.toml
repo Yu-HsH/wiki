@@ -1,0 +1,6 @@
+# File-generation workdir only. This is not a complete replayable database.
+# The isolated rehearsal copies all 75 baseline files into RUNNER_TEMP first.
+project_id = "wiki-s5-presence-proposal-20261129"
+
+[db]
+major_version = 17
