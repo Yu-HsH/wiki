@@ -7,13 +7,14 @@
 .s5-kion-mute:focus-visible { outline: 2px solid #286650; outline-offset: 2px; }
 .s5-kion-feedback { flex-basis: 100%; display: block; max-width: 22rem; padding: .45rem .6rem; border: 1px solid #ceb68a; border-radius: 8px; background: #fffaf0; color: #6e4435; font-size: .8rem; pointer-events: auto; }
 .s5-kion-floating {
-  position: fixed; z-index: 60; right: max(16px, env(safe-area-inset-right));
+  position: fixed; z-index: 60; right: max(var(--s5-kion-right-inset, 16px), env(safe-area-inset-right));
   bottom: calc(max(16px, env(safe-area-inset-bottom)) + var(--s5-kion-reserved-bottom, 0px));
   display: flex; flex-direction: column; align-items: flex-end; gap: 8px;
-  max-width: calc(100vw - 28px); pointer-events: none;
+  max-width: calc(100vw - var(--s5-kion-right-inset, 16px) - 12px); pointer-events: none;
   color: #293d31; font: 14px/1.4 "Pretendard Variable", "Malgun Gothic", system-ui, sans-serif;
 }
 .s5-kion-floating .wr-kion-picker__trigger { box-shadow: 0 4px 18px #142b2a26; background: #fffaf0; border-color: #b7a078; color: #293d31; }
+.s5-kion-floating.is-navigation-open { visibility: hidden; }
 .s5-kion-live-reactions { display: flex; align-items: flex-end; gap: 10px; pointer-events: none; }
 .s5-kion-live-reactions:empty { display: none; }
 .s5-kion-reaction { display: inline-flex; flex-direction: column; align-items: center; gap: 2px; width: 116px; color: #293d31; pointer-events: none; animation: s5-kion-appear .18s ease-out both; }
@@ -24,11 +25,15 @@
 .s5-kion-reaction--lobby .wr-kion-sticker { --wr-kion-size: 112px !important; }
 @keyframes s5-kion-appear { from { opacity: 0; transform: translateY(6px) scale(.94); } to { opacity: 1; transform: none; } }
 @media (max-width: 760px) {
-  .s5-kion-floating { right: max(10px, env(safe-area-inset-right)); bottom: calc(max(12px, env(safe-area-inset-bottom)) + var(--s5-kion-reserved-bottom, 0px)); }
+  .s5-kion-floating { bottom: calc(max(12px, env(safe-area-inset-bottom)) + var(--s5-kion-reserved-bottom, 0px)); }
   .s5-kion-live-reactions { gap: 5px; }
   .s5-kion-reaction { width: 86px; }
   .s5-kion-reaction .wr-kion-sticker { --wr-kion-size: 84px !important; }
   .s5-kion-lobby-copy { display: none; }
   .s5-kion-lobby-controls { margin-block: .3rem; }
+}
+/* Leave the navigation lane free without shrinking the approved stickers. */
+@media (max-width: 480px) {
+  .s5-kion-live-reactions .s5-kion-reaction:nth-child(n + 3) { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { .s5-kion-reaction { animation: none; } }

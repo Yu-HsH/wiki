@@ -1,0 +1,24 @@
+{
+  "recordType": "duel-rematch-target-production-readonly-preflight",
+  "observedAtUtc": "2026-11-29T13:29:53.518113Z",
+  "observedAtKst": "2026-11-29 22:29:53.518113 KST",
+  "projectId": "ctdpyrmitljgrcgfvndn",
+  "migrationCount": 75,
+  "lastMigration": "20261128075609",
+  "function": "duel_v4.run_command(duel_v4.rooms,duel_v4.members,uuid,text,jsonb,timestamptz)",
+  "exactDefinitionSha256": "c577cd5fc56ddb1f3e426fc714aafeb4a7af7973a5648c8f2ba7840008a8edc9",
+  "owner": "postgres",
+  "acl": "{postgres=X/postgres}",
+  "securityDefiner": false,
+  "config": ["search_path=\"\""],
+  "targetCopyAnchorCount": 1,
+  "operations": {
+    "metadataSelects": 1,
+    "userDataReads": 0,
+    "gameRpcCalls": 0,
+    "databaseWrites": 0,
+    "edgeDeployments": 0,
+    "environmentChanges": 0
+  },
+  "limit": "Metadata only. No production candidate application or gameplay validation. Recheck before any later production application."
+}

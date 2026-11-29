@@ -1,0 +1,68 @@
+name: Postrelease rematch target isolated verification
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/postrelease-feedback.yml'
+      - 'server-proposals/duel-rematch-target-reset-20261129/**'
+      - 'scripts/verify-postrelease-feedback-ci.mjs'
+      - 'scripts/verify-s5-duel-v4-browser-ci.mjs'
+      - 'supabase/tests/duel_items_v4.sql'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: postrelease-feedback-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  rematch-target:
+    name: New rematch target, result preservation and actual browser start
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      CI: 'true'
+      SUPABASE_TELEMETRY_DISABLED: '1'
+      DUEL_REMATCH_TARGET_RESET_REVIEW: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Check proposal runner syntax
+        run: node --check scripts/verify-postrelease-feedback-ci.mjs
+      - name: Start disposable migration-only Supabase
+        run: npx --no-install supabase start --yes --exclude vector
+      - name: Open admission for isolated test accounts
+        run: |
+          docker exec -i --user postgres supabase_db_wiki-packet13-r2-clean158 \
+            psql -Xw -U postgres -d postgres -v pr63_ci_database=postgres < scripts/open-pr63-ci-admission.psql
+      - name: Apply one reviewed function change and verify target reset with pgTAP
+        run: node scripts/verify-postrelease-feedback-ci.mjs
+      - name: Verify all existing pgTAP suites with the candidate
+        run: npx --no-install supabase test db --local
+      - name: Install isolated Chromium
+        run: npx --no-install playwright install --with-deps chromium
+      - name: Verify actual v4 and S5 result, rematch, target selection and restart
+        run: node scripts/verify-s5-duel-v4-browser-ci.mjs
+      - name: Upload actual proposal and browser evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: postrelease-rematch-target-evidence
+          path: |
+            test-results/postrelease-feedback/*.json
+            test-results/postrelease-feedback/*.log
+            test-results/s5-v4-browser/*.png
+            test-results/s5-v4-browser/*.json
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Destroy the disposable local database
+        if: always()
+        run: npx --no-install supabase stop --no-backup || true
