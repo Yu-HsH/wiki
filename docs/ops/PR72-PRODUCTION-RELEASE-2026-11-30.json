@@ -1,0 +1,895 @@
+{
+  "checkedAtUtc": "2026-11-29T15:07:53.183Z",
+  "checkedAtKst": "2026-11-30T00:07:53.183+09:00",
+  "approval": {
+    "userMessage": "추가적으로 보상과 아이템을 좀 더 매력적으로 만들고 싶은데, 그림을 조금 꾸민건 알겠는데 어떻게 얻거나 사용하고 할 수 있는게 좀 안보이는거같아. 어떻게 해야 할지 잘 모르겠어. 그 전건 승인할게",
+    "scope": "PR72 Kion frontend + exact rematch reset forward migration; separate defense-cap implementation"
+  },
+  "source": {
+    "approvedHead": "d31ba7557d21126d422976e1052ef4e62a8d9cfa",
+    "main": "9acce1c0fd33bb130317ba9901661fdec7e77889",
+    "tree": "e9a54300cc864ace07d31d00cf6d53eacd3a4899",
+    "pr": "https://github.com/Yu-HsH/wiki/pull/72",
+    "ci": [
+      {
+        "id": 46269412977,
+        "name": "Kion emotes responsive browser QA",
+        "status": "completed",
+        "conclusion": "success",
+        "run_number": 65,
+        "jobs_url": "https://api.github.com/repos/Yu-HsH/wiki/actions/runs/46269412977/jobs",
+        "logs_url": "https://api.github.com/repos/Yu-HsH/wiki/actions/runs/46269412977/logs",
+        "workflow_id": 413015963
+      },
+      {
+        "id": 46269413105,
+        "name": "S5 sustained play and migration rehearsal",
+        "status": "completed",
+        "conclusion": "skipped",
+        "run_number": 10,
+        "jobs_url": "https://api.github.com/repos/Yu-HsH/wiki/actions/runs/46269413105/jobs",
+        "logs_url": "https://api.github.com/repos/Yu-HsH/wiki/actions/runs/46269413105/logs",
+        "workflow_id": 434495166
+      },
+      {
+        "id": 46269413067,
+        "name": "Frontend PR checks",
+        "status": "completed",
+        "conclusion": "success",
+        "run_number": 405,
+        "jobs_url": "https://api.github.com/repos/Yu-HsH/wiki/actions/runs/46269413067/jobs",
+        "logs_url": "https://api.github.com/repos/Yu-HsH/wiki/actions/runs/46269413067/logs",
+        "workflow_id": 400753107
+      },
+      {
+        "id": 46269412999,
+        "name": "Goal brief isolated browser QA",
+        "status": "completed",
+        "conclusion": "success",
+        "run_number": 109,
+        "jobs_url": "https://api.github.com/repos/Yu-HsH/wiki/actions/runs/46269412999/jobs",
+        "logs_url": "https://api.github.com/repos/Yu-HsH/wiki/actions/runs/46269412999/logs",
+        "workflow_id": 409448714
+      },
+      {
+        "id": 46269413051,
+        "name": "Kion integrated release gate",
+        "status": "completed",
+        "conclusion": "success",
+        "run_number": 72,
+        "jobs_url": "https://api.github.com/repos/Yu-HsH/wiki/actions/runs/46269413051/jobs",
+        "logs_url": "https://api.github.com/repos/Yu-HsH/wiki/actions/runs/46269413051/logs",
+        "workflow_id": 414004030
+      },
+      {
+        "id": 46269412963,
+        "name": "S5 group and duel v4 isolated Docker gate",
+        "status": "completed",
+        "conclusion": "success",
+        "run_number": 64,
+        "jobs_url": "https://api.github.com/repos/Yu-HsH/wiki/actions/runs/46269412963/jobs",
+        "logs_url": "https://api.github.com/repos/Yu-HsH/wiki/actions/runs/46269412963/logs",
+        "workflow_id": 425143608
+      },
+      {
+        "id": 46269412941,
+        "name": "Postrelease rematch target isolated verification",
+        "status": "completed",
+        "conclusion": "success",
+        "run_number": 2,
+        "jobs_url": "https://api.github.com/repos/Yu-HsH/wiki/actions/runs/46269412941/jobs",
+        "logs_url": "https://api.github.com/repos/Yu-HsH/wiki/actions/runs/46269412941/logs",
+        "workflow_id": 434649862
+      }
+    ]
+  },
+  "database": {
+    "projectId": "ctdpyrmitljgrcgfvndn",
+    "before": {
+      "checked_at": "2026-11-29 15:02:31.624602+00",
+      "database_name": "postgres",
+      "migration_count": 75,
+      "latest_migration": "20261128075609",
+      "identity": "duel_v4.run_command(duel_v4.rooms,duel_v4.members,uuid,text,jsonb,timestamp with time zone)",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres}",
+      "security_definer": false,
+      "config": [
+        "search_path=\"\""
+      ],
+      "volatility": "v",
+      "parallel": "u",
+      "definition_sha256": "c577cd5fc56ddb1f3e426fc714aafeb4a7af7973a5648c8f2ba7840008a8edc9",
+      "room_columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "default": "gen_random_uuid()",
+          "not_null": true
+        },
+        {
+          "name": "code",
+          "type": "text",
+          "default": "upper(substr(replace((gen_random_uuid())::text, '-'::text, ''::text), 1, 16))",
+          "not_null": true
+        },
+        {
+          "name": "host_id",
+          "type": "uuid",
+          "default": null,
+          "not_null": true
+        },
+        {
+          "name": "creation_request",
+          "type": "uuid",
+          "default": null,
+          "not_null": true
+        },
+        {
+          "name": "replay_of",
+          "type": "uuid",
+          "default": null,
+          "not_null": false
+        },
+        {
+          "name": "target_id",
+          "type": "uuid",
+          "default": null,
+          "not_null": false
+        },
+        {
+          "name": "start_id",
+          "type": "uuid",
+          "default": null,
+          "not_null": false
+        },
+        {
+          "name": "result_room_id",
+          "type": "uuid",
+          "default": null,
+          "not_null": false
+        },
+        {
+          "name": "version",
+          "type": "bigint",
+          "default": "1",
+          "not_null": true
+        },
+        {
+          "name": "supply_round",
+          "type": "bigint",
+          "default": "'-1'::integer",
+          "not_null": true
+        },
+        {
+          "name": "started_at",
+          "type": "timestamp with time zone",
+          "default": null,
+          "not_null": false
+        },
+        {
+          "name": "finished_at",
+          "type": "timestamp with time zone",
+          "default": null,
+          "not_null": false
+        },
+        {
+          "name": "finish_reason",
+          "type": "text",
+          "default": null,
+          "not_null": false
+        },
+        {
+          "name": "winner_id",
+          "type": "uuid",
+          "default": null,
+          "not_null": false
+        },
+        {
+          "name": "waiting_closed_at",
+          "type": "timestamp with time zone",
+          "default": null,
+          "not_null": false
+        }
+      ]
+    },
+    "after": {
+      "checked_at": "2026-11-29 15:05:10.346967+00",
+      "migration_count": 76,
+      "latest_migration": "20261129150457",
+      "identity": "duel_v4.run_command(duel_v4.rooms,duel_v4.members,uuid,text,jsonb,timestamp with time zone)",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres}",
+      "security_definer": false,
+      "config": [
+        "search_path=\"\""
+      ],
+      "volatility": "v",
+      "parallel": "u",
+      "definition_sha256": "d8df2a7fc4c7ddf122a25a47456897f91961026dc1f2965edbaf89b0f6fe5f73",
+      "other_function_count": 214,
+      "other_functions_sha256": "344bb86465fb737e9b60faf4e1f5917f0472ff6206ee7ec7e1b6df04abacf174"
+    },
+    "migration": {
+      "version": "20261129150457",
+      "name": "duel_v4_rematch_target_reset",
+      "sqlSha256": "f0a266be990545e352b773cde9f57fdf1efd80b3c1d951abeec0ff326c14f8f2",
+      "candidateSha256": "f325562ca88971c0500fb7d77f3f1a53921e24725aac6925f00582cb1ca8aff8",
+      "existing75RowsPreserved": true
+    },
+    "historyBefore": [
+      {
+        "version": "20260730170602",
+        "name": "baseline_remote_schema"
+      },
+      {
+        "version": "20260804004535",
+        "name": "group_security_hardening_phase1"
+      },
+      {
+        "version": "20260807003609",
+        "name": "group_match_lifecycle_phase2a"
+      },
+      {
+        "version": "20260813072952",
+        "name": "group_security_phase2c"
+      },
+      {
+        "version": "20260814090000",
+        "name": "server_authority_v2"
+      },
+      {
+        "version": "20260814091000",
+        "name": "server_authority_rpc_v2"
+      },
+      {
+        "version": "20260814092000",
+        "name": "duel_authority_v2"
+      },
+      {
+        "version": "20260814093000",
+        "name": "server_authority_cutover_v2"
+      },
+      {
+        "version": "20260814094000",
+        "name": "duel_item_authority_v2"
+      },
+      {
+        "version": "20260814103000",
+        "name": "group_final_gaps_v13"
+      },
+      {
+        "version": "20260814113000",
+        "name": "group_final_gaps_v13_hardening"
+      },
+      {
+        "version": "20260814123000",
+        "name": "group_spectator_emoji_atomicity_fix"
+      },
+      {
+        "version": "20260903090000",
+        "name": "xp_ledger_v1"
+      },
+      {
+        "version": "20260904090000",
+        "name": "duel_item_authority_v3"
+      },
+      {
+        "version": "20260904100000",
+        "name": "duel_item_link_resolvable_v3"
+      },
+      {
+        "version": "20260928090000",
+        "name": "c4_check_c3_grant_total_xp"
+      },
+      {
+        "version": "20260929090000",
+        "name": "xp_total_v1"
+      },
+      {
+        "version": "20260930090000",
+        "name": "xp_result_grants_v1"
+      },
+      {
+        "version": "20260930100000",
+        "name": "duel_item_link_index_v3"
+      },
+      {
+        "version": "20261001090000",
+        "name": "c1_reward_tables_v1"
+      },
+      {
+        "version": "20261001100000",
+        "name": "duel_host_target_v2"
+      },
+      {
+        "version": "20261002090000",
+        "name": "achievements_rewards_v1"
+      },
+      {
+        "version": "20261002100000",
+        "name": "achievement_triggers_v1"
+      },
+      {
+        "version": "20261003090000",
+        "name": "achievement_authority_filter_v1"
+      },
+      {
+        "version": "20261003100000",
+        "name": "badge_retirement_v1"
+      },
+      {
+        "version": "20261004090000",
+        "name": "sec_finish_db_v1"
+      },
+      {
+        "version": "20261004100000",
+        "name": "duel_players_view_v1"
+      },
+      {
+        "version": "20261004110000",
+        "name": "duel_players_rls_v1"
+      },
+      {
+        "version": "20261006000302",
+        "name": "security_privilege_cleanup_v1"
+      },
+      {
+        "version": "20261006000303",
+        "name": "single_run_mode_xp_v1"
+      },
+      {
+        "version": "20261006002015",
+        "name": "duel_random_teleport_v1"
+      },
+      {
+        "version": "20261006003000",
+        "name": "restore_forced_link_resolvable_pool_v1"
+      },
+      {
+        "version": "20261009030624",
+        "name": "daily_course_identity_v2"
+      },
+      {
+        "version": "20261009032309",
+        "name": "daily_course_pool_verified_v2"
+      },
+      {
+        "version": "20261009033227",
+        "name": "explorer_xp_rankings_v2"
+      },
+      {
+        "version": "20261009051855",
+        "name": "explorer_xp_grant_timestamp_fix"
+      },
+      {
+        "version": "20261014052928",
+        "name": "duel_link_censorship_authority_v1"
+      },
+      {
+        "version": "20261014073626",
+        "name": "duel_public_move_authority_v1"
+      },
+      {
+        "version": "20261014103131",
+        "name": "duel_preview_authority_v1"
+      },
+      {
+        "version": "20261015061829",
+        "name": "single_reserved_start_v1"
+      },
+      {
+        "version": "20261015062624",
+        "name": "single_timing_rankings_v1"
+      },
+      {
+        "version": "20261015233503",
+        "name": "single_random_reserved_v1"
+      },
+      {
+        "version": "20261030032252",
+        "name": "public_room_discovery_v1"
+      },
+      {
+        "version": "20261030034358",
+        "name": "public_room_host_presence_v1"
+      },
+      {
+        "version": "20261030044026",
+        "name": "public_room_visibility_hardening_v1"
+      },
+      {
+        "version": "20261102080000",
+        "name": "duel_release_controls_v1"
+      },
+      {
+        "version": "20261102081000",
+        "name": "duel_legacy_recovery_v1"
+      },
+      {
+        "version": "20261102082000",
+        "name": "duel_qa_admission_v1"
+      },
+      {
+        "version": "20261102090000",
+        "name": "duel_search_authority_v1"
+      },
+      {
+        "version": "20261103090000",
+        "name": "duel_search_release_guard_v1"
+      },
+      {
+        "version": "20261103100000",
+        "name": "duel_search_retention_v1"
+      },
+      {
+        "version": "20261104090000",
+        "name": "daily_dynamic_word_pairs_v1"
+      },
+      {
+        "version": "20261104100000",
+        "name": "daily_current_snapshot_pairs_v1"
+      },
+      {
+        "version": "20261109022138",
+        "name": "public_waiting_room_expiry_v1"
+      },
+      {
+        "version": "20261109031938",
+        "name": "multiplayer_rematch_v1"
+      },
+      {
+        "version": "20261110011334",
+        "name": "daily_word_pool_goal_first_v2"
+      },
+      {
+        "version": "20261110033150",
+        "name": "site_news_admin_v1"
+      },
+      {
+        "version": "20261110080546",
+        "name": "oauth_profile_onboarding_v1"
+      },
+      {
+        "version": "20261111010620",
+        "name": "20261110235650_room_emotes_v1"
+      },
+      {
+        "version": "20261120024414",
+        "name": "group_items_s5"
+      },
+      {
+        "version": "20261120104117",
+        "name": "duel_items_v4"
+      },
+      {
+        "version": "20261120113035",
+        "name": "duel_v4_server_search"
+      },
+      {
+        "version": "20261120113647",
+        "name": "duel_v4_reward_queue"
+      },
+      {
+        "version": "20261120114137",
+        "name": "duel_v4_link_index"
+      },
+      {
+        "version": "20261125133226",
+        "name": "e1_e3_mode_kion_and_spectator"
+      },
+      {
+        "version": "20261125133230",
+        "name": "duel_v4_private_item_feedback"
+      },
+      {
+        "version": "20261126002251",
+        "name": "terminal_kion_request_retention"
+      },
+      {
+        "version": "20261126043359",
+        "name": "public_item_mode_launch_contract"
+      },
+      {
+        "version": "20261126142000",
+        "name": "duel_v4_waiting_and_start"
+      },
+      {
+        "version": "20261126142100",
+        "name": "s5_lobby_and_recipient_followup"
+      },
+      {
+        "version": "20261127013759",
+        "name": "s5_free_wiki_navigation"
+      },
+      {
+        "version": "20261127014804",
+        "name": "exploration_hints"
+      },
+      {
+        "version": "20261127093952",
+        "name": "s5_rematch_result_invitation"
+      },
+      {
+        "version": "20261128055613",
+        "name": "item_race_start_and_recipient_feedback"
+      },
+      {
+        "version": "20261128075609",
+        "name": "s5_weakening_receipt_feedback"
+      }
+    ],
+    "historyAfter": [
+      {
+        "version": "20260730170602",
+        "name": "baseline_remote_schema"
+      },
+      {
+        "version": "20260804004535",
+        "name": "group_security_hardening_phase1"
+      },
+      {
+        "version": "20260807003609",
+        "name": "group_match_lifecycle_phase2a"
+      },
+      {
+        "version": "20260813072952",
+        "name": "group_security_phase2c"
+      },
+      {
+        "version": "20260814090000",
+        "name": "server_authority_v2"
+      },
+      {
+        "version": "20260814091000",
+        "name": "server_authority_rpc_v2"
+      },
+      {
+        "version": "20260814092000",
+        "name": "duel_authority_v2"
+      },
+      {
+        "version": "20260814093000",
+        "name": "server_authority_cutover_v2"
+      },
+      {
+        "version": "20260814094000",
+        "name": "duel_item_authority_v2"
+      },
+      {
+        "version": "20260814103000",
+        "name": "group_final_gaps_v13"
+      },
+      {
+        "version": "20260814113000",
+        "name": "group_final_gaps_v13_hardening"
+      },
+      {
+        "version": "20260814123000",
+        "name": "group_spectator_emoji_atomicity_fix"
+      },
+      {
+        "version": "20260903090000",
+        "name": "xp_ledger_v1"
+      },
+      {
+        "version": "20260904090000",
+        "name": "duel_item_authority_v3"
+      },
+      {
+        "version": "20260904100000",
+        "name": "duel_item_link_resolvable_v3"
+      },
+      {
+        "version": "20260928090000",
+        "name": "c4_check_c3_grant_total_xp"
+      },
+      {
+        "version": "20260929090000",
+        "name": "xp_total_v1"
+      },
+      {
+        "version": "20260930090000",
+        "name": "xp_result_grants_v1"
+      },
+      {
+        "version": "20260930100000",
+        "name": "duel_item_link_index_v3"
+      },
+      {
+        "version": "20261001090000",
+        "name": "c1_reward_tables_v1"
+      },
+      {
+        "version": "20261001100000",
+        "name": "duel_host_target_v2"
+      },
+      {
+        "version": "20261002090000",
+        "name": "achievements_rewards_v1"
+      },
+      {
+        "version": "20261002100000",
+        "name": "achievement_triggers_v1"
+      },
+      {
+        "version": "20261003090000",
+        "name": "achievement_authority_filter_v1"
+      },
+      {
+        "version": "20261003100000",
+        "name": "badge_retirement_v1"
+      },
+      {
+        "version": "20261004090000",
+        "name": "sec_finish_db_v1"
+      },
+      {
+        "version": "20261004100000",
+        "name": "duel_players_view_v1"
+      },
+      {
+        "version": "20261004110000",
+        "name": "duel_players_rls_v1"
+      },
+      {
+        "version": "20261006000302",
+        "name": "security_privilege_cleanup_v1"
+      },
+      {
+        "version": "20261006000303",
+        "name": "single_run_mode_xp_v1"
+      },
+      {
+        "version": "20261006002015",
+        "name": "duel_random_teleport_v1"
+      },
+      {
+        "version": "20261006003000",
+        "name": "restore_forced_link_resolvable_pool_v1"
+      },
+      {
+        "version": "20261009030624",
+        "name": "daily_course_identity_v2"
+      },
+      {
+        "version": "20261009032309",
+        "name": "daily_course_pool_verified_v2"
+      },
+      {
+        "version": "20261009033227",
+        "name": "explorer_xp_rankings_v2"
+      },
+      {
+        "version": "20261009051855",
+        "name": "explorer_xp_grant_timestamp_fix"
+      },
+      {
+        "version": "20261014052928",
+        "name": "duel_link_censorship_authority_v1"
+      },
+      {
+        "version": "20261014073626",
+        "name": "duel_public_move_authority_v1"
+      },
+      {
+        "version": "20261014103131",
+        "name": "duel_preview_authority_v1"
+      },
+      {
+        "version": "20261015061829",
+        "name": "single_reserved_start_v1"
+      },
+      {
+        "version": "20261015062624",
+        "name": "single_timing_rankings_v1"
+      },
+      {
+        "version": "20261015233503",
+        "name": "single_random_reserved_v1"
+      },
+      {
+        "version": "20261030032252",
+        "name": "public_room_discovery_v1"
+      },
+      {
+        "version": "20261030034358",
+        "name": "public_room_host_presence_v1"
+      },
+      {
+        "version": "20261030044026",
+        "name": "public_room_visibility_hardening_v1"
+      },
+      {
+        "version": "20261102080000",
+        "name": "duel_release_controls_v1"
+      },
+      {
+        "version": "20261102081000",
+        "name": "duel_legacy_recovery_v1"
+      },
+      {
+        "version": "20261102082000",
+        "name": "duel_qa_admission_v1"
+      },
+      {
+        "version": "20261102090000",
+        "name": "duel_search_authority_v1"
+      },
+      {
+        "version": "20261103090000",
+        "name": "duel_search_release_guard_v1"
+      },
+      {
+        "version": "20261103100000",
+        "name": "duel_search_retention_v1"
+      },
+      {
+        "version": "20261104090000",
+        "name": "daily_dynamic_word_pairs_v1"
+      },
+      {
+        "version": "20261104100000",
+        "name": "daily_current_snapshot_pairs_v1"
+      },
+      {
+        "version": "20261109022138",
+        "name": "public_waiting_room_expiry_v1"
+      },
+      {
+        "version": "20261109031938",
+        "name": "multiplayer_rematch_v1"
+      },
+      {
+        "version": "20261110011334",
+        "name": "daily_word_pool_goal_first_v2"
+      },
+      {
+        "version": "20261110033150",
+        "name": "site_news_admin_v1"
+      },
+      {
+        "version": "20261110080546",
+        "name": "oauth_profile_onboarding_v1"
+      },
+      {
+        "version": "20261111010620",
+        "name": "20261110235650_room_emotes_v1"
+      },
+      {
+        "version": "20261120024414",
+        "name": "group_items_s5"
+      },
+      {
+        "version": "20261120104117",
+        "name": "duel_items_v4"
+      },
+      {
+        "version": "20261120113035",
+        "name": "duel_v4_server_search"
+      },
+      {
+        "version": "20261120113647",
+        "name": "duel_v4_reward_queue"
+      },
+      {
+        "version": "20261120114137",
+        "name": "duel_v4_link_index"
+      },
+      {
+        "version": "20261125133226",
+        "name": "e1_e3_mode_kion_and_spectator"
+      },
+      {
+        "version": "20261125133230",
+        "name": "duel_v4_private_item_feedback"
+      },
+      {
+        "version": "20261126002251",
+        "name": "terminal_kion_request_retention"
+      },
+      {
+        "version": "20261126043359",
+        "name": "public_item_mode_launch_contract"
+      },
+      {
+        "version": "20261126142000",
+        "name": "duel_v4_waiting_and_start"
+      },
+      {
+        "version": "20261126142100",
+        "name": "s5_lobby_and_recipient_followup"
+      },
+      {
+        "version": "20261127013759",
+        "name": "s5_free_wiki_navigation"
+      },
+      {
+        "version": "20261127014804",
+        "name": "exploration_hints"
+      },
+      {
+        "version": "20261127093952",
+        "name": "s5_rematch_result_invitation"
+      },
+      {
+        "version": "20261128055613",
+        "name": "item_race_start_and_recipient_feedback"
+      },
+      {
+        "version": "20261128075609",
+        "name": "s5_weakening_receipt_feedback"
+      },
+      {
+        "version": "20261129150457",
+        "name": "duel_v4_rematch_target_reset"
+      }
+    ],
+    "backup": {
+      "path": "server-proposals/duel-rematch-target-reset-20261129/production-release/original-run-command.sql",
+      "sha256": "c577cd5fc56ddb1f3e426fc714aafeb4a7af7973a5648c8f2ba7840008a8edc9",
+      "bytes": 6268
+    },
+    "guardScope": "214 other function definitions/security in public,duel_v4,ink_product unchanged; no row data backfill"
+  },
+  "deployment": {
+    "id": "dpl_6VDLd7iQUxjxn75Ap4XFfK3xMc7m",
+    "url": "wiki-jpoy9gv7k-yu-hshs-projects.vercel.app",
+    "readyState": "READY",
+    "state": "READY",
+    "target": "production",
+    "ready": 1795964741766,
+    "createdAt": 1795964732590,
+    "buildingAt": 1795964733748,
+    "aliases": [
+      "wiki-dusky-one.vercel.app",
+      "wiki-yu-hshs-projects.vercel.app",
+      "wiki-git-main-yu-hshs-projects.vercel.app"
+    ],
+    "commit": "9acce1c0fd33bb130317ba9901661fdec7e77889"
+  },
+  "aliases": [
+    {
+      "alias": "wiki-dusky-one.vercel.app",
+      "deploymentId": "dpl_6VDLd7iQUxjxn75Ap4XFfK3xMc7m",
+      "projectId": "prj_bmRdtuQ8meNKkKiYNJjqnGYg8eQS"
+    },
+    {
+      "alias": "wiki-yu-hshs-projects.vercel.app",
+      "deploymentId": "dpl_6VDLd7iQUxjxn75Ap4XFfK3xMc7m",
+      "projectId": "prj_bmRdtuQ8meNKkKiYNJjqnGYg8eQS"
+    },
+    {
+      "alias": "wiki-git-main-yu-hshs-projects.vercel.app",
+      "deploymentId": "dpl_6VDLd7iQUxjxn75Ap4XFfK3xMc7m",
+      "projectId": "prj_bmRdtuQ8meNKkKiYNJjqnGYg8eQS"
+    }
+  ],
+  "browser": {
+    "browser": "Chrome extension",
+    "home": "/lobby",
+    "clicked": "PLAY",
+    "finalUrl": "https://wiki-dusky-one.vercel.app/play",
+    "heading": "탐험 모드를 선택하세요",
+    "reload": true,
+    "consoleWarnings": 0,
+    "consoleErrors": 0,
+    "viewportWidth": 1900,
+    "documentScrollWidth": 1900,
+    "bundle": "/assets/index-Dw70b_-Z.js",
+    "checkedAtUtc": "2026-11-29T15:07:53.183Z"
+  },
+  "rollback": {
+    "frontendDeployment": "dpl_5dG4bv3JSUeKUuNwB6GJGoi9HKWo",
+    "frontendMain": "2eb9be429ed267c3555c46bd0838aba84ba25858",
+    "database": "Compensating forward migration using exact saved definition after verifying current patched hash/security; no history deletion or room backfill",
+    "executed": false
+  },
+  "limits": [
+    "Live entry/reload only; no new production game/XP validation",
+    "Prior candidate CI used75 migrations plus candidate, not76 historyregistration; production76 verified separately",
+    "Source root migrations remain historical75 pending coordinated CI reconciliation; exact server-issued76 SQL is archived with release",
+    "Defense inventory cap implementation separate and not deployed",
+    "Rewards UX proposal separate and not deployed"
+  ]
+}

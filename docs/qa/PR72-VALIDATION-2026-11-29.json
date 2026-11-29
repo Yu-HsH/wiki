@@ -1,0 +1,326 @@
+{
+  "evaluatedAtKst": "2026-11-29 23:03:55 KST",
+  "status": "passed-awaiting-production-approval",
+  "source": {
+    "commit": "d31ba7557d21126d422976e1052ef4e62a8d9cfa",
+    "tree": "e9a54300cc864ace07d31d00cf6d53eacd3a4899",
+    "checkoutCommit": "9de342a1b05758d8e48853d3c909660d668f7953",
+    "checkoutTree": "e9a54300cc864ace07d31d00cf6d53eacd3a4899"
+  },
+  "pullRequest": {
+    "number": 72,
+    "url": "https://github.com/Yu-HsH/wiki/pull/72",
+    "draft": true
+  },
+  "local": {
+    "node": {
+      "passed": 963,
+      "failed": 0,
+      "skipped": 0
+    },
+    "build": {
+      "exitCode": 0,
+      "existingWarning": "react-router module-level use client"
+    },
+    "dom": {
+      "passed": 11,
+      "limitation": "Supplied geometry, not real browser pixel verification"
+    }
+  },
+  "ui": {
+    "runId": 46269412977,
+    "jobId": 141366712062,
+    "completedAtUtc": "2026-11-29T13:50:03Z",
+    "cases": 16,
+    "raceCases": 10,
+    "actualParryClicks": 30,
+    "viewports": [
+      [
+        320,
+        640
+      ],
+      [
+        390,
+        844
+      ],
+      [
+        844,
+        390
+      ],
+      [
+        1024,
+        1000
+      ],
+      [
+        1440,
+        1000
+      ]
+    ],
+    "artifact": {
+      "id": 15313602394,
+      "sha256": "e6ac36512c94e58f8dc5dd865ee982b52ed8f33f9bbd6a2a25362e95adef21de"
+    },
+    "resultFile": "assets/pr72-item-ui-browser-results.json",
+    "inspection": "Desktop, group portrait mobile, and landscape screenshots reviewed"
+  },
+  "firstUiRun": {
+    "source": "b433100d68a24d055ae1908bb135f81a9ffe8cc8",
+    "checkout": "f6fc1a5dba9a1b711814df743c3bf81ea164d604",
+    "tree": "7b67c9d8330613aaed0dba5b30f713c69c1dc20d",
+    "runId": 46268890036,
+    "completedCases": 14,
+    "totalCases": 16,
+    "failure": "844x390 picker unnecessarily reserved the height of a nonoverlapping left shortcut",
+    "fix": "Only reserve left shortcuts that horizontally intersect the picker lane",
+    "artifactId": 15313560860,
+    "artifactSha256": "14341d65a9dbd57cf730514aff23d285035285812665b61ef8866edc6fd02373"
+  },
+  "workflowRunIds": {
+    "frontend": 46269413067,
+    "goal": 46269412999,
+    "kionIntegrated": 46269413051,
+    "kionResponsive": 46269412977,
+    "baseline75": 46269412963,
+    "rematchCandidate": 46269412941,
+    "sustainedOutsideScope": 46269413105
+  },
+  "originalProduction": {
+    "main": "2eb9be429ed267c3555c46bd0838aba84ba25858",
+    "alias": "wiki-dusky-one.vercel.app",
+    "deploymentId": "dpl_5dG4bv3JSUeKUuNwB6GJGoi9HKWo",
+    "projectId": "prj_bmRdtuQ8meNKkKiYNJjqnGYg8eQS"
+  },
+  "boundaries": {
+    "productionWrites": 0,
+    "defenseInventoryCap": "concrete policy proposal only; unimplemented",
+    "rootMigrations": 75,
+    "sustained15MinuteAndPresenceMigration": "Skipped by existing branch rule; no new completion claimed",
+    "realUsersOrProductionMatchValidation": false
+  },
+  "evaluatedAtUtc": "2026-11-29 14:03:55 UTC",
+  "workflows": [
+    {
+      "id": 46269412977,
+      "name": "Kion emotes responsive browser QA",
+      "status": "completed",
+      "conclusion": "success",
+      "url": "https://github.com/Yu-HsH/wiki/actions/runs/46269412977"
+    },
+    {
+      "id": 46269413105,
+      "name": "S5 sustained play and migration rehearsal",
+      "status": "completed",
+      "conclusion": "skipped",
+      "url": "https://github.com/Yu-HsH/wiki/actions/runs/46269413105"
+    },
+    {
+      "id": 46269413067,
+      "name": "Frontend PR checks",
+      "status": "completed",
+      "conclusion": "success",
+      "url": "https://github.com/Yu-HsH/wiki/actions/runs/46269413067"
+    },
+    {
+      "id": 46269412999,
+      "name": "Goal brief isolated browser QA",
+      "status": "completed",
+      "conclusion": "success",
+      "url": "https://github.com/Yu-HsH/wiki/actions/runs/46269412999"
+    },
+    {
+      "id": 46269413051,
+      "name": "Kion integrated release gate",
+      "status": "completed",
+      "conclusion": "success",
+      "url": "https://github.com/Yu-HsH/wiki/actions/runs/46269413051"
+    },
+    {
+      "id": 46269412963,
+      "name": "S5 group and duel v4 isolated Docker gate",
+      "status": "completed",
+      "conclusion": "success",
+      "url": "https://github.com/Yu-HsH/wiki/actions/runs/46269412963"
+    },
+    {
+      "id": 46269412941,
+      "name": "Postrelease rematch target isolated verification",
+      "status": "completed",
+      "conclusion": "success",
+      "url": "https://github.com/Yu-HsH/wiki/actions/runs/46269412941"
+    }
+  ],
+  "database": {
+    "status": "passed",
+    "completedAt": "2026-11-29T13:51:09.634Z",
+    "source": {
+      "commit": "9de342a1b05758d8e48853d3c909660d668f7953",
+      "tree": "e9a54300cc864ace07d31d00cf6d53eacd3a4899",
+      "trackedChanges": []
+    },
+    "proposal": {
+      "candidateSha256": "f325562ca88971c0500fb7d77f3f1a53921e24725aac6925f00582cb1ca8aff8",
+      "regressionSha256": "9882fe7b3f3477b7999bb989ae92d9d1556645919c2cde3431ec22398e3783a7",
+      "originalFunctionSha256": "c577cd5fc56ddb1f3e426fc714aafeb4a7af7973a5648c8f2ba7840008a8edc9",
+      "candidateFunctionSha256": "d8df2a7fc4c7ddf122a25a47456897f91961026dc1f2965edbaf89b0f6fe5f73",
+      "productionFunctionExactHashMatched": true,
+      "productionObservationAt": "2026-11-29T13:29:53.518113Z"
+    },
+    "database": {
+      "migrationCount": 75,
+      "lastMigration": "20261128075609",
+      "presenceHelperExists": false,
+      "changedFunctions": [
+        "duel_v4.run_command(duel_v4.rooms,duel_v4.members,uuid,text,jsonb,timestamp with time zone)"
+      ],
+      "securityPreserved": true
+    },
+    "pgTap": {
+      "assertions": 34,
+      "pass": true,
+      "detail": "expected=34 ok=34 not_ok=0 plans=34 bail_out=false skip_todo=false dangerous=false"
+    },
+    "restoration": {
+      "originalDefinitionAndSecurityRestoredInTransaction": true,
+      "drillRolledBack": true
+    },
+    "limits": [
+      "Disposable Docker and synthetic users only",
+      "No root migration or production change",
+      "Browser verification is a separate later workflow step",
+      "Defense inventory policy is not implemented"
+    ],
+    "existingSuites": {
+      "files": 41,
+      "assertions": 1729,
+      "baseline": "passed",
+      "candidate": "passed"
+    }
+  },
+  "recovery": {
+    "baseline75": {
+      "activeHoldMs": 240560,
+      "fault": {
+        "player": 2,
+        "httpStatus": 503,
+        "code": "PGRST003",
+        "injectedResponses": 4,
+        "startedAtMs": 45001,
+        "releasedAtMs": 60001,
+        "maxConcurrentInjectedRequests": 1,
+        "routeErrors": 0
+      },
+      "recoveryAfterReleaseMs": 3519,
+      "passed": true,
+      "realFinishAndRematchPassed": true,
+      "trackedChanges": [],
+      "players": [
+        {
+          "player": 1,
+          "maxConcurrentStateRequests": 1,
+          "initialSupplyRound": 1,
+          "lastSupplyRound": 10,
+          "failedRequests": 0,
+          "unreadableResponses": 0,
+          "successfulGoalClicks": 1
+        },
+        {
+          "player": 2,
+          "maxConcurrentStateRequests": 1,
+          "initialSupplyRound": 1,
+          "lastSupplyRound": 10,
+          "failedRequests": 1,
+          "unreadableResponses": 0,
+          "successfulGoalClicks": 1
+        },
+        {
+          "player": 3,
+          "maxConcurrentStateRequests": 1,
+          "initialSupplyRound": 1,
+          "lastSupplyRound": 10,
+          "failedRequests": 1,
+          "unreadableResponses": 1,
+          "successfulGoalClicks": 1
+        }
+      ]
+    },
+    "candidate": {
+      "activeHoldMs": 240520,
+      "fault": {
+        "player": 2,
+        "httpStatus": 503,
+        "code": "PGRST003",
+        "injectedResponses": 4,
+        "startedAtMs": 45000,
+        "releasedAtMs": 60000,
+        "maxConcurrentInjectedRequests": 1,
+        "routeErrors": 0
+      },
+      "recoveryAfterReleaseMs": 5034,
+      "passed": true,
+      "realFinishAndRematchPassed": true,
+      "trackedChanges": [],
+      "players": [
+        {
+          "player": 1,
+          "maxConcurrentStateRequests": 1,
+          "initialSupplyRound": 1,
+          "lastSupplyRound": 10,
+          "failedRequests": 0,
+          "unreadableResponses": 0,
+          "successfulGoalClicks": 1
+        },
+        {
+          "player": 2,
+          "maxConcurrentStateRequests": 1,
+          "initialSupplyRound": 1,
+          "lastSupplyRound": 10,
+          "failedRequests": 0,
+          "unreadableResponses": 0,
+          "successfulGoalClicks": 1
+        },
+        {
+          "player": 3,
+          "maxConcurrentStateRequests": 1,
+          "initialSupplyRound": 1,
+          "lastSupplyRound": 10,
+          "failedRequests": 1,
+          "unreadableResponses": 1,
+          "successfulGoalClicks": 1
+        }
+      ]
+    }
+  },
+  "artifacts": [
+    {
+      "id": 15313602394,
+      "runId": 46269412977,
+      "name": "item-kion-layout-qa",
+      "sha256": "e6ac36512c94e58f8dc5dd865ee982b52ed8f33f9bbd6a2a25362e95adef21de"
+    },
+    {
+      "id": 15313273197,
+      "runId": 46269412963,
+      "name": "s5-v4-isolated-docker-browser-evidence",
+      "sha256": "85209327610b1078f6186812a2617e98a8406fdf84e460672f93dc41a42e7a1c"
+    },
+    {
+      "id": 15313896697,
+      "runId": 46269412941,
+      "name": "postrelease-rematch-target-evidence",
+      "sha256": "be15d25daf010cc30ec323be4b687ffc96fb28d77cf9c7c90f04dc11c6ddd4cc"
+    }
+  ],
+  "productionFinalObservation": {
+    "alias": "wiki-dusky-one.vercel.app",
+    "deploymentId": "dpl_5dG4bv3JSUeKUuNwB6GJGoi9HKWo",
+    "projectId": "prj_bmRdtuQ8meNKkKiYNJjqnGYg8eQS",
+    "main": "2eb9be429ed267c3555c46bd0838aba84ba25858",
+    "observedAtUtc": "2026-11-29 14:06:28 UTC"
+  },
+  "recordBranch": "codex/wiki-race-pr72-validation-record-20261129",
+  "notes": [
+    "Recovery is response fault injection in disposable clients, not reproduction of the original production DB incident.",
+    "Some aborted/unreadable requests occurred during finish transition after the active hold; automated recovery, retained articles, later supplies and final rematch assertions passed.",
+    "Documentation and evidence are recorded separately without advancing the tested PR source."
+  ]
+}

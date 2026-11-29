@@ -38,6 +38,8 @@ import RematchResultAction from "../components/RematchResultAction.jsx";
 import DuelEndSequence from "../components/cinematic/DuelEndSequence.jsx";
 import { buildDuelEndScene } from "../utils/duelEndPresentation.js";
 import ItemRaceSlots, { ItemRaceDescription } from "../components/wiki-race/race/ItemRaceSlots.jsx";
+import ItemRewardActions from "../components/wiki-race/race/ItemRewardActions.jsx";
+import { DEFENSE_INVENTORY_MESSAGE } from "../utils/defenseInventoryPolicy.js";
 import ItemRaceStart from "../components/wiki-race/race/ItemRaceStart.jsx";
 import ItemToolPanel from "../components/wiki-race/race/ItemToolPanel.jsx";
 import ScheduledItemCountdown from "../components/wiki-race/race/ScheduledItemCountdown.jsx";
@@ -76,6 +78,7 @@ const messages = {
   REWARD_UNAVAILABLE: "받을 수 있는 보상이 바뀌었습니다.",
   STALE_INVENTORY: "아이템 칸이 바뀌었습니다. 다시 선택해주세요.",
   INVENTORY_FULL: "교체할 아이템을 골라주세요.",
+  DEFENSE_LIMIT_REACHED: DEFENSE_INVENTORY_MESSAGE,
   ROULETTE_AUTO_UNAVAILABLE: "지금은 자동으로 사용할 수 있는 아이템이 없습니다.",
   LINK_INDEX_ACTIVE: "현재 문서의 링크 목록이 이미 열려 있습니다.",
   LINK_SECTIONS_UNAVAILABLE: "강화 링크 목록을 만들 문서 구역 정보를 불러오지 못했습니다.",
@@ -599,12 +602,8 @@ function Match({ roomId, user, logout }) {
       {reward && <section className="duel-v4-reward item-race-reward" aria-label="보상 아이템">
         <FinalItemIcon item={{ itemId: reward.itemId, effectiveTier: reward.tier }} />
         <strong>{itemName(reward.itemId)} {tierLabel(reward.tier)}</strong>
-        {state.inventory.length < 2
-          ? <button onClick={() => resolveReward(true)} disabled={busy || unavailable}>보상 받기</button>
-          : state.inventory.map((item) => <button key={item.id} onClick={() => resolveReward(true, item.id)} disabled={busy || unavailable}>
-            {itemName(item.itemId)} 교체
-          </button>)}
-        <button onClick={() => resolveReward(false)} disabled={busy || unavailable}>보상 버리기</button>
+        <ItemRewardActions inventory={state.inventory} rewardItemId={reward.itemId} inventoryPolicy={state.inventoryPolicy}
+          disabled={busy || unavailable} onClaim={replaceGrantId => resolveReward(true, replaceGrantId)} onDiscard={() => resolveReward(false)} />
       </section>}
       <div className="wr-race-strip" role="group" aria-label="상대 상태">
         <strong>{opponent?.name || "상대"}</strong>

@@ -28,6 +28,7 @@ import { ParticipantRoster } from "../wiki-race/race/GroupRaceParts.jsx";
 import { MobileRouteNotes, RouteRail } from "../wiki-race/race/RaceParts.jsx";
 import PageLoadingOverlay from "../PageLoadingOverlay.jsx";
 import ScrollToTopButton from "../ScrollToTopButton.jsx";
+import { DEFENSE_INVENTORY_MESSAGE } from "../../utils/defenseInventoryPolicy.js";
 
 const commandFailureMessage = "아이템 경기 요청을 완료하지 못했어요. 연결과 경기 상태를 확인해 주세요.";
 const commandRejectionMessages = {
@@ -45,6 +46,7 @@ const commandRejectionMessages = {
   GRANT_NOT_OWNED: "이미 사용했거나 보유하지 않은 아이템이에요.",
   PARTICIPANT_READ_ONLY: "경기 진행이 종료됐어요.",
   ITEM_SEALED: "봉인이 풀리면 아이템을 사용할 수 있어요.",
+  DEFENSE_LIMIT_REACHED: DEFENSE_INVENTORY_MESSAGE,
 };
 
 const isScopeFailure = error => ["denied","closed"].includes(itemRaceFailure(error).kind);

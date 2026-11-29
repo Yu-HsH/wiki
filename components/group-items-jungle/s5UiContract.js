@@ -1,4 +1,5 @@
 import { isProductS4Scope, productId, wikiId } from './productContract.js';
+import { DEFENSE_INVENTORY_POLICY } from '../../utils/defenseInventoryPolicy.js';
 
 export const S5_LABELS = Object.freeze({
   lost_link:'길잃기', search:'문서 내 검색', link_index:'링크만 보기', enhancement:'강화주문서',
@@ -68,7 +69,9 @@ export function readS5State(body, self) {
   if (lastForcedMove) ensure(productId(lastForcedMove.moveId) && ['lost_link','cannon'].includes(lastForcedMove.operation) &&
     lastForcedMove.pageId===self.currentPageId && lastForcedMove.revisionId===self.currentRevisionId &&
     lastForcedMove.progressVersion===self.progressVersion);
-  return { phase2Policy:body.phase2Policy===true,search,linkIndex,modifiers,jokerOffers,lastForcedMove,finalModifierPolicy,rouletteSupplyWeakened:body.rouletteSupplyWeakened };
+  return { phase2Policy:body.phase2Policy===true,
+    inventoryPolicy:body.phase2Policy===true && body.inventoryPolicy===DEFENSE_INVENTORY_POLICY ? DEFENSE_INVENTORY_POLICY : null,
+    search,linkIndex,modifiers,jokerOffers,lastForcedMove,finalModifierPolicy,rouletteSupplyWeakened:body.rouletteSupplyWeakened };
 }
 
 export function s5Payload(operation,input,{ state,grant,eligibleTarget }) {

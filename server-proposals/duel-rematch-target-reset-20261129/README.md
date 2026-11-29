@@ -29,9 +29,9 @@
 
 기존 [`duel_items_v4.sql`](../../supabase/tests/duel_items_v4.sql) 회귀는 재경기 목표를 명시 선택하도록 바꾸어 기존 75개 DB와 새 후보 모두에서 실행할 수 있다. 단언 수는 91→92다. 기존 브라우저 회귀도 새 목표를 명시 선택하고 종료된 원본 목표가 보존되는지 확인한다. 후보 CI에서 `DUEL_REMATCH_TARGET_RESET_REVIEW=1`을 주면 빈 목표·시작 비활성·F5 뒤 빈 목표·참가자 STATE·화면 캡처까지 추가로 검사한다.
 
-## 운영 적용·복원 계획 — 승인 및 CI 결과 대기
+## 운영 적용·복원 계획 — CI 통과, 운영 승인 대기
 
-아래는 향후 승인할 작업의 범위다. **현재 운영 적용 승인·실행은 없으며 실제 후보 DB/브라우저 검증 결과도 pending이다.** 최종 source·Actions checkout/tree·job·artifact는 [통합 검증 보고서](../../docs/qa/POSTRELEASE-FEEDBACK-2026-11-29.md)에 기록한다. CI에서 34개 전용 단언, 전체 pgTAP, 실제 v4/S5 브라우저와 원본 함수 복원 연습이 모두 통과한 동일 후보만 적용 대상으로 삼는다.
+아래는 향후 승인할 작업의 범위다. **운영 적용 승인·실행은 없으며, 격리 후보 DB·브라우저 검증은 모두 통과했다.** 최종 source `d31ba7557d21126d422976e1052ef4e62a8d9cfa`의 실제 checkout `9de342a1b05758d8e48853d3c909660d668f7953`과 동일 tree `e9a54300cc864ace07d31d00cf6d53eacd3a4899`를 확인했다. [통합 검증 보고서](../../docs/qa/POSTRELEASE-FEEDBACK-2026-11-29.md)와 [실제 후보 summary](../../docs/qa/assets/pr72-rematch-target-summary.json)에 source·job·artifact를 기록했다. 전용34, 전체 pgTAP 41파일/1729검사, 실제 v4/S5 브라우저와 원본 함수 복원 연습을 통과한 동일 후보만 적용 대상으로 삼는다.
 
 현재 CI는 기존 migration **75개 위에 함수 후보만 적용**하며 이력은 75개로 유지한다. 이는 운영 migration 등록 검증과 다르다. 운영 반영을 승인하면 검증한 SQL과 동일한 내용의 **새 forward migration 한 개**로 등록하여 기존 75개를 보존하고 76개로 늘리는 방식으로 준비한다. 기존 파일 수정, 이력 삭제·repair 또는 기록 없는 운영 함수 교체는 하지 않는다. 새 migration의 버전·원문 해시와 적용 후 이력 검증은 실제 적용 기록에 남긴다.
 
@@ -40,7 +40,7 @@
 | candidate.sql SHA-256 | `f325562ca88971c0500fb7d77f3f1a53921e24725aac6925f00582cb1ca8aff8` |
 | 운영 함수 원문 SHA-256 | `c577cd5fc56ddb1f3e426fc714aafeb4a7af7973a5648c8f2ba7840008a8edc9` |
 | 운영 읽기 기준 | [production-readonly-20261129.json](production-readonly-20261129.json)의 project·migration·함수·권한 정보 |
-| 적용 후 기대 함수 SHA-256 | 동일 후보를 검증한 CI artifact `rematch-target-summary.json`의 `candidateFunctionSha256`; 현재 결과 대기 |
+| 적용 후 기대 함수 SHA-256 | `d8df2a7fc4c7ddf122a25a47456897f91961026dc1f2965edbaf89b0f6fe5f73` — 실제 CI summary의 `candidateFunctionSha256` |
 
 ### 적용 순서
 
@@ -63,7 +63,7 @@
 - 로컬 `node --check scripts/verify-s5-duel-v4-browser-ci.mjs` 통과.
 - 로컬 `node --test tests/rematchPrepRoom.test.js` 4/4 통과. 기존 일반 모드의 소스 계약 검사이며 새 후보의 실제 DB 실행 성공으로 대체하지 않는다.
 - `git diff --check` 통과.
-- 이 작업 환경에는 Docker·psql이 없어 **실제 PostgreSQL 적용 및 public RPC/브라우저 후보 검증은 CI 실행으로 확인해야 한다.** 결과가 확보되면 통합 검증 기록에 source/checkout/tree와 함께 남긴다.
+- 로컬에는 Docker·psql이 없어 격리 CI로 실제 PostgreSQL·Chromium 검증을 실행했다. [run 46269412941](https://github.com/Yu-HsH/wiki/actions/runs/46269412941) / job `141366841330`은 success이며, 전용34·전체1729·원본복원·빈 목표/F5/재선택/시작 및 S5 3/4/8인·4분복구를 통과했다. 첫 후보 run의 중도 취소와 구분하며 실제 source/checkout/tree·artifact는 통합 보고서를 따른다.
 - 운영 DB·Edge·환경·경기 데이터 변경과 배포는 수행하지 않았다. 검토 브랜치 게시 및 CI 실행 결과는 통합 QA 보고서에서 별도로 기록한다.
 
 Supabase 공식 함수 문서의 invoker·search_path 지침과 현재 저장소의 권한 계약을 따랐다: <https://supabase.com/docs/guides/database/functions>. SDK·CLI 버전과 API 사용법은 변경하지 않았다.
