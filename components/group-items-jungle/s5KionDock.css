@@ -7,7 +7,8 @@
 .s5-kion-mute:focus-visible { outline: 2px solid #286650; outline-offset: 2px; }
 .s5-kion-feedback { flex-basis: 100%; display: block; max-width: 22rem; padding: .45rem .6rem; border: 1px solid #ceb68a; border-radius: 8px; background: #fffaf0; color: #6e4435; font-size: .8rem; pointer-events: auto; }
 .s5-kion-floating {
-  position: fixed; z-index: 60; right: max(16px, env(safe-area-inset-right)); bottom: max(16px, env(safe-area-inset-bottom));
+  position: fixed; z-index: 60; right: max(16px, env(safe-area-inset-right));
+  bottom: calc(max(16px, env(safe-area-inset-bottom)) + var(--s5-kion-reserved-bottom, 0px));
   display: flex; flex-direction: column; align-items: flex-end; gap: 8px;
   max-width: calc(100vw - 28px); pointer-events: none;
   color: #293d31; font: 14px/1.4 "Pretendard Variable", "Malgun Gothic", system-ui, sans-serif;
@@ -23,7 +24,7 @@
 .s5-kion-reaction--lobby .wr-kion-sticker { --wr-kion-size: 112px !important; }
 @keyframes s5-kion-appear { from { opacity: 0; transform: translateY(6px) scale(.94); } to { opacity: 1; transform: none; } }
 @media (max-width: 760px) {
-  .s5-kion-floating { right: max(10px, env(safe-area-inset-right)); bottom: max(12px, env(safe-area-inset-bottom)); }
+  .s5-kion-floating { right: max(10px, env(safe-area-inset-right)); bottom: calc(max(12px, env(safe-area-inset-bottom)) + var(--s5-kion-reserved-bottom, 0px)); }
   .s5-kion-live-reactions { gap: 5px; }
   .s5-kion-reaction { width: 86px; }
   .s5-kion-reaction .wr-kion-sticker { --wr-kion-size: 84px !important; }

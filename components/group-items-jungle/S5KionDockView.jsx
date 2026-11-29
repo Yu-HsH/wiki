@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { KionEmotePicker, KionEmoteSticker } from "../KionEmotes.jsx";
 import { getKionEmote, KION_EMOTE_PRESETS } from "../../utils/kionEmoteCatalog.js";
+import useItemRaceBottomInset from "../wiki-race/race/useItemRaceBottomInset.js";
 import "./s5KionDock.css";
 
 /** Slots belong to the room's participant keys, never the public profile IDs. */
@@ -43,12 +44,13 @@ export default function S5KionDockView({
 }) {
   const host = useRef(null);
   const slots = useLobbySlots(host, lobby);
+  const bottomInset = useItemRaceBottomInset(host, !lobby);
   const nameFor = event => namesByUserId.get(event.userId) || "탐험가";
   const active = hidden ? [] : visible;
   const controls = <div className="s5-kion-controls">
     <button type="button" className="s5-kion-mute" aria-label={hidden ? "참가자 키온 표시하기" : "참가자 키온 숨기기"}
       aria-pressed={hidden} onClick={onToggleHidden}>{hidden ? "키온 표시" : "숨기기"}</button>
-    <KionEmotePicker presets={KION_EMOTE_PRESETS} onSend={onSend} portal
+    <KionEmotePicker presets={KION_EMOTE_PRESETS} onSend={onSend} portal reservedBottom={bottomInset}
       disabled={!connected || sending || cooldownRemaining} label={cooldownRemaining ? "잠시 후 보내기" : "키온 보내기"} />
   </div>;
 
@@ -62,7 +64,8 @@ export default function S5KionDockView({
       {active.map(event => slots.get(String(event.userId)) && createPortal(
         <Reaction key={event.id} event={event} name={nameFor(event)} lobby />, slots.get(String(event.userId)), event.id,
       ))}
-    </> : createPortal(<section className="s5-kion-floating" aria-label={label}>
+    </> : createPortal(<section className="s5-kion-floating" aria-label={label}
+      style={{ "--s5-kion-reserved-bottom": `${bottomInset}px` }}>
       <div className="s5-kion-live-reactions" aria-label="참가자 감정표현" aria-live="off">
         {active.slice(0, 3).map(event => <Reaction key={event.id} event={event} name={nameFor(event)} />)}
       </div>

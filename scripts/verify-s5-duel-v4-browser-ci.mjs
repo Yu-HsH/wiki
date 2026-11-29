@@ -564,7 +564,7 @@ async function groupRound(count) {
     await waitFor(()=>sender.getByRole("button",{name:"키온 보내기"}).isEnabled(),"S5 Kion WSS join",80,300);
     await sender.getByRole("button",{name:"키온 보내기"}).click();
     await sender.getByRole("button",{name:/감정표현 보내기:/}).first().click();
-    await recipient.locator(".wr-race-emotes__reaction").first().waitFor({state:"visible",timeout:15000});
+    await recipient.locator(".s5-kion-floating .s5-kion-reaction").first().waitFor({state:"visible",timeout:15000});
     log("S5 player-to-player real WSS Kion delivery");
     await sender.screenshot({path:path.join(directory,"s5-kion-mobile-390.png"),animations:"disabled"});
     await waitFor(()=>sql("select count(*) from ink_product_engine.ink_grants_v1 where session_id="+quote(session)+" and source_round=1;") === "3",
@@ -577,9 +577,12 @@ async function groupRound(count) {
       await agents[0].page.evaluate(()=>window.scrollTo(0,document.documentElement.scrollHeight));
       const values=await agents[0].page.evaluate(()=>({width:document.documentElement.clientWidth,
         overflow:Math.max(0,document.documentElement.scrollWidth-document.documentElement.clientWidth),
-        dock:document.querySelector(".s5-kion-dock")?.getBoundingClientRect().toJSON()}));
+        height:window.innerHeight,
+        dock:document.querySelector(".s5-kion-floating")?.getBoundingClientRect().toJSON()}));
       assert.equal(values.overflow,0,`S5 ${width}px horizontal overflow`);
-      assert.ok(values.dock?.x>=-1 && values.dock?.right<=width+1,`S5 ${width}px dock clipped`);
+      assert.ok(values.dock?.width>0 && values.dock?.height>0,`S5 ${width}px floating dock must be visible`);
+      assert.ok(values.dock.x>=-1 && values.dock.right<=width+1 && values.dock.y>=-1 && values.dock.bottom<=values.height+1,
+        `S5 ${width}px dock clipped: ${JSON.stringify(values.dock)}`);
       await agents[0].page.screenshot({path:path.join(directory,`s5-game-mobile-${width}.png`),animations:"disabled"});
     }
     log("S5 actual 320/360/390/430px mobile viewport + F5 layout");

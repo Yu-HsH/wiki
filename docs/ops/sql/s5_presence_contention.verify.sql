@@ -47,6 +47,12 @@ declare
   receipts_before bigint;
   revision_before bigint;
   presence_before bigint;
+  legacy_definition text := pg_get_functiondef('ink_product.read_match_state_v1_legacy(uuid,uuid)'::regprocedure);
+  helper_definition text := pg_get_functiondef('ink_product.touch_match_presence_v1(uuid,uuid,bigint)'::regprocedure);
+  v2_binding jsonb;
+  v2_room uuid;
+  v2_match uuid;
+  v2_member ink_product_engine.ink_members_v1;
   rejected boolean;
   caller_lock_timeout text;
   idx integer;
@@ -60,6 +66,8 @@ begin
   assert not has_function_privilege('service_role',
     'ink_product.touch_match_presence_v1(uuid,uuid,bigint)','EXECUTE'),
     'helper is limited to the owning S5 role';
+  assert position('ink_product.touch_match_presence_v1(' in legacy_definition)=0,
+    'legacy reader retains its original heartbeat and does not call the helper';
 
   insert into auth.users(id,aud,role,email,raw_app_meta_data,raw_user_meta_data,created_at,updated_at)
   select actor,'authenticated','authenticated',actor::text||'@example.invalid','{}','{}',now(),now()
@@ -179,6 +187,57 @@ begin
   assert (select count(*) from ink_product_engine.ink_s3_presence_v1 where session_id=match_id)=presence_before,
     'denied requests do not create presence rows';
 
+  -- candidate-v2 also selects the grant reader, but its supply eligibility
+  -- depends on presence. Build a real non-phase2 engine with the existing
+  -- owner initializer; do not change the public rollout/admission gates.
+  v2_binding := binding||jsonb_build_object('schemaVersion','candidate-v2','policyDigest',repeat('d',64));
+  insert into ink_product.policies values(v2_binding,3,3,1500,start_doc,goal_doc);
+  insert into ink_product.wiki_course_pages values(v2_binding,'11',start_doc),(v2_binding,'22',goal_doc);
+  insert into ink_product.rooms(binding,host_actor) values(v2_binding,actors[1]) returning id into v2_room;
+  insert into ink_product.members(room_id,actor_id,name,ready)
+  select v2_room,actor,'참가자 '||ordinal,true
+  from unnest(actors) with ordinality a(actor,ordinal);
+  perform ink_product.start_match_v1(v2_room);
+  select session_id into strict v2_match from ink_product.rooms where id=v2_room;
+  select * into strict v2_member from ink_product_engine.ink_members_v1
+  where session_id=v2_match and user_id=actors[1];
+  assert not ink_product_engine.ink_s5_phase2_enabled_v1(v2_match),'v2 fixture must be non-phase2';
+  assert ink_product_engine.ink_s5_phase2_enabled_v1(match_id),'main fixture must remain phase2';
+  stale_at := clock_timestamp()-interval '10 seconds';
+  insert into ink_product_engine.ink_s3_presence_v1
+  values(v2_match,v2_member.participant_id,v2_member.owner_epoch,stale_at);
+
+  -- A failing helper probe distinguishes the two real public read paths.
+  -- The deliberate exception rolls back the probe definition and its reads;
+  -- neither the helper stub nor any fixture survives this regression file.
+  begin
+    execute $probe$create or replace function ink_product.touch_match_presence_v1(
+      p_session uuid,p_participant uuid,p_epoch bigint)
+    returns void language plpgsql set search_path='' set lock_timeout='25ms' as $body$
+    begin raise exception 'S5_PRESENCE_HELPER_PROBE' using errcode='P5001'; end; $body$;$probe$;
+    set local role authenticated;
+    response := public.get_group_items_product_state_v1(v2_room,v2_match,v2_binding);
+    assert response->'body'->>'code'='STATE','non-phase2 grant read bypasses the failing helper';
+    set local role ink_product_owner;
+    select observed_at into strict observed_after from ink_product_engine.ink_s3_presence_v1
+    where(session_id,participant_id,owner_epoch)=(v2_match,v2_member.participant_id,v2_member.owner_epoch);
+    assert observed_after>stale_at,'non-phase2 fallback still refreshes stale presence';
+    set local role authenticated;
+    rejected := false;
+    begin
+      perform public.get_group_items_product_state_v1(room,match_id,binding);
+    exception when sqlstate 'P5001' then rejected:=true;
+    end;
+    assert rejected,'phase2 grant read actually invokes the selected helper';
+    raise exception 'ROLLBACK_PRESENCE_HELPER_PROBE' using errcode='P5002';
+  exception when sqlstate 'P5002' then null;
+  end;
+  set local role ink_product_owner;
+  assert pg_get_functiondef('ink_product.touch_match_presence_v1(uuid,uuid,bigint)'::regprocedure)=helper_definition,
+    'helper probe definition is completely rolled back';
+  assert pg_get_functiondef('ink_product.read_match_state_v1_legacy(uuid,uuid)'::regprocedure)=legacy_definition,
+    'legacy reader definition remains unchanged throughout verification';
+
   -- This same contract is covered by group_items_s5.sql: an authorized state
   -- read must still settle its room's due supplies after the heartbeat change.
   update ink_product_engine.ink_sessions_v1 set started_at=started_at-interval '96 seconds'
@@ -193,6 +252,6 @@ begin
   reset role;
 end $regression$;
 
-select extensions.pass('S5 presence creation, throttle, freshness, authority and due-work regression');
+select extensions.pass('S5 phase2 presence, non-phase2 fallback, legacy preservation, authority and due-work regression');
 select * from extensions.finish();
 rollback;

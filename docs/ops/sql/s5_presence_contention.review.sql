@@ -1,6 +1,8 @@
 -- REVIEW CANDIDATE ONLY — not a migration; not executed against production.
 -- Baseline: 58705c8561caf0a7859651125f1ef235b2372271, 2026-11-29.
--- This bounds best-effort presence work. It does not resolve or prove the
+-- This bounds best-effort presence work only in phase2-enabled S5 grant reads.
+-- Legacy / non-phase2 reads use presence for supply eligibility and retain
+-- their original heartbeat behavior. This does not resolve or prove the
 -- initial cause of the 2026-11-29 S5 statement-timeout incident.
 -- Promote only after isolated PostgreSQL concurrency + authority validation.
 -- Use the repository's pinned Supabase CLI 2.114.0 to generate a filename:
@@ -70,28 +72,39 @@ end $$;
 revoke all on function ink_product.touch_match_presence_v1(uuid,uuid,bigint)
   from public,anon,authenticated,service_role;
 
--- Patch only the existing heartbeat statement in both owner-controlled
--- readers. Scope validation, supply advancement, item and receipt behavior,
--- public RPC signatures, ownership and existing ACLs remain in their bodies.
+-- Patch only the phase2-enabled path of the grant reader. The legacy reader
+-- is not replaced. Non-phase2 grant reads keep the original heartbeat bytes
+-- and behavior because their supply eligibility depends on fresh presence.
+-- Scope validation, advancement, public signatures and ACLs remain intact.
 do $patch$
 declare
-  target regprocedure;
+  target regprocedure := 'ink_product.read_match_state_v1_grant(uuid,uuid)'::regprocedure;
+  legacy regprocedure := 'ink_product.read_match_state_v1_legacy(uuid,uuid)'::regprocedure;
+  legacy_definition text := pg_get_functiondef(legacy);
   definition text;
+  before_exact text;
+  newline text;
   before_text text := $before$  INSERT INTO ink_product_engine.ink_s3_presence_v1 VALUES (r.session_id,m.participant_id,m.owner_epoch,clock_timestamp())
     ON CONFLICT (session_id,participant_id,owner_epoch) DO UPDATE SET observed_at=EXCLUDED.observed_at
     WHERE ink_product_engine.ink_s3_presence_v1.observed_at<EXCLUDED.observed_at-interval '2 seconds';$before$;
-  after_text text := '  PERFORM ink_product.touch_match_presence_v1(r.session_id,m.participant_id,m.owner_epoch);';
+  after_text text;
 begin
-  foreach target in array array[
-    'ink_product.read_match_state_v1_grant(uuid,uuid)'::regprocedure,
-    'ink_product.read_match_state_v1_legacy(uuid,uuid)'::regprocedure
-  ] loop
-    definition := replace(pg_get_functiondef(target), E'\r\n', E'\n');
-    if length(definition)-length(replace(definition,before_text,''))<>length(before_text) then
-      raise exception 'S5_PRESENCE_DEFINITION_DRIFT: %',target;
-    end if;
-    execute replace(definition,before_text,after_text);
-  end loop;
+  if position('ink_product.touch_match_presence_v1(' in legacy_definition)>0 then
+    raise exception 'S5_PRESENCE_LEGACY_DRIFT: legacy reader is already modified';
+  end if;
+  definition := pg_get_functiondef(target);
+  newline := case when position(before_text in definition)>0 then E'\n' else E'\r\n' end;
+  before_exact := replace(before_text,E'\n',newline);
+  if length(definition)-length(replace(definition,before_exact,''))<>length(before_exact) then
+    raise exception 'S5_PRESENCE_DEFINITION_DRIFT: %',target;
+  end if;
+  after_text := '  IF ink_product_engine.ink_s5_phase2_enabled_v1(r.session_id) THEN' || newline ||
+    '    PERFORM ink_product.touch_match_presence_v1(r.session_id,m.participant_id,m.owner_epoch);' || newline ||
+    '  ELSE' || newline || before_exact || newline || '  END IF;';
+  execute replace(definition,before_exact,after_text);
+  if pg_get_functiondef(legacy) is distinct from legacy_definition then
+    raise exception 'S5_PRESENCE_LEGACY_CHANGED: legacy definition must remain byte-for-byte identical';
+  end if;
 end $patch$;
 
 reset role;

@@ -1,6 +1,7 @@
 import React, { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { finalIconUrl } from "../../group-items-jungle/finalAssetEvents.js";
+import useItemRaceBottomInset from "./useItemRaceBottomInset.js";
 import "./itemToolPanel.css";
 
 // Search and the link index can be active together. Their launchers stay
@@ -20,6 +21,7 @@ export default function ItemToolPanel({ kind, title, subtitle, expiresAt, now, d
   const anchor = useRef(null);
   const panel = useRef(null);
   const launcher = useRef(null);
+  const bottomInset = useItemRaceBottomInset(anchor);
   const [placement, setPlacement] = useState(null);
   const isOpen = useSyncExternalStore(subscribe, snapshot, () => null) === id;
   const deadline = typeof expiresAt === "number" ? expiresAt : Date.parse(expiresAt);
@@ -44,10 +46,13 @@ export default function ItemToolPanel({ kind, title, subtitle, expiresAt, now, d
       const width = viewport?.width ?? window.innerWidth;
       const height = viewport?.height ?? window.innerHeight;
       const bottom = y + height;
+      const combatTop = bottomInset > 0 ? window.innerHeight - bottomInset : Infinity;
+      const usableBottom = Math.max(y + 12, Math.min(bottom - 76, combatTop - 12));
+      const preferredHeight = Math.min(260, Math.max(0, usableBottom - y - 12));
       const top = Math.max(y + 12, Math.min(header?.getBoundingClientRect().bottom + 12 || y + 12,
-        bottom - Math.min(260, height - 24) - 76));
+        usableBottom - preferredHeight));
       const next = { top, right:Math.max(12, window.innerWidth - x - width + 12),
-        width:Math.min(448, width - 24), maxHeight:Math.max(120, bottom - top - 76) };
+        width:Math.min(448, width - 24), maxHeight:Math.max(0, usableBottom - top) };
       setPlacement(previous => previous && Object.keys(next).every(key => previous[key] === next[key]) ? previous : next);
     };
     measure();
@@ -64,7 +69,7 @@ export default function ItemToolPanel({ kind, title, subtitle, expiresAt, now, d
       viewport?.removeEventListener("resize", measure);
       viewport?.removeEventListener("scroll", measure);
     };
-  }, [isOpen]);
+  }, [isOpen, bottomInset]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -83,6 +88,7 @@ export default function ItemToolPanel({ kind, title, subtitle, expiresAt, now, d
     <span ref={anchor} hidden />
     {createPortal(<>
       <button ref={launcher} type="button" className="item-tool-launcher" data-tool-kind={kind}
+        style={{ "--item-race-bottom-inset": `${bottomInset}px` }}
         aria-haspopup="dialog" aria-expanded={isOpen} aria-controls={isOpen ? panelId : undefined}
         aria-label={`${title} ${isOpen ? "닫기" : "열기"} · ${duration}`}
         onClick={() => isOpen ? close() : openPanel(id)}>

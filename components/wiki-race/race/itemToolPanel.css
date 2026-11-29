@@ -4,12 +4,12 @@
   font-family:var(--wr-font-body, system-ui, sans-serif);
 }
 .item-tool-launcher {
-  position:fixed; inset:auto auto calc(12px + env(safe-area-inset-bottom, 0px)) 12px; z-index:65;
+  position:fixed; inset:auto auto calc(12px + var(--item-race-bottom-inset, 0px) + env(safe-area-inset-bottom, 0px)) 12px; z-index:65;
   display:flex; align-items:center; gap:.5rem; min-height:48px; max-width:calc(100vw - 24px);
   padding:.4rem .7rem; margin:0; border:1px solid #8c977b; border-radius:12px;
   background:#fffbed; box-shadow:0 4px 16px #203b3033; font-size:.85rem; cursor:pointer;
 }
-.item-tool-launcher[data-tool-kind="link_index"] { bottom:calc(76px + env(safe-area-inset-bottom, 0px)); }
+.item-tool-launcher[data-tool-kind="link_index"] { bottom:calc(76px + var(--item-race-bottom-inset, 0px) + env(safe-area-inset-bottom, 0px)); }
 .item-tool-launcher[aria-expanded="true"] { border-color:#357960; background:#eaf1df; }
 .item-tool-launcher .item-tool-launcher-text { display:grid; gap:.1rem; text-align:left; font-weight:700; }
 .item-tool-launcher .item-tool-launcher-short { display:none; }

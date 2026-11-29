@@ -6,7 +6,8 @@
 - [사용자 보고·산출물] 그룹 아이템전이 점차 연결을 잃고 플레이 불가 상태가 됐다. 해당 경기 시각의 프로젝트 로그에서 DB statement timeout 54건, PostgREST 연결 풀 대기 실패 7건, Realtime DB timeout 압력과 구독 실패를 확인했다. 최초 DB 지연 원인은 미확정이다. [조사 보고서](../ops/S5-DISCONNECT-INVESTIGATION-2026-11-29.md)
 - [코드] 중복 상태 조회·실패 재시도 간격·퇴장 취소·부분 receipt 복구 뒤 이동 잠금 오류를 수정했다. 로비 참가자별 키온, 경기 고정 키온, 그룹 로비 비율, 출발 화면 유지, 검색·링크 패널, 힌트 표시와 저주 발신 성공 알림도 구현했다. [변경·검증 범위](../qa/WIKI-RACE-PLAYTEST-FOLLOWUP-2026-11-29.md)
 - [산출물] 현재 미커밋 후보에서 Node 회귀와 두 아이템 경로 활성 Vite 빌드, 실제 React DOM 상호작용·모의 장애 복구를 검증했다. 정확한 최종 수치와 실행 증거는 위 후속 문서 및 `.temp/review-20261129/`를 따른다.
-- [미검증] 실제 브라우저 픽셀 검증, 격리 PostgreSQL 잠금 동시성, 장시간 다인 경기의 실제 복구는 미실행이다. presence SQL은 `docs/ops/sql/s5_presence_contention.review.sql` 검토안이며 migration·운영에 적용하지 않았다. 패링+정정 슬롯 문제의 새 버리기 정책도 아직 구현하지 않았다.
+- [산출물] 승인 후 [Draft PR #71](https://github.com/Yu-HsH/wiki/pull/71), 최초 원격 HEAD `f1dbf6e`를 만들었다. 1차 CI는 Node 963/963·build, 목표 설명·기존 키온 통합, 최초 SQL 후보와 pgTAP 41파일/1,728단언, S5 4·8인 완주/재경기를 통과했다. 모바일 패링을 가리는 키온 배치와 검사 대상/캡처 실패를 수정하고 후속 CI를 준비한다. [CI 기록](../qa/WIKI-RACE-PR71-CI-2026-11-29.md)
+- [검증 대기] 수정한 대응 바/키온 배치, phase2로 축소한 SQL 후보와 두 연결 경합 하니스는 후속 CI 대상이다. 장시간 다인 경기의 실제 복구와 운영 최초 지연 원인도 아직 확인되지 않았다. presence SQL은 `docs/ops/sql/s5_presence_contention.review.sql` 검토안이며 migration·운영에 적용하지 않았다. 패링+정정 슬롯 문제의 새 버리기 정책도 아직 구현하지 않았다.
 - [사용자 승인] 2026-11-29 검토 브랜치 commit·push, Draft PR 생성 및 격리 CI 검증을 승인받아 진행한다. main 병합·운영 DB·운영 Edge·운영 환경 설정 변경은 승인 범위가 아니다. `vercel.json`에는 이 검토 브랜치의 Git 자동 배포를 끄는 설정을 추가했다. 운영 장애 해결 완료나 배포 완료로 표시하지 않는다.
 
 ---

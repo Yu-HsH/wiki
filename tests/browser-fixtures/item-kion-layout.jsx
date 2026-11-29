@@ -6,9 +6,12 @@ import "../../pages/duelV4.css";
 import "../../components/group-items-jungle/groupItemsJungle.css";
 import "../../components/group-items-jungle/s5HeadScoped.css";
 import "../../components/wiki-race/race/itemRaceSlots.css";
+import "../../css/wikiRaceGroupItemsPlaytest.css";
 import { ItemRoomRoster } from "../../components/wiki-race/ItemRoomLobby.jsx";
 import S5KionDockView from "../../components/group-items-jungle/S5KionDockView.jsx";
 import ExplorationHintPanelView from "../../components/wiki-race/race/ExplorationHintPanelView.jsx";
+import ItemToolPanel from "../../components/wiki-race/race/ItemToolPanel.jsx";
+import AttackWarning from "../../components/group-items-playtest/AttackWarning.jsx";
 
 const mode = new URLSearchParams(location.search).get("mode") || "group";
 const count = Number(new URLSearchParams(location.search).get("players")) || 3;
@@ -22,21 +25,50 @@ function App() {
   const [hidden, setHidden] = useState(false);
   const [sent, setSent] = useState(0);
   const [clicks, setClicks] = useState(0);
+  const [parries, setParries] = useState(0);
+  const [warning, setWarning] = useState(null);
+  const [tools, setTools] = useState(false);
   const [events, setEvents] = useState(() => initialPlayers.map((p, i) => ({id:p.key, userId:p.key, emoteId:["hello","ready","good","wow","hurry","gg","sad","go"][i]})));
   const names = new Map(players.map(p=>[p.key,p.name]));
   const dock = <S5KionDockView lobby={mode!=="race"} visible={events} namesByUserId={names} connected hidden={hidden}
     onToggleHidden={()=>setHidden(value=>!value)} onSend={emoteId=>{setEvents(prev=>[{id:`sent-${sent}`,userId:"participant-0",emoteId},...prev.filter(e=>e.userId!=="participant-0")]);setSent(value=>value+1);}} />;
   const controls = <div style={{padding:"12px",display:"flex",gap:"12px",flexWrap:"wrap"}}>
-    <span data-testid="sent">전송 {sent}</span><span data-testid="clicks">문서 클릭 {clicks}</span>
+    <span data-testid="sent">전송 {sent}</span><span data-testid="clicks">문서 클릭 {clicks}</span><span data-testid="parries">패링 {parries}</span>
     <button id="clear" onClick={()=>setEvents([])}>반응 만료</button>
     <button id="depart" onClick={()=>setPlayers(prev=>prev.slice(0,-1))}>마지막 참가자 나가기</button>
+    {mode === "race" && <>
+      <button id="warn-duel" onClick={()=>setWarning({kind:"duel"})}>1:1 공격 도착</button>
+      <button id="warn-group" onClick={()=>{const now=Date.now();setWarning({kind:"group",now,warnings:[0,1].map(i=>({childId:`attack-${i}`,sourceLabel:`탐험가${i+1}`,itemName:"먹물",canParry:true,dueAt:now+2300}))});}}>그룹 공격 2건</button>
+      <button id="tools" onClick={()=>setTools(value=>!value)}>검색·링크 도구</button>
+    </>}
   </div>;
-  if(mode === "race") return <div className="wr-page wr65-field wr-race duel-v4"><div className="wr-race-shell" style={{maxWidth:1200,margin:"auto"}}>
+  if(mode === "race") return <div className={`wr-page wr65-field wr-race ${warning?.kind === "group" ? "group-items-jungle" : "duel-v4"}`}><div className="wr-race-shell" style={{maxWidth:1200,margin:"auto"}}>
     <div className="wr-race-hud" style={{position:"sticky",top:0,zIndex:30}}>
-      <div style={{display:"flex",alignItems:"center",gap:20,padding:16,flexWrap:"wrap"}}><strong>WR · 1:1 아이템전</strong><span>영국 의회 → 대한민국</span><strong>03:24</strong><button id="parry">패링</button><button id="item">아이템</button></div>
+      <div style={{display:"flex",alignItems:"center",gap:20,padding:16,flexWrap:"wrap"}}><strong>WR · 아이템전</strong><span>영국 의회 → 대한민국</span><strong>03:24</strong><button id="item" onClick={()=>setClicks(value=>value+1)}>아이템</button></div>
       <div className="item-race-utility"><ExplorationHintPanelView titles={["나라 목록","대한민국 제16대 대통령 선거","지미 카터"]} unread={3} loaded nextSeconds={42}/>{dock}</div>
     </div>
-    <article style={{padding:"clamp(16px,5vw,60px)",background:"white"}}><h1>영국 의회</h1>{Array.from({length:30},(_,i)=><p key={i} style={{fontSize:20,lineHeight:1.9}}><a href="#" onClick={e=>{e.preventDefault();setClicks(v=>v+1)}}>대한민국</a> · 위키백과 문서를 읽으며 목표로 이어지는 링크를 찾아보세요. 경기를 진행하면서 아래로 스크롤해도 키온을 보낼 수 있습니다.</p>)}</article>{controls}
+    <article style={{padding:"clamp(16px,5vw,60px)",background:"white"}}><h1>영국 의회</h1>
+      {tools && <>
+        <ItemToolPanel kind="search" title="문서 검색" draft>
+          <form onSubmit={event=>event.preventDefault()}><label>문서 검색어<input defaultValue="대한민국"/></label><button>검색</button></form>
+        </ItemToolPanel>
+        <ItemToolPanel kind="link_index" title="링크만 보기">
+          <p>현재 문서에 연결된 링크</p><button onClick={()=>setClicks(value=>value+1)}>대한민국</button>
+        </ItemToolPanel>
+      </>}
+      {Array.from({length:30},(_,i)=><p key={i} style={{fontSize:20,lineHeight:1.9}}><a href="#" onClick={e=>{e.preventDefault();setClicks(v=>v+1)}}>대한민국</a> · 위키백과 문서를 읽으며 목표로 이어지는 링크를 찾아보세요. 경기를 진행하면서 아래로 스크롤해도 키온을 보낼 수 있습니다.</p>)}
+    </article>{controls}
+    {warning?.kind === "duel" && <footer className="duel-v4-dock" data-item-race-dock aria-label="아이템 대응">
+      <div className="duel-v4-warning" role="status"><div><span>상대 · 먹물 공격</span><div className="duel-v4-reaction"><progress max={2400} value={1300}/><span>1.3초</span></div></div>
+        <button className="duel-v4-parry" onClick={()=>{setParries(value=>value+1);setWarning(null);}}>패링</button>
+      </div>
+    </footer>}
+    {warning?.kind === "group" && <div className="group-item-alerts" data-item-race-dock>
+      <AttackWarning warnings={warning.warnings} now={warning.now} windowMs={2400} onParry={attack=>{
+        setParries(value=>value+1);
+        setWarning(previous=>{const remaining=previous.warnings.filter(row=>row.childId!==attack.childId);return remaining.length?{...previous,warnings:remaining}:null;});
+      }}/>
+    </div>}
   </div></div>;
   return <main className="wr-page wr-lobby"><div className="wr-shell" style={{maxWidth:1300}}>
     <header style={{padding:"20px 28px",background:"#705138",color:"#fff4d9",fontWeight:800}}>WIKI RACE · JUNGLE EXPEDITION</header>

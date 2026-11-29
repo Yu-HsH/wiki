@@ -14,6 +14,7 @@ on:
       - 'pages/DuelV4Page.jsx'
       - 'components/group-items-jungle/**'
       - 'scripts/verify-s5-duel-v4-browser-ci.mjs'
+      - 'scripts/verify-s5-presence-concurrency-ci.mjs'
       - 'scripts/open-pr63-ci-admission.psql'
       - 'docs/ops/sql/s5_presence_contention.review.sql'
       - 'docs/ops/sql/s5_presence_contention.verify.sql'
@@ -62,6 +63,7 @@ jobs:
       # This unapplied SQL candidate is tested only by explicit manual selection
       # or the named review PR. Other PRs retain the migration-only database.
       - name: Apply the selected presence SQL review to disposable Docker
+        id: apply_presence_review
         if: >-
           (github.event_name == 'workflow_dispatch' && inputs.validate_presence_review) ||
           (github.event_name == 'pull_request' && github.head_ref == 'codex/wiki-race-playtest-followup-20261129')
@@ -94,6 +96,14 @@ jobs:
         run: node --check scripts/verify-s5-duel-v4-browser-ci.mjs
       - name: Real S5 3/4/8-player and duel v4 browser QA
         run: node scripts/verify-s5-duel-v4-browser-ci.mjs
+      # Committed concurrency fixtures run after all ordinary suites. They are
+      # removed with this disposable container, including on test failure.
+      - name: Verify presence row contention with two local connections
+        if: >-
+          !cancelled() && steps.apply_presence_review.outcome == 'success' &&
+          ((github.event_name == 'workflow_dispatch' && inputs.validate_presence_review) ||
+          (github.event_name == 'pull_request' && github.head_ref == 'codex/wiki-race-playtest-followup-20261129'))
+        run: node scripts/verify-s5-presence-concurrency-ci.mjs --local-only
       - name: Upload browser evidence
         if: always()
         uses: actions/upload-artifact@v4

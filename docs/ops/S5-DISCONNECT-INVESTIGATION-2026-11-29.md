@@ -141,21 +141,30 @@ slow.
 
 ## Review candidate and validation required
 
-`docs/ops/sql/s5_presence_contention.review.sql` is an unapplied candidate. It
-changes only the observational presence update:
+`docs/ops/sql/s5_presence_contention.review.sql` is a review candidate, not an
+applied production migration. The current candidate changes presence work only
+inside the grant reader when `s5_phase2_enabled_v1` is true:
 
 1. If the existing heartbeat is less than two seconds old, return before
    taking a row lock.
 2. Update an older existing row through `FOR UPDATE SKIP LOCKED`.
-3. Preserve first-read creation, bounded by a helper-local 25 ms lock timeout
+3. Preserve first-read creation, using a helper-local 25 ms lock timeout
    for a simultaneous initial insert or table lock. Only
    `lock_not_available` is caught. Other database errors propagate.
-4. Keep the helper private to the existing owner and patch only the presence
-   statement in each existing state reader. Preserve room/actor checks,
-   public signatures, item receipts and due-work order.
+4. Keep the helper private to the existing owner. Preserve the legacy reader
+   unchanged and retain the original UPSERT for grant rooms without phase2.
+   Preserve room/actor checks, public signatures, item receipts and due-work order.
+
+The initial candidate also changed the legacy reader. Independent review found
+that non-phase2 supply eligibility uses presence within ten seconds, while its
+latest-round-only supply processing differs from phase2 catch-up. Skipping a
+heartbeat can therefore alter legacy eligibility and timing. Restricting only
+by the grant reader name would not be enough: that reader also serves rooms
+without phase2. The candidate was narrowed to the explicit phase2 policy check.
 
 This is **not a production fix already applied or a validated migration**.
-The small lock timeout intentionally allows a heartbeat to be skipped when
+The 25 ms setting is a timeout per lock acquisition, not an upper bound for
+the whole helper or public RPC. It intentionally allows a heartbeat to be skipped when
 another transaction owns the row; the next successful read must refresh it.
 The change still leaves successful presence writes inside the outer state
 transaction, so it is a limited mitigation. It does not address CPU starvation,
@@ -171,7 +180,8 @@ Use an isolated database and explicit transactions for the candidate.
 Required checks before deployment:
 
 - Existing and absent presence rows: first read creates one, immediate reads
-  do not change it, a later read advances it, and values never move backward.
+  do not change it, and later helper writes advance it. Do not infer global
+  timestamp monotonicity across existing action dispatch from helper-only tests.
 - Two connections: a held presence-row lock does not delay a second state
   read; concurrent first inserts resolve without blocking the state reader
   past the helper bound. Release the first transaction and confirm subsequent
@@ -187,10 +197,14 @@ Required checks before deployment:
   counts and supply advancement; a mock-transport test is insufficient to
   establish database recovery.
 
-No local PostgreSQL/Docker runtime was available during this investigation.
-SQL execution, concurrent-session behavior and end-to-end production recovery
-are **not verified**. Deployment requires the separate production approval
-specified in `AGENTS.md` §1.
+No local PostgreSQL/Docker runtime was available during the initial investigation.
+The user subsequently approved review-branch publication and isolated CI.
+PR #71 at `f1dbf6e` ran PostgreSQL 17.6.1.158: the initial candidate applied,
+its rollback regression passed, and all 41 pgTAP files / 1,728 assertions passed.
+That result belongs to the initial, broader candidate. The phase2-only candidate
+and new two-connection helper harness require their own follow-up CI result.
+End-to-end production recovery remains unverified. Deployment requires the
+separate production approval specified in `AGENTS.md` §1.
 
 `docs/ops/sql/s5_presence_contention.verify.sql` is a direct, rollback-only
 regression candidate for an empty, migrated **local** database. It checks
@@ -199,13 +213,16 @@ refresh, caller timeout restoration, unchanged receipt/state counters,
 outsider/session/binding denial and due supply progression. It requires an
 explicit `app.s5_presence_review=local-only` setting and refuses a database
 with existing S5 rooms, sessions or entry policies. It is not a concurrent
-session test; the two-connection checks above remain required.
+session test. `scripts/verify-s5-presence-concurrency-ci.mjs` separately tests
+the helper with committed synthetic rows and two psql connections after the
+ordinary suites, inside the fixed disposable Docker database. This does not
+prove full public read/action projection consistency or sustained game recovery.
 
-Local source verification on 2026-11-29, baseline `58705c8` plus the uncommitted
-review files, confirmed that the replacement text matches exactly once in
-each of the grant and legacy reader definitions in **both** the fresh and
-existing migration branches (four definitions). This confirms the intended
-source edit only; it does not validate SQL execution or lock behavior.
+Initial local source verification on 2026-11-29, baseline `58705c8` plus the
+then-uncommitted files, matched four original reader definitions (grant/legacy,
+fresh/existing branches). The narrowed candidate replaces only the grant
+heartbeat with a phase2 guard and preserves legacy function bytes. Source
+matching is distinct from SQL execution and lock behavior verification.
 
 ## Reproducible read-only log queries
 

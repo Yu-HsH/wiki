@@ -13,7 +13,13 @@ await build({stdin:{contents:`export { default as Dock } from './components/grou
 const dom = new JSDOM('<!doctype html><html><body><div id="root"></div></body></html>', {url:'http://localhost',pretendToBeVisual:true});
 for (const key of ['window','document','HTMLElement','MutationObserver','Event','MouseEvent','KeyboardEvent','sessionStorage','localStorage']) globalThis[key]=dom.window[key];
 globalThis.IS_REACT_ACT_ENVIRONMENT=true;
-globalThis.ResizeObserver=class { observe() {} disconnect() {} };
+const resizeObservers=new Set();
+globalThis.ResizeObserver=class {
+  constructor(callback) { this.callback=callback;this.targets=new Set();resizeObservers.add(this); }
+  observe(node) { this.targets.add(node); }
+  unobserve(node) { this.targets.delete(node); }
+  disconnect() { resizeObservers.delete(this); }
+};
 Object.defineProperty(document.documentElement,'clientWidth',{configurable:true,value:390});
 Object.defineProperty(window,'innerHeight',{configurable:true,value:844});
 const { Dock, Roster, Hints }=await import(pathToFileURL(resolve(output,'item-ui-dom-bundle.mjs')).href);
@@ -82,6 +88,21 @@ panel=document.querySelector('.wr-kion-picker__panel--floating');
 assert.equal(Number.parseFloat(panel.style.maxHeight),154);
 assert.ok(Number.parseFloat(panel.style.top)>=188);
 checks.push('With a supplied short-viewport HUD geometry, the picker reserves the item/parry header and limits its own scrolling height.');
+trigger.getBoundingClientRect=()=>({left:210,right:378,top:200,bottom:244,width:168,height:44});
+const combat=document.createElement('footer');
+combat.dataset.itemRaceDock='';
+combat.getBoundingClientRect=()=>({top:334,bottom:414,width:390,height:80});
+await act(async()=>{document.querySelector('.wr-race-hud').append(combat);await tick();});
+assert.equal(document.querySelector('.s5-kion-floating').style.getPropertyValue('--s5-kion-reserved-bottom'),'80px');
+assert.equal(Number.parseFloat(panel.style.maxHeight),70);
+combat.getBoundingClientRect=()=>({top:294,bottom:414,width:390,height:120});
+await act(async()=>{for(const observer of resizeObservers) if(observer.targets.has(combat)) observer.callback();await tick();});
+assert.equal(document.querySelector('.s5-kion-floating').style.getPropertyValue('--s5-kion-reserved-bottom'),'120px');
+assert.equal(Number.parseFloat(panel.style.maxHeight),30);
+await act(async()=>{combat.remove();await tick();});
+assert.equal(document.querySelector('.s5-kion-floating').style.getPropertyValue('--s5-kion-reserved-bottom'),'0px');
+assert.equal(Number.parseFloat(panel.style.maxHeight),150);
+checks.push('With supplied bottom-warning geometry, an already-open Kion picker reserves the combat area, updates on toolbar resize, and releases space when the warning is removed.');
 let expanded=false;
 await render(h(Hints,{titles:['나라 목록','대한민국 제16대 대통령 선거','지미 카터'],unread:3,loaded:true,nextSeconds:42,onOpenChange:value=>{expanded=value;}}));
 assert.equal(document.querySelectorAll('.wr-exploration-hints li').length,3);

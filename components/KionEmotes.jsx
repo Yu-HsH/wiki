@@ -27,7 +27,7 @@ export function KionEmoteBubble({ preset, stale = false, className = "" }) {
 }
 
 /** Accessible standalone picker for future lobby, race and result contexts. */
-export function KionEmotePicker({ presets, onSend, disabled = false, label = "감정표현", portal = false }) {
+export function KionEmotePicker({ presets, onSend, disabled = false, label = "감정표현", portal = false, reservedBottom = 0 }) {
   const [open, setOpen] = useState(false);
   const [direction, setDirection] = useState("above");
   const [position, setPosition] = useState(null);
@@ -52,8 +52,9 @@ export function KionEmotePicker({ presets, onSend, disabled = false, label = "�
       const hudBottom = trigger.current.closest(".s5-kion-floating")
         ? document.querySelector(".wr-race-hud")?.getBoundingClientRect().bottom ?? 0 : 0;
       const safeTop = Math.max(margin, hudBottom ? hudBottom + gap : margin);
+      const safeBottom = height - Math.max(margin, reservedBottom + margin);
       const above = Math.max(0, rect.top - safeTop - gap);
-      const below = Math.max(0, height - rect.bottom - margin - gap);
+      const below = Math.max(0, safeBottom - rect.bottom - gap);
       const nextDirection = below >= 410 || below >= above ? "below" : "above";
       const maxHeight = Math.min(440, nextDirection === "below" ? below : above);
       const panelWidth = Math.min(352, width - margin * 2);
@@ -77,7 +78,7 @@ export function KionEmotePicker({ presets, onSend, disabled = false, label = "�
       window.removeEventListener("resize", place);
       window.removeEventListener("scroll", place, true);
     };
-  }, [open, disabled, portal]);
+  }, [open, disabled, portal, reservedBottom]);
 
   useEffect(() => {
     if (!open) return undefined;
