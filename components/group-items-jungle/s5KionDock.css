@@ -1,42 +1,34 @@
-.s5-kion-dock--lobby .wr-race-emotes {
-  position: relative;
-  inset: auto;
-  width: min(100%, 510px);
-  margin-block: .4rem;
+/* Item-mode Kion UI. Reactions and the selector do not participate in HUD flow. */
+.s5-kion-dock--race { display: none; }
+.s5-kion-lobby-controls { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: .4rem 1rem; margin-block: .45rem; }
+.s5-kion-lobby-copy { margin-inline-end: auto; color: #68725e; font-size: .8rem; }
+.s5-kion-controls { display: flex; align-items: center; justify-content: flex-end; gap: .4rem; pointer-events: auto; }
+.s5-kion-mute { min-height: 42px; padding: .35rem .6rem; border: 0; border-radius: 9px; background: #fffaf0eb; color: #52604c; font: inherit; font-size: .8rem; cursor: pointer; }
+.s5-kion-mute:focus-visible { outline: 2px solid #286650; outline-offset: 2px; }
+.s5-kion-feedback { flex-basis: 100%; display: block; max-width: 22rem; padding: .45rem .6rem; border: 1px solid #ceb68a; border-radius: 8px; background: #fffaf0; color: #6e4435; font-size: .8rem; pointer-events: auto; }
+.s5-kion-floating {
+  position: fixed; z-index: 60; right: max(16px, env(safe-area-inset-right));
+  bottom: calc(max(16px, env(safe-area-inset-bottom)) + var(--s5-kion-reserved-bottom, 0px));
+  display: flex; flex-direction: column; align-items: flex-end; gap: 8px;
+  max-width: calc(100vw - 28px); pointer-events: none;
+  color: #293d31; font: 14px/1.4 "Pretendard Variable", "Malgun Gothic", system-ui, sans-serif;
 }
-.s5-kion-dock .wr-race-emotes--compact {
-  position: relative;
-  inset: auto;
-  z-index: 2;
-  width: 100%;
-  min-height: 44px;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  box-shadow: none;
-}
-.s5-kion-dock .wr-race-emotes--compact .wr-race-emotes__reactions:empty { display: none; }
-.s5-kion-dock .wr-race-emotes--compact .wr-race-emotes__actions { margin-inline-start: auto; }
-.s5-kion-dock .wr-race-emotes__reaction .wr-kion-sticker { --wr-kion-size: 52px !important; }
-.s5-kion-dock .wr-race-emotes__sender { font-size: .75rem; }
-.item-race-utility .s5-kion-dock .wr-race-emotes:has(.wr-kion-picker__panel) { flex-wrap: wrap; }
-.item-race-utility .s5-kion-dock .wr-race-emotes__actions:has(.wr-kion-picker__panel) {
-  display: grid;
-  justify-items: end;
-  flex: 1 0 100%;
-}
-.item-race-utility .s5-kion-dock .wr-kion-picker__panel {
-  position: static;
-  width: min(18rem, calc(100vw - 2rem));
-  max-block-size: 22dvh;
-  overflow: auto;
-  margin-block-start: .2rem;
-}
-.item-race-utility > .s5-kion-dock { flex-basis: 8rem; }
-.item-race-utility > .s5-kion-dock:has(.wr-race-emotes__reaction) { flex-basis: 14rem; }
-.item-race-utility:has(.s5-kion-dock .wr-kion-picker__panel) > .s5-kion-dock { flex-basis: 100%; }
+.s5-kion-floating .wr-kion-picker__trigger { box-shadow: 0 4px 18px #142b2a26; background: #fffaf0; border-color: #b7a078; color: #293d31; }
+.s5-kion-live-reactions { display: flex; align-items: flex-end; gap: 10px; pointer-events: none; }
+.s5-kion-live-reactions:empty { display: none; }
+.s5-kion-reaction { display: inline-flex; flex-direction: column; align-items: center; gap: 2px; width: 116px; color: #293d31; pointer-events: none; animation: s5-kion-appear .18s ease-out both; }
+.s5-kion-reaction .wr-kion-sticker { filter: drop-shadow(0 3px 3px #384c4525); }
+.s5-kion-reaction__sender { max-width: 100%; padding: 3px 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border: 1px solid #d6c7a7; border-radius: 999px; background: #fffaf0ef; font-size: 12px; font-weight: 700; }
+.s5-kion-reaction__label { padding: 2px 8px; border: 1px solid #d6c7a7; border-radius: 999px; background: #fffaf0ed; font-size: 12px; line-height: 1.4; font-weight: 700; white-space: nowrap; }
+.s5-kion-reaction--lobby { width: 100%; }
+.s5-kion-reaction--lobby .wr-kion-sticker { --wr-kion-size: 112px !important; }
+@keyframes s5-kion-appear { from { opacity: 0; transform: translateY(6px) scale(.94); } to { opacity: 1; transform: none; } }
 @media (max-width: 760px) {
-  .s5-kion-dock .wr-race-emotes__reaction { gap: .2rem; }
-  .s5-kion-dock .wr-race-emotes__reaction .wr-kion-sticker { --wr-kion-size: 46px !important; }
+  .s5-kion-floating { right: max(10px, env(safe-area-inset-right)); bottom: calc(max(12px, env(safe-area-inset-bottom)) + var(--s5-kion-reserved-bottom, 0px)); }
+  .s5-kion-live-reactions { gap: 5px; }
+  .s5-kion-reaction { width: 86px; }
+  .s5-kion-reaction .wr-kion-sticker { --wr-kion-size: 84px !important; }
+  .s5-kion-lobby-copy { display: none; }
+  .s5-kion-lobby-controls { margin-block: .3rem; }
 }
+@media (prefers-reduced-motion: reduce) { .s5-kion-reaction { animation: none; } }

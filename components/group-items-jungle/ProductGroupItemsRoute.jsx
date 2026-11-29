@@ -85,7 +85,7 @@ function useRoomActions(binding, actorId) {
   return { pending, error, act };
 }
 
-function ProductMatch({ roomId, sessionId, participantId, ownerEpoch, actorId, binding, warningWindowMs, target, subscribe, players, roster, matchClock, roomActions, lifecycle, enteredFromLobby, freeWiki, connectionFailure, onRoomRefresh, onItemReady }) {
+function ProductMatch({ roomId, sessionId, participantId, ownerEpoch, actorId, binding, warningWindowMs, startTitle, target, subscribe, players, roster, matchClock, roomActions, lifecycle, enteredFromLobby, freeWiki, connectionFailure, onRoomRefresh, onItemReady }) {
   const { pathname } = useLocation();
   const previewAudio = import.meta.env.VITE_GROUP_ITEMS_INK_PREVIEW === "1";
   const fixedAudio = productBindingMatches(binding,FIXED_PRODUCT_WIKI_BINDING);
@@ -158,7 +158,7 @@ function ProductMatch({ roomId, sessionId, participantId, ownerEpoch, actorId, b
       setVolume(next);
     }}/></label>}</div>;
   return <GroupItemsJungle room={room} supported={room} scope={scope} {...adapters} journal={journal} makeRequestId={makeRequestId}
-      prepareLink={freeWiki ? prepareFreeWikiDestination : undefined} target={target} warningWindowMs={warningWindowMs} subscribe={subscribe} itemPresentation={itemPresentation}
+      prepareLink={freeWiki ? prepareFreeWikiDestination : undefined} startTitle={startTitle} target={target} warningWindowMs={warningWindowMs} subscribe={subscribe} itemPresentation={itemPresentation}
       lifecycle={lifecycle} enteredFromLobby={enteredFromLobby} connectionFailure={connectionFailure}
       onAuthFailure={checkItemRaceSession} onRoomRefresh={onRoomRefresh} onItemReady={onItemReady}
       players={players} roomRoster={roster} explorationHints={<ExplorationHintPanel mode="group_items" roomId={roomId} />} matchClock={matchClock} roomActions={roomActions} gameAudioRoute={pathname} audioControls={audioControls}
@@ -217,46 +217,47 @@ function ProductRoom({ roomId, user, logout }) {
     const refresh = createItemRaceReader(async signal => {
       const source = requestedSource;
       const sent = performance.now();
-      try {
-        const identity = await readIdentity();
-        if (identity.actorId !== actorId) throw new Error("AUTH_REQUIRED");
-        const knownBinding = roomRef.current?.binding ?? null;
-        const data = await rpc("get_group_items_product_room_v1", { p_room:roomId, p_binding:knownBinding }, identity.accessToken, signal);
-        if (!abort.signal.aborted) {
-          const confirmedBinding = knownBinding ?? readProductBinding(data?.binding);
-          const parsed = readProductRoom(data, { roomId, actorId, binding:confirmedBinding }, roomRef.current);
-          const local = performance.now();
-          const server = serverClock.observe(Date.parse(parsed.serverObservedAt), local - sent, local);
-          const next = parsed === roomRef.current || server === null ? parsed : { ...parsed, clockAnchor:{ local, server } };
-          if (next.phase === "playing" && next.role === "player") sawRace.current = true;
-          if (next.phase === "waiting" && !next.scheduledStartAt && !enteredFromLobby.current) {
-            enteredFromLobby.current = true;
-            audioManager.prepare(["tick", "go", "itemReveal", "denied"]);
-          }
-          roomRef.current = next;
-          setRoom(next);
-          roomFailure.current = null;
-          setFailure(null);
-          setLastSync(source);
-          return next;
+      const identity = await readIdentity();
+      if (identity.actorId !== actorId) throw new Error("AUTH_REQUIRED");
+      const knownBinding = roomRef.current?.binding ?? null;
+      const data = await rpc("get_group_items_product_room_v1", { p_room:roomId, p_binding:knownBinding }, identity.accessToken, signal);
+      if (!abort.signal.aborted) {
+        const confirmedBinding = knownBinding ?? readProductBinding(data?.binding);
+        const parsed = readProductRoom(data, { roomId, actorId, binding:confirmedBinding }, roomRef.current);
+        const local = performance.now();
+        const server = serverClock.observe(Date.parse(parsed.serverObservedAt), local - sent, local);
+        const next = parsed === roomRef.current || server === null ? parsed : { ...parsed, clockAnchor:{ local, server } };
+        if (next.phase === "playing" && next.role === "player") sawRace.current = true;
+        if (next.phase === "waiting" && !next.scheduledStartAt && !enteredFromLobby.current) {
+          enteredFromLobby.current = true;
+          audioManager.prepare(["tick", "go", "itemReveal", "denied"]);
         }
-      } catch (error) {
+        roomRef.current = next;
+        setRoom(next);
+        roomFailure.current = null;
+        setFailure(null);
+        setLastSync(source);
+        return next;
+      }
+    }, abort.signal, {
+      onError(error) {
         if (abort.signal.aborted) return;
         const reason = itemRaceFailure(error);
         roomFailure.current = reason;
         setFailure(reason);
         if (reason.kind === "auth") void checkItemRaceSession(actorId);
-      }
-    }, abort.signal);
+      },
+    });
     function load(source = "manual") {
       requestedSource = source;
-      return refresh({ trailing:["manual","websocket","resume"].includes(source) });
+      return refresh({ trailing:["manual","websocket","resume","subscribed"].includes(source) });
     }
     function invalidate(source, recovering) {
       if (abort.signal.aborted) return;
       void load(source);
       const canRead = liveRef.current || source === "polling";
-      for (const listener of itemListeners.current) listener(recovering, canRead);
+      const trailing = ["websocket", "resume", "subscribed"].includes(source);
+      for (const listener of itemListeners.current) listener(recovering, canRead, trailing);
     }
     const visibility = ()=>{ if (!document.hidden) invalidate("resume", true); };
     reloadRef.current = load;
@@ -354,7 +355,7 @@ function ProductRoom({ roomId, user, logout }) {
   if (room.phase === "playing" && room.role === "player") {
     content = <ProductMatch roomId={roomId} sessionId={room.sessionId}
       participantId={room.participantId} ownerEpoch={room.ownerEpoch} actorId={actorId} binding={binding}
-      warningWindowMs={room.warningWindowMs} target={room.target} subscribe={subscribe} players={room.players}
+      warningWindowMs={room.warningWindowMs} startTitle={room.startDocument?.title} target={room.target} subscribe={subscribe} players={room.players}
       roster={roster} matchClock={matchClock} roomActions={<>{actions}{actionError}</>} connectionFailure={failure}
       onRoomRefresh={() => void reloadRef.current?.()} onItemReady={onItemReady}
       freeWiki={room.freeWiki} lifecycle={room.lifecycle} enteredFromLobby={enteredFromLobby.current}/>;

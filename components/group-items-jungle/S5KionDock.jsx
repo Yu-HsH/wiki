@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "../../supabaseClient.js";
-import { RaceRoomEmotesView } from "../RaceRoomEmotes.jsx";
+import S5KionDockView from "./S5KionDockView.jsx";
 import { getVisibleRaceEmotes } from "../../utils/raceEmotePresentation.js";
 import { mergeS5KionEvents } from "./s5KionEvents.js";
 import "./s5KionDock.css";
@@ -123,11 +123,8 @@ export default function S5KionDock({ roomId, actorId, players = [], spectator = 
     }
   }
 
-  return <div className={"s5-kion-dock" + (spectator ? " s5-kion-dock--spectator" : "") +
-    (lobby ? " s5-kion-dock--lobby" : " s5-kion-dock--race")}>
-    <RaceRoomEmotesView compact={!lobby} label={label} visible={getVisibleRaceEmotes(events, clock, hidden, roomId)}
+  return <S5KionDockView lobby={lobby} spectator={spectator} label={label} visible={getVisibleRaceEmotes(events, clock, hidden, roomId)}
       namesByUserId={namesByUserId} connected={connected && !disabled} sending={sending}
       cooldownRemaining={clock < cooldownUntil} feedback={feedback} hidden={hidden}
-      onToggleHidden={() => setHidden(current => !current)} onSend={onSend}/>
-  </div>;
+      onToggleHidden={() => setHidden(current => !current)} onSend={onSend}/>;
 }

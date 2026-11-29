@@ -54,7 +54,9 @@ test('S5: live receipt cues split confirmed branches and retain accepted failure
   assert.equal(cue('roulette','ROULETTE_RESOLVED',{success:false}).asset,'chaos_roulette/fail');
   assert.equal(cue('roulette','ROULETTE_RESOLVED',{success:true}).asset,'chaos_roulette/win');
   assert.equal(cue('roulette','ROULETTE_RESOLVED',{success:true,automaticChild:{id:'child'}}).asset,'chaos_roulette/boost');
-  assert.equal(cue('weakening','WEAKENING_APPLIED',{tier:'weakened'}).asset,'weakening_curse/apply');
+  assert.deepEqual(cue('weakening','WEAKENING_APPLIED',{tier:'weakened'}),{
+    notice:true,direction:'outbound',label:'상대에게 약화저주를 적용했어요.',
+  });
 });
 
 test('S5: protection and parry are distinguishable without inferring missing server fields', () => {
@@ -168,6 +170,29 @@ test('S5: committed recipient curse hit is shown once and recovery suppresses it
   assert.deepEqual(heard,['weakening_curse/apply']);
   p.recover(hit);
   assert.deepEqual(p.observe(hit,frame,true).scenes,[]);
+});
+
+test('S5: curse sender gets a compact confirmation while only its recipient gets the impact', () => {
+  const heard=[];
+  const audio={play:asset=>heard.push(asset),stun(){},stop(){}};
+  const sender=createFinalAssetPresentation({receipt(){}},()=>audio,()=>100);
+  const state={presentation:{serverObservedAt:1000}};
+  const frame={now:1100,view:{viewer:{readOnly:false}},events:[]};
+  sender.observe(state,frame,true);
+  sender.receipt(receipt('weakening','WEAKENING_APPLIED'),{live:true});
+  const outgoing=sender.observe(state,frame,true);
+  assert.deepEqual(outgoing.scenes,[]);
+  assert.match(outgoing.notices[0].label,/상대에게 약화저주/);
+  assert.deepEqual(heard,[]);
+  sender.receipt({...receipt('weakening','WEAKENING_APPLIED'),receiptId:'replayed'},{live:true,retransmitted:true});
+  assert.equal(sender.observe(state,frame,true).notices.length,1);
+
+  const recipient=createFinalAssetPresentation({},()=>audio,()=>100);
+  recipient.observe(state,frame,true);
+  const incoming=recipient.observe({...state,weakeningHits:[{id:'hit',at:new Date(1050).toISOString()}]},frame,true);
+  assert.equal(incoming.scenes[0].kind,'weakening');
+  assert.equal(incoming.scenes[0].direction,'incoming');
+  assert.deepEqual(heard,['weakening_curse/apply']);
 });
 
 test('S5: selected sound, mute, volume and authorized stun-loop synchronization', () => {

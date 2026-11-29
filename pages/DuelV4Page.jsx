@@ -13,7 +13,7 @@ import { createItemRaceReader, itemRaceFailure, itemRaceFailureMessage } from ".
 import { createItemRaceClock } from "../services/itemRaceClock.js";
 import DuelV4ItemFeedback from "../components/DuelV4ItemFeedback.jsx";
 import S5KionDock, { MODE_FOLLOWUP_ENABLED } from "../components/group-items-jungle/S5KionDock.jsx";
-import { activeV4Effects, appendDuelV4Notice, createDuelV4Presentation, effectLabels, effectTime, V4_PARRY_WINDOW_MS } from "../services/duelV4Presentation.js";
+import { activeV4Effects, activeV4Search, appendDuelV4Notice, createDuelV4Presentation, effectLabels, effectTime, V4_PARRY_WINDOW_MS } from "../services/duelV4Presentation.js";
 import { audioManager } from "../services/audioManager.js";
 import { fetchDistinctRandomTitle, fetchPageData, formatDuration, normalizeTitle, sanitizeWikiDocumentHtml } from "../services/wikiService.js";
 import { ensureWikiSnapshot } from "../services/wikiSnapshotService.js";
@@ -39,6 +39,7 @@ import DuelEndSequence from "../components/cinematic/DuelEndSequence.jsx";
 import { buildDuelEndScene } from "../utils/duelEndPresentation.js";
 import ItemRaceSlots, { ItemRaceDescription } from "../components/wiki-race/race/ItemRaceSlots.jsx";
 import ItemRaceStart from "../components/wiki-race/race/ItemRaceStart.jsx";
+import ItemToolPanel from "../components/wiki-race/race/ItemToolPanel.jsx";
 import ScheduledItemCountdown from "../components/wiki-race/race/ScheduledItemCountdown.jsx";
 import useItemSupplyArrival from "../hooks/useItemSupplyArrival.js";
 import { ConnectionDot, HudArrow, HudBrand, HudDoc, HudExit, HudStat, HudTimer, MobileRouteNotes, RaceFrame, RaceHold, RaceHud, RouteRail } from "../components/wiki-race/race/RaceParts.jsx";
@@ -196,7 +197,7 @@ function Match({ roomId, user, logout }) {
   const protectedByShield = effects.some((effect) => effect.kind === "shield");
   const parry = state?.inventory.find((item) => item.itemId === "parry");
   const chosen = state?.inventory.find((item) => item.id === selected);
-  const search = state?.search;
+  const search = activeV4Search(state?.search, now);
   const searchTimed = effectTime(search?.expiresAt) > now;
   const bookmark = state?.bookmark;
   const reward = effectTime(state?.reward?.expiresAt) > now ? state.reward : null;
@@ -229,29 +230,29 @@ function Match({ roomId, user, logout }) {
     const serverClock = createItemRaceClock();
     reader.current = createItemRaceReader(async signal => {
       const sent = performance.now();
-      try {
-        const next = await duelV4.state(roomId, signal);
-        if (lifetime.signal.aborted) return;
-        const previous = latestState.current;
-        const observedAt = Date.parse(next.serverTime);
-        if (previous && (previous.version > next.version ||
-          (previous.version === next.version && Date.parse(previous.serverTime) > observedAt))) return previous;
-        const receivedAt = performance.now();
-        const displayServerTime = serverClock.observe(observedAt, receivedAt - sent, receivedAt);
-        const accepted = { ...next, receivedAt, displayServerTime };
-        latestState.current = accepted;
-        readFailure.current = null;
-        setConnectionError(null);
-        setState(accepted);
-        return accepted;
-      } catch (cause) {
+      const next = await duelV4.state(roomId, signal);
+      if (lifetime.signal.aborted) return;
+      const previous = latestState.current;
+      const observedAt = Date.parse(next.serverTime);
+      if (previous && (previous.version > next.version ||
+        (previous.version === next.version && Date.parse(previous.serverTime) > observedAt))) return previous;
+      const receivedAt = performance.now();
+      const displayServerTime = serverClock.observe(observedAt, receivedAt - sent, receivedAt);
+      const accepted = { ...next, receivedAt, displayServerTime };
+      latestState.current = accepted;
+      readFailure.current = null;
+      setConnectionError(null);
+      setState(accepted);
+      return accepted;
+    }, lifetime.signal, {
+      onError(cause) {
         if (lifetime.signal.aborted) return;
         const failure = itemRaceFailure(cause);
         readFailure.current = failure;
         setConnectionError(failure);
         if (failure.kind === "auth") void checkItemRaceSession(userId);
-      }
-    }, lifetime.signal);
+      },
+    });
     void refresh();
     const unsubscribe = duelV4.subscribe(roomId, userId, () => refresh({ trailing:true }));
     let poll;
@@ -301,7 +302,7 @@ function Match({ roomId, user, logout }) {
   }, [state, now, userId, ink?.id]);
 
   const boundary = [
-    state?.warnings[0]?.dueAt, state?.nextSupplyAt, search?.expiresAt, search?.lastResult?.availableAt, reward?.expiresAt,
+    state?.warnings[0]?.dueAt, state?.nextSupplyAt, state?.search?.expiresAt, state?.search?.lastResult?.availableAt, reward?.expiresAt,
     linkIndex?.expiresAt,
     ...(state?.effects.filter((effect) => effect.kind === "censor")
       .flatMap((effect) => [effect.startsAt, effect.expiresAt]) || []),
@@ -550,7 +551,9 @@ function Match({ roomId, user, logout }) {
     <RaceFrame motion={moveMotion} mode="duel" strip label="1:1 아이템 경기">
       {exitDialog}
       {!documentReady && !documentError && <PageLoadingOverlay />}
-      <ItemRaceStart matchKey={roomId} startedAt={state.startedAt} now={now} enteredFromLobby={enteredFromLobby.current} />
+      <ItemRaceStart matchKey={roomId} startedAt={state.startedAt} now={now} enteredFromLobby={enteredFromLobby.current}
+        documentReady={documentReady} documentError={documentError || connectionError}
+        startTitle={current?.title} targetTitle={state.target?.title} />
       <RaceHud>
         <HudBrand mode="1:1 아이템전" />
         <div className="wr-duel-hud-course">
@@ -629,23 +632,26 @@ function Match({ roomId, user, logout }) {
       <div className="duel-v4-document" data-s5-priority-vfx>
       <section className="wr-race-main" ref={article}>
         {stunned && <p role="status">{messages.STUNNED}</p>}
-        {search && <section aria-label="문서 내 검색">
+        {search && <ItemToolPanel key={search.id} kind="search" title="문서 검색"
+          expiresAt={search.expiresAt} now={now} draft={search.draft}>
           {searchError ? <button onClick={() => setSearchAttempt((attempt) => attempt + 1)}>검색 본문 다시 불러오기</button>
             : !searchReady && <p role="status">검색 본문을 준비하고 있습니다.</p>}
           {searchReady && search.remaining > 0 && <form onSubmit={(event) => {
             event.preventDefault();
+            if (busy || unavailable || sealed || !searchQuery.trim()) return;
             void run("search", async () => ({ windowId: search.id, query: searchQuery.trim(), documentHash: searchDocument.documentHash }));
           }}>
-            <label>문서 검색어 <input value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} maxLength={4096} /></label>
+            <label>문서 검색어 <input value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)}
+              disabled={busy || unavailable || sealed} maxLength={4096} /></label>
             <button disabled={busy || unavailable || sealed || !searchQuery.trim()}>검색</button>
           </form>}
           {searchResult && <p role="status">{searchResult.count === null ? "검색 결과를 확인 중입니다."
             : `“${searchResult.query}” ${searchResult.count}개 발견`}</p>}
-          {searchResult?.count > 1 && <>
+          {searchResult?.count > 1 && <div className="item-tool-result-nav">
             <button type="button" onClick={() => stepSearch(-1)}>이전 결과</button>
             <button type="button" onClick={() => stepSearch(1)}>다음 결과</button>
-          </>}
-        </section>}
+          </div>}
+        </ItemToolPanel>}
         <WikiViewer target={targetBrief} currentTitle={current?.title} currentSummary={documentReady ? document?.summary : ""}
           currentDocumentHtml={searchReady ? searchDocument.documentHtml : documentReady ? document?.html : ""}
           links={documentReady ? document?.links : []} authorizedSearchQuery={highlightedQuery}
@@ -656,7 +662,7 @@ function Match({ roomId, user, logout }) {
           lost: warning?.itemId === "lost_link", scenes }} />}
       </div>
       </div>
-      {linkIndex && <LinkList key={linkIndex.id} index={linkIndex} disabled={busy || unavailable || stunned} onLink={navigateLink} />}
+      {linkIndex && <LinkList key={linkIndex.id} index={linkIndex} now={now} disabled={busy || unavailable || stunned} onLink={navigateLink} />}
       {state.rouletteSupplyWeakened && <p role="status">다음에 실제로 받는 보급 아이템이 약화됩니다.</p>}
       <footer className="duel-v4-dock" data-item-race-dock aria-label="아이템 대응">
         {warning && <div className="duel-v4-warning" role="status">

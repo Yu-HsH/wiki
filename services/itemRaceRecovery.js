@@ -34,15 +34,33 @@ export function itemRaceReturnPath(path) {
     ? path : null;
 }
 
-// Timers share the current read. A change signal or a just-settled mutation
-// also needs one read that starts after the current request finishes.
-export function createItemRaceReader(read, scopeSignal) {
+function waitForRead(delay, signal) {
+  if (delay <= 0) return Promise.resolve();
+  return new Promise((resolve, reject) => {
+    const finish = () => { signal.removeEventListener("abort", abort); resolve(); };
+    const timer = setTimeout(finish, delay);
+    const abort = () => { clearTimeout(timer); signal.removeEventListener("abort", abort); reject(signal.reason); };
+    signal.addEventListener("abort", abort, { once:true });
+    if (signal.aborted) abort();
+  });
+}
+
+// Timers share a read. Actual change signals need at most one subsequent read.
+// After an outage, that read waits for backoff; signal/poll storms cannot skip it.
+export function createItemRaceReader(read, scopeSignal, {
+  retryBaseMs = 1000, retryMaxMs = 8000, onError,
+  now = () => performance.now(), random = Math.random, timeoutMs = 8000,
+} = {}) {
   let current = null;
   let queued = null;
+  let reading = false;
+  let failures = 0;
+  let retryAt = 0;
   function refresh({ trailing = false } = {}) {
     if (scopeSignal.aborted) return Promise.resolve(undefined);
     if (current) {
-      if (!trailing) return current;
+      // A pending retry has not read the server yet; it already covers new signals.
+      if (!trailing || !reading) return queued ?? current;
       const advance = () => {
         queued = null;
         return refresh();
@@ -50,8 +68,23 @@ export function createItemRaceReader(read, scopeSignal) {
       queued ??= current.then(advance, advance);
       return queued;
     }
-    const signal = AbortSignal.any([scopeSignal, AbortSignal.timeout(8000)]);
-    current = Promise.resolve().then(() => read(signal)).finally(() => { current = null; });
+    current = Promise.resolve().then(async () => {
+      await waitForRead(Math.max(0, retryAt - now()), scopeSignal);
+      if (scopeSignal.aborted) return undefined;
+      reading = true;
+      const signal = timeoutMs > 0 ? AbortSignal.any([scopeSignal, AbortSignal.timeout(timeoutMs)]) : scopeSignal;
+      const result = await read(signal);
+      failures = 0;
+      retryAt = 0;
+      return result;
+    }).catch(error => {
+      if (scopeSignal.aborted) return undefined;
+      failures += 1;
+      const delay = Math.min(retryMaxMs, retryBaseMs * 2 ** Math.min(failures - 1, 8));
+      retryAt = now() + delay * (0.8 + random() * 0.4);
+      if (onError) return onError(error);
+      throw error;
+    }).finally(() => { reading = false; current = null; });
     return current;
   }
   return refresh;

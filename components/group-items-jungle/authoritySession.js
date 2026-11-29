@@ -172,10 +172,10 @@ export function createGroupItemsSession({ scope, transport, journal, makeRequest
     requireValue(!closed && sameGroupItemsScope(reply?.scope,scope),"TRANSPORT_SCOPE_MISMATCH");
     return reply.body;
   }
-  async function refresh() {
+  async function refresh({ signal } = {}) {
     requireValue(!closed,"SESSION_CLOSED");
     const started = now();
-    const reply = await transport.state(scope);
+    const reply = await transport.state(scope, signal);
     const next = decodeState(check(reply),scope,Math.max(0,now()-started));
     if (current?.terminal || (current && !next.terminal && (
       next.presentation.stateRevision < current.presentation.stateRevision ||
@@ -191,17 +191,22 @@ export function createGroupItemsSession({ scope, transport, journal, makeRequest
     unresolvedAfterReload.delete(requestId);
     return body;
   }
-  async function lookup(requestId) {
+  async function lookup(requestId, signal) {
     requireValue(!closed && value(requestId),"SESSION_CLOSED");
-    return receipt(check(await transport.receipt(scope,requestId)),requestId);
+    return receipt(check(await transport.receipt(scope,requestId,signal)),requestId);
   }
-  async function recover() {
-    await refresh();
+  async function recover({ signal } = {}) {
+    await refresh({ signal });
     const ids = journal.list(journalKey);
-    const restored = await Promise.all(ids.map(lookup));
-    for (const [index, result] of restored.entries()) {
-      const requestId = ids[index];
+    const restored = [];
+    // Recovery is already on the critical read path. Do not fan out the journal
+    // into more simultaneous transactions while the server is recovering.
+    for (const requestId of ids) {
+      const result = await lookup(requestId, signal);
+      restored.push(result);
       const saved = [...uncertain].find(([, command]) => command.requestId === requestId);
+      // lookup removes the journal entry immediately. Settle the same command
+      // here too, even if a later receipt read fails during this recovery.
       if (result && saved) uncertain.delete(saved[0]);
       if (!result && !saved) unresolvedAfterReload.add(requestId);
     }

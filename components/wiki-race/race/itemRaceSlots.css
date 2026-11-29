@@ -65,17 +65,19 @@
 .item-race-settings summary { cursor: pointer; min-height: 34px; align-content: center; }
 .wr-start-overlay.item-race-countdown { --item-race-tick-size: min(clamp(5rem,17vw,8rem),20dvh); }
 .wr-start-overlay.item-race-countdown .countdown-number { font-size:var(--item-race-tick-size); }
+.wr-start-overlay.item-race-countdown:is([data-countdown-stage="handoff"], [data-countdown-stage="waiting"]) .countdown-number {
+  font-size:clamp(2rem,7vw,3.6rem);
+}
 .item-race-intro { position:absolute; inset:0; isolation:isolate; z-index:0; }
 .item-race-intro > .wr-cinematic-stage.wr-start-overlay {
   position:absolute; inset:0; z-index:0;
   height:auto; min-height:0;
 }
 .item-race-intro .departure { visibility:hidden !important; }
-.item-race-start-check { position: absolute; inset: auto 1rem 1rem; text-align: center; }
+.item-race-start-check { position: absolute; inset: auto 1rem 1rem; text-align: center; color:#465d50; font-size:.9rem; }
 .duel-v4 .page-loading-overlay, .group-items-jungle .page-loading-overlay,
 .s5-spectator-document .page-loading-overlay { pointer-events:none; z-index:15; }
-.wr-start-overlay.item-race-go { z-index: 38; background: transparent; pointer-events: none; }
-.item-race-go .countdown-journal { width: min(18rem, 75vw); }
+.wr-start-overlay:is(.item-race-go, .item-race-countdown) { z-index: 1000; background:rgb(228 235 221 / 98%); }
 .item-race-go .countdown-number { font-size: clamp(3.2rem, 12vw, 6rem); }
 .item-race-arrival { min-height: 0; margin: .35rem; padding: .75rem; text-align: center; }
 .item-race-supply { display: grid; text-align: center; font-size: .68rem; white-space: nowrap; }

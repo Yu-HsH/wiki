@@ -5,10 +5,11 @@ import useProfileCards from "../../hooks/useProfileCards.js";
 import { buildProfileCard, DENSITY, mergeRewardSlots, NAME_FALLBACK } from "../../utils/profileCard.js";
 import ExpeditionDialog from "./ExpeditionDialog.jsx";
 import { HostTag, MeTag, StatusMark } from "./LobbyParts.jsx";
+import "./itemRoomLobby.css";
 
 export function ItemRoomRoster({ mode, players, user, maxPlayers, emotes }) {
   const [profileId, setProfileId] = useState(null);
-  const [expanded, setExpanded] = useState(false);
+  const [expanded, setExpanded] = useState(true);
   const cards = useProfileCards(players.map(player => player.userId));
   const duel = mode === "duel";
   const ready = players.filter(player => player.ready).length;
@@ -37,12 +38,12 @@ export function ItemRoomRoster({ mode, players, user, maxPlayers, emotes }) {
       <StatusMark tone={duel || player.ready ? "teal" : "pending"}>
         {duel ? "입장 완료" : player.ready ? "READY" : "준비 중"}
       </StatusMark>
+      <span className="item-room-kion-slot" data-item-kion-owner={player.key} aria-live="off" />
     </li>;
   }
 
   return <>
-    {duel ? <div className="wr-duel-stage">
-      {emotes}
+    {duel ? <div className="wr-duel-stage item-room-duel">
       <ul className="wr-duel-players" aria-label={`참가자 ${players.filter(Boolean).length} / 2`}>
         {renderSeat(seats[0], 0)}
         <li className="wr-duel-center" aria-hidden="true">
@@ -50,7 +51,8 @@ export function ItemRoomRoster({ mode, players, user, maxPlayers, emotes }) {
         </li>
         {renderSeat(seats[1], 1)}
       </ul>
-    </div> : <div className="wr-party">
+      {emotes}
+    </div> : <div className="wr-party item-room-party">
       <div className="wr-party-head">
         <span className="wr-party-count" aria-hidden="true">{players.length}<small> / {maxPlayers}</small></span>
         <h2 className="wr-section-label" id="item-room-roster-title">탐험대</h2>

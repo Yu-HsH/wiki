@@ -5,18 +5,49 @@ on:
     paths:
       - 'components/KionEmotes.jsx'
       - 'components/KionEmotes.css'
+      - 'components/group-items-jungle/S5KionDock.jsx'
+      - 'components/group-items-jungle/S5KionDockView.jsx'
+      - 'components/group-items-jungle/s5KionDock.css'
+      - 'components/group-items-jungle/groupItemsJungle.css'
+      - 'components/group-items-jungle/s5HeadScoped.css'
+      - 'components/wiki-race/ItemRoomLobby.jsx'
+      - 'components/wiki-race/itemRoomLobby.css'
+      - 'components/wiki-race/race/ExplorationHintPanel.jsx'
+      - 'components/wiki-race/race/ExplorationHintPanelView.jsx'
+      - 'components/wiki-race/race/explorationHintPanel.css'
+      - 'components/wiki-race/race/itemRaceSlots.css'
+      - 'components/wiki-race/race/useItemRaceBottomInset.js'
+      - 'components/wiki-race/race/ItemToolPanel.jsx'
+      - 'components/wiki-race/race/itemToolPanel.css'
+      - 'components/group-items-playtest/AttackWarning.jsx'
+      - 'css/wikiRaceGroupItemsPlaytest.css'
+      - 'css/wikiRaceTokens.css'
+      - 'css/wikiRaceBase.css'
+      - 'css/wikiRaceLobby.css'
+      - 'css/wikiRacePreparation.css'
+      - 'css/jungle65Lobby.css'
+      - 'css/jungle65Expedition.css'
+      - 'css/profileCard.css'
+      - 'pages/duelV4.css'
       - 'utils/kionEmoteCatalog.js'
+      - 'utils/raceEmotePresentation.js'
       - 'components/wiki-race/race/GroupRaceParts.jsx'
       - 'public/assets/wiki-race/emotes/**'
       - 'tests/browser-fixtures/kion-emotes.html'
+      - 'tests/browser-fixtures/item-kion-layout.html'
+      - 'tests/browser-fixtures/item-kion-layout.jsx'
+      - 'tests/itemKionLayout.browser.mjs'
       - 'scripts/verify-kion-emotes-ci.mjs'
+      - 'scripts/verify-item-kion-layout-ci.mjs'
+      - 'package.json'
+      - 'package-lock.json'
       - '.github/workflows/kion-emotes-browser.yml'
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   kion-qa:
-    name: Chromium Kion picker and 10 WebPs
+    name: Chromium Kion assets, pickers and item rooms
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
@@ -29,13 +60,29 @@ jobs:
           cache: npm
       - run: npm ci
       - run: node --check scripts/verify-kion-emotes-ci.mjs
+      - name: Check item-room browser runner syntax
+        run: |
+          node --check scripts/verify-item-kion-layout-ci.mjs
+          node --check tests/itemKionLayout.browser.mjs
       - run: npx --no-install playwright install --with-deps chromium
       - run: node scripts/verify-kion-emotes-ci.mjs
+      - name: Check item-room Kion and hints
+        run: node scripts/verify-item-kion-layout-ci.mjs
       - name: Collect screenshots
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: kion-emotes-qa-screenshots
           path: test-results/kion-emotes/*.png
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Collect item-room screenshots and results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: item-kion-layout-qa
+          path: |
+            test-results/item-kion-layout/*.png
+            test-results/item-kion-layout/*.json
           if-no-files-found: ignore
           retention-days: 7
