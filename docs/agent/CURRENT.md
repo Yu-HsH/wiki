@@ -1,4 +1,18 @@
-# 현재 상태 — PR #71 기존 DB 호환성과 지속 플레이 검증
+# 현재 상태 — PR #71 프런트 운영 배포 완료
+
+갱신 2026-11-29 KST. 이 기록의 기준은 실제 배포된 main `2eb9be429ed267c3555c46bd0838aba84ba25858`이다. 사용자가 승인한 PR HEAD는 `5a3b1a2b718c6a9efe45fa98ffd129dd015d0f6b`이며 두 커밋의 tree는 `f4412f81415d20705d40acdd4e2466a1f0f4ddde`로 동일하다. 이번 후속 문서 기록은 Git 자동 배포가 차단된 기존 검토 브랜치 `codex/wiki-race-playtest-followup-20261129`에 보존하며 main을 추가 변경하지 않는다.
+
+**현재 판정: 사용자 승인에 따른 PR #71 main 병합·프런트 Production 배포 완료 / 운영 홈·PLAY·새로고침 확인 통과.** 아래 이전 기록의 “운영 반영 미실행”과 승인 범위는 배포 전 상태이며 이 기록으로 대체한다. [운영 배포 기록](../ops/PR71-PRODUCTION-RELEASE-2026-11-29.md) · [배포 증거 JSON](../ops/PR71-PRODUCTION-RELEASE-2026-11-29.json) · [배포·복구 준비](../ops/PR71-FRONTEND-RELEASE-PLAN-2026-11-29.md)
+
+- [사용자 승인·소스] “좋아. 운영에 배포하자.”에 따라 프런트 배포를 실행했다. 승인 HEAD `5a3b1a2`의 배포 직전 별도 점검에서 6개 CI workflow의 PASS를 확인했다. 아래 `07b307b` CI7의 15분 실측 수치와 최신 HEAD의 CI 결과를 구분한다.
+- [배포] Vercel `dpl_5dG4bv3JSUeKUuNwB6GJGoi9HKWo`가 2026-11-29 **21:23:59.198 KST**에 Production READY가 됐다. [고유 배포](https://wiki-mtkaco974-yu-hshs-projects.vercel.app/)의 Git source는 위 main SHA다. `wiki-dusky-one.vercel.app`, `wiki-yu-hshs-projects.vercel.app`, `wiki-git-main-yu-hshs-projects.vercel.app` 세 alias가 모두 이 배포를 가리키는 것을 확인했다.
+- [운영 브라우저 확인] 2026-11-29 **21:29:37.450 KST**, 실제 운영 Chrome에서 홈 → PLAY → `/play` 새로고침을 통과했다. 콘솔 오류·경고 0건, 문서 너비와 viewport 너비 모두 1900px, 실제 로드한 번들은 `/assets/index-CqgbMCKB.js`였다.
+- [범위·미확인] 운영 DB·Edge·환경 설정 쓰기는 0건이다. 운영 경기 생성·플레이·XP 검증은 실행하지 않았다. 격리 경기 검증과 운영 진입 화면 확인을 구분하며, 운영 최초 DB 지연 원인과 패링+정정의 새 보급/버리기 정책은 여전히 미해결이다.
+- [복구 후보] 배포 전 Production `dpl_EZfFVEe8Y9GqHXoeZwCMSknvdyeT` / main `58705c8561caf0a7859651125f1ef235b2372271`을 이전 버전 복구 후보로 보존한다. 복구는 실행하지 않았다.
+
+---
+
+## 이전 기록 — PR #71 기존 DB 호환성과 지속 플레이 검증
 
 갱신 2026-11-29 KST. 최종 검증 기준 커밋 `07b307b8e1392281c40a90455eae69731614cff1`은 일곱 번째 확장 CI의 소스이며 이 결과 기록 커밋의 부모다. Actions checkout `83c76f664c52d9bc185c6f6b973c28fbd2b4f6ed`와 같은 tree `7b6c998b392bbe2917194c6d8729c6dc4125e54a`를 확인했다. 앱 소스는 앞서 검증한 `3f42d76`과 동일하며 이번 최종 변경은 문서·증거뿐이다. 원격 검토 브랜치는 `codex/wiki-race-playtest-followup-20261129`, 운영 main 기준은 `58705c8561caf0a7859651125f1ef235b2372271` (PR #70)이다. 최초 조사 때 이 문서가 `d79eeef` 이후 24커밋을 반영하지 않은 차이를 보고하고 실제 원격·운영 소스로 대조했다.
 

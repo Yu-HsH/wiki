@@ -1,0 +1,1938 @@
+{
+  "recordType": "pr71-frontend-production-release",
+  "status": "released-and-static-smoke-passed",
+  "dateKst": "2026-11-29",
+  "authorization": {
+    "userInstruction": "좋아. 운영에 배포하자.",
+    "scope": "PR #71 frontend main merge and existing Git-linked Vercel Production deployment"
+  },
+  "source": {
+    "repository": "Yu-HsH/wiki",
+    "pr": 71,
+    "prUrl": "https://github.com/Yu-HsH/wiki/pull/71",
+    "approvedHead": "5a3b1a2b718c6a9efe45fa98ffd129dd015d0f6b",
+    "ciCheckout": "e361f5a2c5d96ccab0fd9554ff4302ffb121a73f",
+    "actualMain": "2eb9be429ed267c3555c46bd0838aba84ba25858",
+    "tree": "f4412f81415d20705d40acdd4e2466a1f0f4ddde",
+    "treesMatch": true,
+    "previousMain": "58705c8561caf0a7859651125f1ef235b2372271",
+    "method": "merge with expected_head_sha",
+    "recordBranch": "codex/wiki-race-playtest-followup-20261129"
+  },
+  "deployment": {
+    "recordedAtUtc": "2026-11-29T12:31:17.846Z",
+    "deployment": {
+      "id": "dpl_5dG4bv3JSUeKUuNwB6GJGoi9HKWo",
+      "url": "wiki-mtkaco974-yu-hshs-projects.vercel.app",
+      "readyState": "READY",
+      "target": "production",
+      "createdAt": 1795955029540,
+      "buildingAt": 1795955031247,
+      "ready": 1795955039198,
+      "alias": [
+        "wiki-dusky-one.vercel.app",
+        "wiki-yu-hshs-projects.vercel.app",
+        "wiki-git-main-yu-hshs-projects.vercel.app"
+      ],
+      "aliasError": null,
+      "githubCommitSha": "2eb9be429ed267c3555c46bd0838aba84ba25858",
+      "githubCommitRef": "main"
+    },
+    "aliases": [
+      {
+        "alias": "wiki-dusky-one.vercel.app",
+        "deploymentId": "dpl_5dG4bv3JSUeKUuNwB6GJGoi9HKWo",
+        "projectId": "prj_bmRdtuQ8meNKkKiYNJjqnGYg8eQS",
+        "updatedAt": 1795955039357
+      },
+      {
+        "alias": "wiki-yu-hshs-projects.vercel.app",
+        "deploymentId": "dpl_5dG4bv3JSUeKUuNwB6GJGoi9HKWo",
+        "projectId": "prj_bmRdtuQ8meNKkKiYNJjqnGYg8eQS",
+        "updatedAt": 1795955039358
+      },
+      {
+        "alias": "wiki-git-main-yu-hshs-projects.vercel.app",
+        "deploymentId": "dpl_5dG4bv3JSUeKUuNwB6GJGoi9HKWo",
+        "projectId": "prj_bmRdtuQ8meNKkKiYNJjqnGYg8eQS",
+        "updatedAt": 1795955039359
+      }
+    ]
+  },
+  "productionBrowserSmoke": {
+    "checkedAtUtc": "2026-11-29T12:29:37.450Z",
+    "checkedAtKst": "2026-11-29 21:29:37.450 KST",
+    "browser": "Connected Chrome",
+    "origin": "https://wiki-dusky-one.vercel.app",
+    "status": "passed",
+    "checks": [
+      "Home page rendered",
+      "PLAY navigation rendered all three mode cards",
+      "Direct /play reload rendered",
+      "No console error or warning observed",
+      "No horizontal document overflow at default viewport"
+    ],
+    "url": "https://wiki-dusky-one.vercel.app/play",
+    "title": "Wikipedia Navigation Game",
+    "readyState": "complete",
+    "appScript": "/assets/index-CqgbMCKB.js",
+    "viewportWidth": 1900,
+    "documentWidth": 1900,
+    "mainCount": 1,
+    "consoleErrorsOrWarningsObserved": 0,
+    "screenshot": {
+      "path": "docs/ops/assets/pr71-production-play-20261129.jpg",
+      "mimeType": "image/jpeg",
+      "width": 1900,
+      "height": 965,
+      "sha256": "da6d3ac4456c567b0daeb1d79787c5d6bcf9d4a5665fccdc238f1a10929923f2"
+    },
+    "limits": [
+      "Existing signed-in browser session used without reading credentials",
+      "No production room creation, game start, item action, finish or XP verification",
+      "Default viewport only; responsive gameplay evidence is from isolated pre-deployment CI",
+      "Home featured-article widget displayed its existing content-fetch fallback; this is not a gameplay test"
+    ]
+  },
+  "publicFeatureFlagsPreserved": {
+    "VITE_ENABLE_MODE_SERVER_FOLLOWUP": "1",
+    "VITE_GROUP_ITEMS_S5_ENTRY": "1",
+    "VITE_DUEL_ITEMS_V4_ENTRY": "1",
+    "VITE_ENABLE_KION_ROOM_EMOTES": "true",
+    "VITE_ENABLE_KION_RACE_EMOTES": "true"
+  },
+  "preflight": {
+    "latestHeadCI": {
+      "recordType": "pr71-release-latest-head-ci-preflight",
+      "approvedHead": "5a3b1a2b718c6a9efe45fa98ffd129dd015d0f6b",
+      "checkout": "e361f5a2c5d96ccab0fd9554ff4302ffb121a73f",
+      "tree": "f4412f81415d20705d40acdd4e2466a1f0f4ddde",
+      "allSixWorkflowsPassed": true,
+      "metadata": {
+        "pr": {
+          "number": 71,
+          "headSha": "5a3b1a2b718c6a9efe45fa98ffd129dd015d0f6b",
+          "stateAtPreflight": "open",
+          "note": "PR and workflow statuses are pre-merge observations. See this record for actual merged main."
+        },
+        "runs": [
+          {
+            "id": 46259315329,
+            "name": "S5 group and duel v4 isolated Docker gate",
+            "status": "completed",
+            "conclusion": "success",
+            "url": "https://github.com/Yu-HsH/wiki/actions/runs/46259315329",
+            "jobs": [
+              {
+                "id": 141335101973,
+                "name": "Fresh local Supabase, pgTAP and 2/3-player browser regression",
+                "status": "completed",
+                "conclusion": "success",
+                "run_id": 46259315329,
+                "logs_url": null,
+                "steps": [
+                  {
+                    "name": "Set up job",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 1
+                  },
+                  {
+                    "name": "Run actions/checkout@v4",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 2
+                  },
+                  {
+                    "name": "Run actions/setup-node@v4",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 3
+                  },
+                  {
+                    "name": "Install locked dependencies and pinned Supabase CLI",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 4
+                  },
+                  {
+                    "name": "Check S5 and duel v4 client contracts",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 5
+                  },
+                  {
+                    "name": "Start disposable Docker Supabase (no hosted project)",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 6
+                  },
+                  {
+                    "name": "Confirm locally applied migrations",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 7
+                  },
+                  {
+                    "name": "Check the default admission gate and open it for local fixtures",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 8
+                  },
+                  {
+                    "name": "Apply the selected presence SQL review to disposable Docker",
+                    "status": "completed",
+                    "conclusion": "skipped",
+                    "number": 9
+                  },
+                  {
+                    "name": "Verify presence regression in the same disposable Docker database",
+                    "status": "completed",
+                    "conclusion": "skipped",
+                    "number": 10
+                  },
+                  {
+                    "name": "Run every local pgTAP suite including S5 and duel v4",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 11
+                  },
+                  {
+                    "name": "Verify a rolled-back clock rejection left a diagnostic in local Postgres logs",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 12
+                  },
+                  {
+                    "name": "Install isolated Chromium",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 13
+                  },
+                  {
+                    "name": "Real-browser 1:1 and 3-player base-mode finish/rematch regression",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 14
+                  },
+                  {
+                    "name": "Verify S5 and duel v4 multi-account browser runner syntax",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 15
+                  },
+                  {
+                    "name": "Real S5 3/4/8-player and duel v4 browser QA",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 16
+                  },
+                  {
+                    "name": "Verify presence row contention with two local connections",
+                    "status": "completed",
+                    "conclusion": "skipped",
+                    "number": 17
+                  },
+                  {
+                    "name": "Upload browser evidence",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 18
+                  },
+                  {
+                    "name": "Stop disposable Docker Supabase and delete its local volumes",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 19
+                  },
+                  {
+                    "name": "Post Run actions/setup-node@v4",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 37
+                  },
+                  {
+                    "name": "Post Run actions/checkout@v4",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 38
+                  },
+                  {
+                    "name": "Complete job",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 39
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": 46259315324,
+            "name": "S5 sustained play and migration rehearsal",
+            "status": "completed",
+            "conclusion": "success",
+            "url": "https://github.com/Yu-HsH/wiki/actions/runs/46259315324",
+            "jobs": [
+              {
+                "id": 141335102291,
+                "name": "Public RPC contention, populated 75-to-76 migration and recovery rehearsal",
+                "status": "completed",
+                "conclusion": "success",
+                "run_id": 46259315324,
+                "logs_url": null,
+                "steps": [
+                  {
+                    "name": "Set up job",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 1
+                  },
+                  {
+                    "name": "Run actions/checkout@v4",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 2
+                  },
+                  {
+                    "name": "Run actions/setup-node@v4",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 3
+                  },
+                  {
+                    "name": "Install locked dependencies and pinned Supabase CLI",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 4
+                  },
+                  {
+                    "name": "Check public RPC contention runner syntax",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 5
+                  },
+                  {
+                    "name": "Start untouched 75-migration Docker Supabase",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 6
+                  },
+                  {
+                    "name": "Open admission for local fixtures only",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 7
+                  },
+                  {
+                    "name": "Exercise public state/action/supply contention and rehearse migration/recovery",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 8
+                  },
+                  {
+                    "name": "Preserve status and bounded local diagnostics even before fixture startup",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 9
+                  },
+                  {
+                    "name": "Upload migration, public RPC and recovery evidence",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 10
+                  },
+                  {
+                    "name": "Stop disposable Docker Supabase and delete local volumes",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 11
+                  },
+                  {
+                    "name": "Post Run actions/setup-node@v4",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 21
+                  },
+                  {
+                    "name": "Post Run actions/checkout@v4",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 22
+                  },
+                  {
+                    "name": "Complete job",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 23
+                  }
+                ]
+              },
+              {
+                "id": 141335102488,
+                "name": "15-minute 3-player / baseline",
+                "status": "completed",
+                "conclusion": "success",
+                "run_id": 46259315324,
+                "logs_url": null,
+                "steps": [
+                  {
+                    "name": "Set up job",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 1
+                  },
+                  {
+                    "name": "Run actions/checkout@v4",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 2
+                  },
+                  {
+                    "name": "Run actions/setup-node@v4",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 3
+                  },
+                  {
+                    "name": "Install locked dependencies and pinned Supabase CLI",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 4
+                  },
+                  {
+                    "name": "Check sustained runner syntax",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 5
+                  },
+                  {
+                    "name": "Start fresh migration-only Docker Supabase",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 6
+                  },
+                  {
+                    "name": "Assert original 75-migration baseline before selecting the variant",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 7
+                  },
+                  {
+                    "name": "Open admission for local fixtures only",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 8
+                  },
+                  {
+                    "name": "Apply the review SQL only in the selected comparison arm",
+                    "status": "completed",
+                    "conclusion": "skipped",
+                    "number": 9
+                  },
+                  {
+                    "name": "Verify review SQL authority and scope before browser fixtures",
+                    "status": "completed",
+                    "conclusion": "skipped",
+                    "number": 10
+                  },
+                  {
+                    "name": "Install isolated Chromium",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 11
+                  },
+                  {
+                    "name": "Sustain real navigation, natural items and separate recovery scenarios",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 12
+                  },
+                  {
+                    "name": "Preserve status and bounded local diagnostics even before browser startup",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 13
+                  },
+                  {
+                    "name": "Upload the exact comparison arm evidence",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 14
+                  },
+                  {
+                    "name": "Stop disposable Docker Supabase and delete local volumes",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 15
+                  },
+                  {
+                    "name": "Post Run actions/setup-node@v4",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 29
+                  },
+                  {
+                    "name": "Post Run actions/checkout@v4",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 30
+                  },
+                  {
+                    "name": "Complete job",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 31
+                  }
+                ]
+              },
+              {
+                "id": 141335102505,
+                "name": "15-minute 8-player / baseline",
+                "status": "completed",
+                "conclusion": "success",
+                "run_id": 46259315324,
+                "logs_url": null,
+                "steps": [
+                  {
+                    "name": "Set up job",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 1
+                  },
+                  {
+                    "name": "Run actions/checkout@v4",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 2
+                  },
+                  {
+                    "name": "Run actions/setup-node@v4",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 3
+                  },
+                  {
+                    "name": "Install locked dependencies and pinned Supabase CLI",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 4
+                  },
+                  {
+                    "name": "Check sustained runner syntax",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 5
+                  },
+                  {
+                    "name": "Start fresh migration-only Docker Supabase",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 6
+                  },
+                  {
+                    "name": "Assert original 75-migration baseline before selecting the variant",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 7
+                  },
+                  {
+                    "name": "Open admission for local fixtures only",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 8
+                  },
+                  {
+                    "name": "Apply the review SQL only in the selected comparison arm",
+                    "status": "completed",
+                    "conclusion": "skipped",
+                    "number": 9
+                  },
+                  {
+                    "name": "Verify review SQL authority and scope before browser fixtures",
+                    "status": "completed",
+                    "conclusion": "skipped",
+                    "number": 10
+                  },
+                  {
+                    "name": "Install isolated Chromium",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 11
+                  },
+                  {
+                    "name": "Sustain real navigation, natural items and separate recovery scenarios",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 12
+                  },
+                  {
+                    "name": "Preserve status and bounded local diagnostics even before browser startup",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 13
+                  },
+                  {
+                    "name": "Upload the exact comparison arm evidence",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 14
+                  },
+                  {
+                    "name": "Stop disposable Docker Supabase and delete local volumes",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 15
+                  },
+                  {
+                    "name": "Post Run actions/setup-node@v4",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 29
+                  },
+                  {
+                    "name": "Post Run actions/checkout@v4",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 30
+                  },
+                  {
+                    "name": "Complete job",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 31
+                  }
+                ]
+              },
+              {
+                "id": 141335102535,
+                "name": "15-minute 3-player / presence-review",
+                "status": "completed",
+                "conclusion": "success",
+                "run_id": 46259315324,
+                "logs_url": null,
+                "steps": [
+                  {
+                    "name": "Set up job",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 1
+                  },
+                  {
+                    "name": "Run actions/checkout@v4",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 2
+                  },
+                  {
+                    "name": "Run actions/setup-node@v4",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 3
+                  },
+                  {
+                    "name": "Install locked dependencies and pinned Supabase CLI",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 4
+                  },
+                  {
+                    "name": "Check sustained runner syntax",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 5
+                  },
+                  {
+                    "name": "Start fresh migration-only Docker Supabase",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 6
+                  },
+                  {
+                    "name": "Assert original 75-migration baseline before selecting the variant",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 7
+                  },
+                  {
+                    "name": "Open admission for local fixtures only",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 8
+                  },
+                  {
+                    "name": "Apply the review SQL only in the selected comparison arm",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 9
+                  },
+                  {
+                    "name": "Verify review SQL authority and scope before browser fixtures",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 10
+                  },
+                  {
+                    "name": "Install isolated Chromium",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 11
+                  },
+                  {
+                    "name": "Sustain real navigation, natural items and separate recovery scenarios",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 12
+                  },
+                  {
+                    "name": "Preserve status and bounded local diagnostics even before browser startup",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 13
+                  },
+                  {
+                    "name": "Upload the exact comparison arm evidence",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 14
+                  },
+                  {
+                    "name": "Stop disposable Docker Supabase and delete local volumes",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 15
+                  },
+                  {
+                    "name": "Post Run actions/setup-node@v4",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 29
+                  },
+                  {
+                    "name": "Post Run actions/checkout@v4",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 30
+                  },
+                  {
+                    "name": "Complete job",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 31
+                  }
+                ]
+              },
+              {
+                "id": 141335102546,
+                "name": "15-minute 8-player / presence-review",
+                "status": "completed",
+                "conclusion": "success",
+                "run_id": 46259315324,
+                "logs_url": null,
+                "steps": [
+                  {
+                    "name": "Set up job",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 1
+                  },
+                  {
+                    "name": "Run actions/checkout@v4",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 2
+                  },
+                  {
+                    "name": "Run actions/setup-node@v4",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 3
+                  },
+                  {
+                    "name": "Install locked dependencies and pinned Supabase CLI",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 4
+                  },
+                  {
+                    "name": "Check sustained runner syntax",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 5
+                  },
+                  {
+                    "name": "Start fresh migration-only Docker Supabase",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 6
+                  },
+                  {
+                    "name": "Assert original 75-migration baseline before selecting the variant",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 7
+                  },
+                  {
+                    "name": "Open admission for local fixtures only",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 8
+                  },
+                  {
+                    "name": "Apply the review SQL only in the selected comparison arm",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 9
+                  },
+                  {
+                    "name": "Verify review SQL authority and scope before browser fixtures",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 10
+                  },
+                  {
+                    "name": "Install isolated Chromium",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 11
+                  },
+                  {
+                    "name": "Sustain real navigation, natural items and separate recovery scenarios",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 12
+                  },
+                  {
+                    "name": "Preserve status and bounded local diagnostics even before browser startup",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 13
+                  },
+                  {
+                    "name": "Upload the exact comparison arm evidence",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 14
+                  },
+                  {
+                    "name": "Stop disposable Docker Supabase and delete local volumes",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 15
+                  },
+                  {
+                    "name": "Post Run actions/setup-node@v4",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 29
+                  },
+                  {
+                    "name": "Post Run actions/checkout@v4",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 30
+                  },
+                  {
+                    "name": "Complete job",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 31
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": 46259315359,
+            "name": "Frontend PR checks",
+            "status": "completed",
+            "conclusion": "success",
+            "url": "https://github.com/Yu-HsH/wiki/actions/runs/46259315359",
+            "jobs": [
+              {
+                "id": 141335102140,
+                "name": "Node tests and Vite build",
+                "status": "completed",
+                "conclusion": "success",
+                "run_id": 46259315359,
+                "logs_url": null,
+                "steps": [
+                  {
+                    "name": "Set up job",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 1
+                  },
+                  {
+                    "name": "Checkout",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 2
+                  },
+                  {
+                    "name": "Setup Node.js",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 3
+                  },
+                  {
+                    "name": "Install locked dependencies",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 4
+                  },
+                  {
+                    "name": "Local QA runner syntax",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 5
+                  },
+                  {
+                    "name": "Unit and regression tests",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 6
+                  },
+                  {
+                    "name": "Production frontend build",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 7
+                  },
+                  {
+                    "name": "Post Setup Node.js",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 13
+                  },
+                  {
+                    "name": "Post Checkout",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 14
+                  },
+                  {
+                    "name": "Complete job",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 15
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": 46259315309,
+            "name": "Kion integrated release gate",
+            "status": "completed",
+            "conclusion": "success",
+            "url": "https://github.com/Yu-HsH/wiki/actions/runs/46259315309",
+            "jobs": [
+              {
+                "id": 141335101994,
+                "name": "Unified Kion regressions and OFF/ON builds",
+                "status": "completed",
+                "conclusion": "success",
+                "run_id": 46259315309,
+                "logs_url": null,
+                "steps": [
+                  {
+                    "name": "Set up job",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 1
+                  },
+                  {
+                    "name": "Run actions/checkout@v4",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 2
+                  },
+                  {
+                    "name": "Run actions/setup-node@v4",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 3
+                  },
+                  {
+                    "name": "Run npm ci",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 4
+                  },
+                  {
+                    "name": "Run node --test tests/roomEmoteEvents.test.js tests/kionLobbyWiring.test.js tests/raceRoomEmotes.test.js",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 5
+                  },
+                  {
+                    "name": "Run npm test",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 6
+                  },
+                  {
+                    "name": "Production default-OFF build",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 7
+                  },
+                  {
+                    "name": "Locally enabled lobby and race build",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 8
+                  },
+                  {
+                    "name": "Post Run actions/setup-node@v4",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 15
+                  },
+                  {
+                    "name": "Post Run actions/checkout@v4",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 16
+                  },
+                  {
+                    "name": "Complete job",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 17
+                  }
+                ]
+              },
+              {
+                "id": 141335102161,
+                "name": "Real-card 3/6 and 6/6 viewport QA and game click protection",
+                "status": "completed",
+                "conclusion": "success",
+                "run_id": 46259315309,
+                "logs_url": null,
+                "steps": [
+                  {
+                    "name": "Set up job",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 1
+                  },
+                  {
+                    "name": "Run actions/checkout@v4",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 2
+                  },
+                  {
+                    "name": "Run actions/setup-node@v4",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 3
+                  },
+                  {
+                    "name": "Run npm ci",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 4
+                  },
+                  {
+                    "name": "Run npx --no-install playwright install --with-deps chromium",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 5
+                  },
+                  {
+                    "name": "Run node scripts/verify-kion-lobby-ci.mjs",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 6
+                  },
+                  {
+                    "name": "Run node scripts/verify-kion-race-ci.mjs",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 7
+                  },
+                  {
+                    "name": "Upload Kion integrated screenshots",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 8
+                  },
+                  {
+                    "name": "Post Run actions/setup-node@v4",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 15
+                  },
+                  {
+                    "name": "Post Run actions/checkout@v4",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 16
+                  },
+                  {
+                    "name": "Complete job",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 17
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": 46259315343,
+            "name": "Goal brief isolated browser QA",
+            "status": "completed",
+            "conclusion": "success",
+            "url": "https://github.com/Yu-HsH/wiki/actions/runs/46259315343",
+            "jobs": [
+              {
+                "id": 141335102168,
+                "name": "Chromium mobile goal brief",
+                "status": "completed",
+                "conclusion": "success",
+                "run_id": 46259315343,
+                "logs_url": null,
+                "steps": [
+                  {
+                    "name": "Set up job",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 1
+                  },
+                  {
+                    "name": "Checkout PR",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 2
+                  },
+                  {
+                    "name": "Setup Node 22",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 3
+                  },
+                  {
+                    "name": "Install locked dependencies",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 4
+                  },
+                  {
+                    "name": "Install Chromium",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 5
+                  },
+                  {
+                    "name": "Run isolated viewer browser QA",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 6
+                  },
+                  {
+                    "name": "Post Setup Node 22",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 11
+                  },
+                  {
+                    "name": "Post Checkout PR",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 12
+                  },
+                  {
+                    "name": "Complete job",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 13
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": 46259315306,
+            "name": "Kion emotes responsive browser QA",
+            "status": "completed",
+            "conclusion": "success",
+            "url": "https://github.com/Yu-HsH/wiki/actions/runs/46259315306",
+            "jobs": [
+              {
+                "id": 141335102075,
+                "name": "Chromium Kion assets, pickers and item rooms",
+                "status": "completed",
+                "conclusion": "success",
+                "run_id": 46259315306,
+                "logs_url": null,
+                "steps": [
+                  {
+                    "name": "Set up job",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 1
+                  },
+                  {
+                    "name": "Run actions/checkout@v4",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 2
+                  },
+                  {
+                    "name": "Run actions/setup-node@v4",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 3
+                  },
+                  {
+                    "name": "Run npm ci",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 4
+                  },
+                  {
+                    "name": "Run node --check scripts/verify-kion-emotes-ci.mjs",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 5
+                  },
+                  {
+                    "name": "Check item-room browser runner syntax",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 6
+                  },
+                  {
+                    "name": "Run npx --no-install playwright install --with-deps chromium",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 7
+                  },
+                  {
+                    "name": "Run node scripts/verify-kion-emotes-ci.mjs",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 8
+                  },
+                  {
+                    "name": "Check item-room Kion and hints",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 9
+                  },
+                  {
+                    "name": "Collect screenshots",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 10
+                  },
+                  {
+                    "name": "Collect item-room screenshots and results",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 11
+                  },
+                  {
+                    "name": "Post Run actions/setup-node@v4",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 21
+                  },
+                  {
+                    "name": "Post Run actions/checkout@v4",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 22
+                  },
+                  {
+                    "name": "Complete job",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "number": 23
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "sustainedArms": [
+        {
+          "variant": "baseline",
+          "players": 3,
+          "outcome": "passed",
+          "durationMs": 900354,
+          "sourceRevision": {
+            "commit": "e361f5a2c5d96ccab0fd9554ff4302ffb121a73f",
+            "tree": "f4412f81415d20705d40acdd4e2466a1f0f4ddde",
+            "uncommitted": false,
+            "trackedChanges": [],
+            "untrackedPaths": []
+          },
+          "normalMovesByPlayer": [
+            110,
+            109,
+            109
+          ],
+          "normalMoves": 328,
+          "naturalGrants": 17,
+          "consumedGrants": 11,
+          "everyPlayerMovedEveryMinute": true,
+          "itemUseObserved": true,
+          "finishAndRematch": true,
+          "finalServerPresent": true,
+          "duplicateRequestsAndMoves": 0,
+          "actualStartDetourMoves": 0,
+          "maxConcurrentState": 1,
+          "maxConcurrentRoom": 1,
+          "invalidScopes": 0,
+          "recoveryAfterHttpReleaseMs": 752,
+          "recoveryAfterWsReleaseMs": 8010,
+          "nativeFreezeMs": 12007.699999999953,
+          "nativeRecoveryMs": 253,
+          "nonInjectedHttpErrors": [
+            {
+              "kind": "document",
+              "status": 400,
+              "code": "22023",
+              "phase": "active",
+              "count": 6
+            }
+          ],
+          "artifactId": 15309569778,
+          "zipSha256": "ecac75c7134ad3387a77d5fc2167d645548a46dda318dfc3a288b292f04eea6f",
+          "zipHashVerified": true,
+          "jsonSha256": "08f2301e6830f85b9c4ddbed64a5629e8332395f34662fc3dc4dcc8ce3ba827d"
+        },
+        {
+          "variant": "baseline",
+          "players": 8,
+          "outcome": "passed",
+          "durationMs": 900248,
+          "sourceRevision": {
+            "commit": "e361f5a2c5d96ccab0fd9554ff4302ffb121a73f",
+            "tree": "f4412f81415d20705d40acdd4e2466a1f0f4ddde",
+            "uncommitted": false,
+            "trackedChanges": [],
+            "untrackedPaths": []
+          },
+          "normalMovesByPlayer": [
+            109,
+            110,
+            111,
+            110,
+            110,
+            110,
+            108,
+            107
+          ],
+          "normalMoves": 875,
+          "naturalGrants": 64,
+          "consumedGrants": 49,
+          "everyPlayerMovedEveryMinute": true,
+          "itemUseObserved": true,
+          "finishAndRematch": true,
+          "finalServerPresent": true,
+          "duplicateRequestsAndMoves": 0,
+          "actualStartDetourMoves": 2,
+          "maxConcurrentState": 1,
+          "maxConcurrentRoom": 1,
+          "invalidScopes": 0,
+          "recoveryAfterHttpReleaseMs": 7257,
+          "recoveryAfterWsReleaseMs": 8008,
+          "nativeFreezeMs": 12013.5,
+          "nativeRecoveryMs": 252,
+          "nonInjectedHttpErrors": [
+            {
+              "kind": "document",
+              "status": 400,
+              "code": "22023",
+              "phase": "active",
+              "count": 14
+            }
+          ],
+          "artifactId": 15309584671,
+          "zipSha256": "029ea7bf12d518da3c66fc373e4b9a776bfd74d1722cb43c2d59e7f37d824017",
+          "zipHashVerified": true,
+          "jsonSha256": "2d3ae9bbfbb47344a84dd11788b8f10c903f3a262caf586a980d9a1d13252a96",
+          "actualStartDetourBranchValidated": true
+        },
+        {
+          "variant": "presence-review",
+          "players": 3,
+          "outcome": "passed",
+          "durationMs": 900281,
+          "sourceRevision": {
+            "commit": "e361f5a2c5d96ccab0fd9554ff4302ffb121a73f",
+            "tree": "f4412f81415d20705d40acdd4e2466a1f0f4ddde",
+            "uncommitted": false,
+            "trackedChanges": [],
+            "untrackedPaths": []
+          },
+          "normalMovesByPlayer": [
+            110,
+            110,
+            109
+          ],
+          "normalMoves": 329,
+          "naturalGrants": 13,
+          "consumedGrants": 9,
+          "everyPlayerMovedEveryMinute": true,
+          "itemUseObserved": true,
+          "finishAndRematch": true,
+          "finalServerPresent": true,
+          "duplicateRequestsAndMoves": 0,
+          "actualStartDetourMoves": 0,
+          "maxConcurrentState": 1,
+          "maxConcurrentRoom": 1,
+          "invalidScopes": 0,
+          "recoveryAfterHttpReleaseMs": 503,
+          "recoveryAfterWsReleaseMs": 8006,
+          "nativeFreezeMs": 12004.799999999814,
+          "nativeRecoveryMs": 252,
+          "nonInjectedHttpErrors": [],
+          "artifactId": 15309604360,
+          "zipSha256": "6bc0c2d2c138e64f3c746a0f04c5ed3d25929f3e90eb769c3f00f10fd5e243dc",
+          "zipHashVerified": true,
+          "jsonSha256": "489080709338035c616f8e8171468e8e87a7689fccd34abc3c7e11b77bd4702e"
+        },
+        {
+          "variant": "presence-review",
+          "players": 8,
+          "outcome": "passed",
+          "durationMs": 900519,
+          "sourceRevision": {
+            "commit": "e361f5a2c5d96ccab0fd9554ff4302ffb121a73f",
+            "tree": "f4412f81415d20705d40acdd4e2466a1f0f4ddde",
+            "uncommitted": false,
+            "trackedChanges": [],
+            "untrackedPaths": []
+          },
+          "normalMovesByPlayer": [
+            107,
+            110,
+            108,
+            108,
+            110,
+            110,
+            110,
+            107
+          ],
+          "normalMoves": 870,
+          "naturalGrants": 70,
+          "consumedGrants": 54,
+          "everyPlayerMovedEveryMinute": true,
+          "itemUseObserved": true,
+          "finishAndRematch": true,
+          "finalServerPresent": true,
+          "duplicateRequestsAndMoves": 0,
+          "actualStartDetourMoves": 0,
+          "maxConcurrentState": 1,
+          "maxConcurrentRoom": 1,
+          "invalidScopes": 0,
+          "recoveryAfterHttpReleaseMs": 6511,
+          "recoveryAfterWsReleaseMs": 8010,
+          "nativeFreezeMs": 12022.899999999907,
+          "nativeRecoveryMs": 1003,
+          "nonInjectedHttpErrors": [],
+          "artifactId": 15309792810,
+          "zipSha256": "b0586d85ec5532d3fae770782b1efbd196b373a8f8b4d6d610a046a5043c8756",
+          "zipHashVerified": true,
+          "jsonSha256": "4c6b7011dd08ceb14e710f32fb3812ce89ee8fcecac1ca57aaf42b6460fe4538"
+        }
+      ],
+      "public": {
+        "status": "passed",
+        "sourceCommit": "e361f5a2c5d96ccab0fd9554ff4302ffb121a73f",
+        "sourceTree": "f4412f81415d20705d40acdd4e2466a1f0f4ddde",
+        "completedAt": "2026-11-29T11:53:47.794Z",
+        "checks": {
+          "existingData": {
+            "accounts": 3,
+            "playingRooms": 1,
+            "committedMoves": 1,
+            "committedProductReceipts": 1
+          },
+          "baselinePublicWait": {
+            "graph": [
+              {
+                "pid": 450,
+                "rpc": "get_group_items_product_state_v1",
+                "waitType": "Lock",
+                "blockedBy": [
+                  511
+                ],
+                "waitEvent": "transactionid"
+              }
+            ],
+            "completedOnlyAfterRelease": true,
+            "elapsedMs": 101.66698300000007
+          },
+          "migration": {
+            "before": 75,
+            "after": 76,
+            "unchangedDataTables": 83,
+            "baselineFilesUnchanged": true,
+            "changedFunctions": [
+              "ink_product.read_match_state_v1_grant(p_room uuid, p_actor uuid)",
+              "ink_product.touch_match_presence_v1(p_session uuid, p_participant uuid, p_epoch bigint)"
+            ],
+            "originalGrantSha256": "5351e53a6b5c3e350767093fbb36bbf0aadbdf9841d6465cd079d6df448eea4e",
+            "candidateGrantSha256": "f6fe6cc48ff09294bee9ca394dbc0f14509e6a15b914f10b66cc13501ea8d707",
+            "originalGrantSha256Lf": "e9ebaedfbe130f74378e0b774c8590bb736e0138dd39344287b0b1077fdafbc8",
+            "candidateGrantSha256Lf": "a2e8575f8c574d02b81a1244aea356ff6a9c1ee8aef69732db6735763397551a",
+            "helperSha256": "ddf5f97b1b7a2046b39346fe72fdc965763030fb9b4b8dac162012688b06eec1",
+            "publicWrappersAndLegacyUnchanged": true,
+            "privilegesUnchanged": true
+          },
+          "candidatePublicRead": {
+            "returnedWithPresenceLockHeld": true,
+            "elapsedMs": 37.8243250000005
+          },
+          "publicActionSupplyContention": {
+            "actionGraph": [
+              {
+                "pid": 630,
+                "rpc": "act_group_items_product_v1",
+                "waitType": "Lock",
+                "blockedBy": [
+                  511
+                ],
+                "waitEvent": "transactionid"
+              }
+            ],
+            "duplicateGraph": [
+              {
+                "pid": 666,
+                "rpc": "act_group_items_product_v1",
+                "waitType": "Lock",
+                "blockedBy": [
+                  630
+                ],
+                "waitEvent": "transactionid"
+              },
+              {
+                "pid": 630,
+                "rpc": "act_group_items_product_v1",
+                "waitType": "Lock",
+                "blockedBy": [
+                  511
+                ],
+                "waitEvent": "transactionid"
+              }
+            ],
+            "stateElapsedMs": 27.555945000000065,
+            "pendingReceiptHidden": true,
+            "concurrentResponsesEqual": true,
+            "replayAddedReceipts": 0,
+            "progressDelta": 1,
+            "counts": {
+              "moves": 1,
+              "engine": 1,
+              "product": 1,
+              "progress": 2,
+              "allEngine": 9,
+              "allProduct": 2
+            },
+            "dueRounds": [
+              {
+                "round": 0,
+                "players": 3
+              },
+              {
+                "round": 1,
+                "players": 3
+              },
+              {
+                "round": 2,
+                "players": 3
+              },
+              {
+                "round": 3,
+                "players": 3
+              },
+              {
+                "round": 4,
+                "players": 3
+              }
+            ],
+            "consistency": {
+              "maxHeld": 2,
+              "alignedHeads": 3,
+              "supplyReceiptOrphans": 0
+            },
+            "conflictingPayloadDenied": true
+          },
+          "recovery": {
+            "originalFunctionsRestoredInsideTransaction": true,
+            "dataPreserved": true,
+            "originalSecurityRestored": true,
+            "drillRolledBack": true,
+            "candidateAnd76HistoryRetained": true
+          },
+          "cleanup": {
+            "blockerClosed": true,
+            "ownerMembershipRestored": true,
+            "baselineFilesUnchanged": true
+          }
+        },
+        "artifactId": 15309277544,
+        "zipSha256": "e2e2c4d57510dba35f77810158fb4f0c1db8e99e1d9eb857466a1d06654e798e",
+        "existingDataAndSecurityUnchanged": true
+      },
+      "productionChangedByAudit": false,
+      "limits": [
+        "Actual local fixtures, Auth/RPC/DB/browser; not hosted incident root-cause proof.",
+        "A successful latest-head run does not erase earlier failures or unresolved parry/correction policy.",
+        "No extra tests, code changes, reruns or deployment performed by this audit."
+      ],
+      "basicCounts": {
+        "frontendTests": 963,
+        "frontendPass": 963,
+        "frontendFail": 0,
+        "pgTapFiles": 41,
+        "pgTapTests": 1728,
+        "uiCases": 9,
+        "source": "latest-head completed job logs"
+      },
+      "observedDetourBranch": {
+        "variant": "baseline",
+        "players": 8,
+        "count": 2,
+        "events": [
+          {
+            "player": 1,
+            "event": {
+              "atMs": 127313,
+              "fromTitle": "S5 순환 문서 하나 5cd7d643",
+              "unavailable": [
+                {
+                  "pageId": "90114",
+                  "reason": "link-disabled"
+                }
+              ],
+              "destinationPageId": "90111",
+              "route": "actual-start-detour",
+              "code": "MOVED"
+            },
+            "goalPageId": "90112",
+            "subsequentRealMove": {
+              "atMs": 135128,
+              "fromTitle": "S5 첫 후보 5cd7d643",
+              "unavailable": [],
+              "destinationPageId": "90113",
+              "route": "preferred-loop",
+              "code": "MOVED"
+            }
+          },
+          {
+            "player": 7,
+            "event": {
+              "atMs": 61647,
+              "fromTitle": "S5 순환 문서 둘 5cd7d643",
+              "unavailable": [
+                {
+                  "pageId": "90113",
+                  "reason": "link-disabled"
+                }
+              ],
+              "destinationPageId": "90111",
+              "route": "actual-start-detour",
+              "code": "MOVED"
+            },
+            "goalPageId": "90112",
+            "subsequentRealMove": {
+              "atMs": 77776,
+              "fromTitle": "S5 첫 후보 5cd7d643",
+              "unavailable": [],
+              "destinationPageId": "90113",
+              "route": "preferred-loop",
+              "code": "MOVED"
+            }
+          }
+        ],
+        "meaning": "Preferred loop link disabled; active non-goal initial document used through actual DOM click; server MOVED and later return to preferred loop observed. No effect-row identity asserted."
+      }
+    },
+    "readOnlyProductionDB": {
+      "recordType": "pr71-frontend-production-read-only-db-preflight",
+      "projectId": "ctdpyrmitljgrcgfvndn",
+      "observedAtUtc": "2026-11-29 12:22:14.546268+00",
+      "observedAtKst": "2026-11-29 21:22:14.546268 KST",
+      "status": "passed",
+      "approvalScope": "Frontend deployment only. This preflight performs read-only metadata SELECT and list_migrations.",
+      "database": "postgres",
+      "serverVersion": "17.6",
+      "migrationCount": 75,
+      "lastMigration": "20261128075609",
+      "presenceHelperExists": false,
+      "functions": [
+        {
+          "acl": "{ink_product_owner=X/ink_product_owner}",
+          "owner": "ink_product_owner",
+          "config": [
+            "search_path=\"\""
+          ],
+          "schema_name": "ink_product",
+          "sha256_exact": "5351e53a6b5c3e350767093fbb36bbf0aadbdf9841d6465cd079d6df448eea4e",
+          "function_name": "read_match_state_v1_grant",
+          "security_definer": false,
+          "identity_arguments": "p_room uuid, p_actor uuid",
+          "expected_sha256_exact": "5351e53a6b5c3e350767093fbb36bbf0aadbdf9841d6465cd079d6df448eea4e",
+          "exactHashMatches": true,
+          "ownerMatches": true,
+          "aclMatches": true,
+          "invokerMatches": true,
+          "emptySearchPathMatches": true
+        },
+        {
+          "acl": "{ink_product_owner=X/ink_product_owner}",
+          "owner": "ink_product_owner",
+          "config": [
+            "search_path=\"\""
+          ],
+          "schema_name": "ink_product",
+          "sha256_exact": "8226a4b277e89e51b31416103858c43fb79bf3004fd12025fd126b1426f5af39",
+          "function_name": "read_match_state_v1_legacy",
+          "security_definer": false,
+          "identity_arguments": "p_room uuid, p_actor uuid",
+          "expected_sha256_exact": "8226a4b277e89e51b31416103858c43fb79bf3004fd12025fd126b1426f5af39",
+          "exactHashMatches": true,
+          "ownerMatches": true,
+          "aclMatches": true,
+          "invokerMatches": true,
+          "emptySearchPathMatches": true
+        }
+      ],
+      "checks": {
+        "migrationCountMatches": true,
+        "listMigrationsCountMatches": true,
+        "lastMigrationMatches": true,
+        "listMigrationsMaxMatches": true,
+        "presenceHelperAbsent": true,
+        "postgresVersionMatches": true,
+        "bothReadersPresent": true,
+        "readerExactHashOwnerAclInvokerAndConfigMatch": true
+      },
+      "migrationVersions": [
+        "20260730170602",
+        "20260804004535",
+        "20260807003609",
+        "20260813072952",
+        "20260814090000",
+        "20260814091000",
+        "20260814092000",
+        "20260814093000",
+        "20260814094000",
+        "20260814103000",
+        "20260814113000",
+        "20260814123000",
+        "20260903090000",
+        "20260904090000",
+        "20260904100000",
+        "20260928090000",
+        "20260929090000",
+        "20260930090000",
+        "20260930100000",
+        "20261001090000",
+        "20261001100000",
+        "20261002090000",
+        "20261002100000",
+        "20261003090000",
+        "20261003100000",
+        "20261004090000",
+        "20261004100000",
+        "20261004110000",
+        "20261006000302",
+        "20261006000303",
+        "20261006002015",
+        "20261006003000",
+        "20261009030624",
+        "20261009032309",
+        "20261009033227",
+        "20261009051855",
+        "20261014052928",
+        "20261014073626",
+        "20261014103131",
+        "20261015061829",
+        "20261015062624",
+        "20261015233503",
+        "20261030032252",
+        "20261030034358",
+        "20261030044026",
+        "20261102080000",
+        "20261102081000",
+        "20261102082000",
+        "20261102090000",
+        "20261103090000",
+        "20261103100000",
+        "20261104090000",
+        "20261104100000",
+        "20261109022138",
+        "20261109031938",
+        "20261110011334",
+        "20261110033150",
+        "20261110080546",
+        "20261111010620",
+        "20261120024414",
+        "20261120104117",
+        "20261120113035",
+        "20261120113647",
+        "20261120114137",
+        "20261125133226",
+        "20261125133230",
+        "20261126002251",
+        "20261126043359",
+        "20261126142000",
+        "20261126142100",
+        "20261127013759",
+        "20261127014804",
+        "20261127093952",
+        "20261128055613",
+        "20261128075609"
+      ],
+      "metadataQuery": "SELECT clock_timestamp() AS observed_at,\n  current_database() AS database_name,\n  current_setting('server_version') AS server_version,\n  (SELECT count(*) FROM supabase_migrations.schema_migrations) AS migration_count,\n  (SELECT max(version) FROM supabase_migrations.schema_migrations) AS last_migration,\n  to_regprocedure('ink_product.touch_match_presence_v1(uuid,uuid,bigint)') IS NOT NULL AS presence_helper_exists,\n  (SELECT jsonb_agg(jsonb_build_object(\n    'schema_name', n.nspname,\n    'function_name', p.proname,\n    'identity_arguments', pg_get_function_identity_arguments(p.oid),\n    'sha256_exact', encode(sha256(convert_to(pg_get_functiondef(p.oid),'UTF8')),'hex'),\n    'owner', pg_get_userbyid(p.proowner),\n    'acl', p.proacl::text,\n    'security_definer', p.prosecdef,\n    'config', p.proconfig\n  ) ORDER BY p.proname)\n  FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace\n  WHERE p.oid IN (\n    to_regprocedure('ink_product.read_match_state_v1_grant(uuid,uuid)'),\n    to_regprocedure('ink_product.read_match_state_v1_legacy(uuid,uuid)')\n  )) AS function_metadata;",
+      "operations": {
+        "metadataSelects": 1,
+        "listMigrations": 1,
+        "gameRpcCalls": 0,
+        "userDataReads": 0,
+        "ddl": 0,
+        "dataWrites": 0,
+        "edgeDeployments": 0,
+        "environmentChanges": 0,
+        "credentialReads": 0
+      },
+      "limits": [
+        "This verifies the current database metadata baseline, not production gameplay recovery or the original DB latency root cause.",
+        "No migration, schema, policy, privilege, user account, game, or result was changed."
+      ]
+    },
+    "sourceScope": {
+      "recordType": "pr71-production-release-static-scope-preflight",
+      "status": "passed",
+      "observedAtUtc": "2026-11-29T12:23:22.621871+00:00",
+      "approvedCandidate": "5a3b1a2b718c6a9efe45fa98ffd129dd015d0f6b",
+      "candidateTree": "f4412f81415d20705d40acdd4e2466a1f0f4ddde",
+      "validatedRuntime": "07b307b8e1392281c40a90455eae69731614cff1",
+      "validatedAppBase": "3f42d768482b760071883f5d9b198477dcf589cc",
+      "expectedMain": "58705c8561caf0a7859651125f1ef235b2372271",
+      "remoteRefsIndependentlyRead": {
+        "main": "58705c8561caf0a7859651125f1ef235b2372271",
+        "review": "5a3b1a2b718c6a9efe45fa98ffd129dd015d0f6b"
+      },
+      "workingTreeCleanAtInspection": true,
+      "runtimeToCandidateOnlyDocumentation": [
+        "docs/agent/CURRENT.md",
+        "docs/ops/PR71-FRONTEND-RELEASE-PLAN-2026-11-29.md",
+        "docs/qa/WIKI-RACE-PLAYTEST-FOLLOWUP-2026-11-29.md",
+        "docs/qa/WIKI-RACE-PR71-CI7-VALIDATION-2026-11-29.json",
+        "docs/qa/WIKI-RACE-PR71-EXPANDED-VALIDATION-2026-11-29.md",
+        "server-proposals/s5-presence-contention-20261129/README.md",
+        "server-proposals/s5-presence-contention-20261129/ci7-validation.json"
+      ],
+      "appChangedSinceAppBase": false,
+      "protectedPathsUnchangedFromMain": [
+        "supabase/migrations",
+        "supabase/functions",
+        "package.json",
+        "package-lock.json",
+        "supabaseClient.js",
+        "services/duelV4Service.js"
+      ],
+      "rootMigrationCount": 75,
+      "rpcLiteralComparison": [
+        {
+          "path": "components/group-items-jungle/ProductGroupItemsRoute.jsx",
+          "before": [
+            "act_group_items_product_v1",
+            "get_group_items_product_document_v1",
+            "get_group_items_product_receipt_v1",
+            "get_group_items_product_room_v1",
+            "get_group_items_product_state_v1"
+          ],
+          "after": [
+            "act_group_items_product_v1",
+            "get_group_items_product_document_v1",
+            "get_group_items_product_receipt_v1",
+            "get_group_items_product_room_v1",
+            "get_group_items_product_state_v1"
+          ],
+          "sameLiteralRpcAndInvokeNames": true
+        }
+      ],
+      "groupAdapterContractReview": {
+        "stateOperationAndNullPayloadUnchanged": true,
+        "receiptRequestIdPayloadUnchanged": true,
+        "documentFramePayloadUnchanged": true,
+        "newSignalAndTimeoutAreTransportOnly": true,
+        "recoverySerializesExistingReceiptCalls": true,
+        "noNewServerMigrationRequired": true
+      },
+      "vercelSourceConfig": {
+        "rewrites": [
+          {
+            "source": "/(.*)",
+            "destination": "/index.html"
+          }
+        ],
+        "git": {
+          "deploymentEnabled": {
+            "codex/s5-item-overhaul-20261120": false,
+            "codex/wiki-ade-integration-candidate": false,
+            "codex/wiki-final-entry-polish-20261126": false,
+            "codex/wiki-race-playtest-followup-20261129": false
+          }
+        }
+      },
+      "githubWorkflowTriggers": [
+        "pull_request against main",
+        "workflow_dispatch"
+      ],
+      "productionDatabaseAutoApplyAdded": false,
+      "authorization": {
+        "userLatestInstruction": "좋아. 운영에 배포하자.",
+        "frontEndMainMergeAndGitProductionDeploymentApproved": true,
+        "repeatApprovalRequired": false,
+        "rootExecutesDeployment": true,
+        "serverSqlEdgeEnvChangesIncluded": false
+      },
+      "boundaries": [
+        "Static source review is separate from latest CI conclusions, production metadata and post-deploy browser checks.",
+        "vercel.json preserves review branch deploymentEnabled=false and does not disable main; live production branch and active alias mapping require root connector verification.",
+        "server-proposals SQL is not in root migration history and is not an app dependency.",
+        "The original production DB latency trigger, parry/correction inventory policy and terminal P0001 exact cause remain unresolved as documented.",
+        "After deployment, CURRENT and release evidence should record actual main/deployment SHA; no additional docs-only main deployment is needed."
+      ],
+      "trackedFilesModifiedByThisAgent": []
+    }
+  },
+  "operations": {
+    "mainMerge": 1,
+    "productionGitDeployment": 1,
+    "manualOrCliDeployment": 0,
+    "productionDatabaseWrites": 0,
+    "productionEdgeDeployments": 0,
+    "productionEnvironmentChanges": 0,
+    "productionGameplayWritesBySmoke": 0,
+    "rollbackPerformed": false
+  },
+  "rollbackCandidate": {
+    "deploymentId": "dpl_EZfFVEe8Y9GqHXoeZwCMSknvdyeT",
+    "sourceCommit": "58705c8561caf0a7859651125f1ef235b2372271",
+    "url": "wiki-3ht8hoak0-yu-hshs-projects.vercel.app",
+    "stateObservedBeforeRelease": "READY",
+    "executed": false
+  },
+  "remainingLimits": [
+    "Original hosted DB latency trigger remains unproven; frontend recovery deployment is not proof of server incident root-cause elimination",
+    "Presence contention SQL candidate was exercised only in isolated review/migration rehearsal and was not applied to production",
+    "Parry/correction item-combination and discard/reroll policy remain unchanged",
+    "Latest baseline sustained runs observed document 400/22023 counts 6 and 14; active-phase non-injected STATE HTTP errors were absent in all four arms",
+    "Earlier CI7 results remain historical; latest head 5a3b1a2 observed two actual start detours in baseline eight-player arm"
+  ]
+}
