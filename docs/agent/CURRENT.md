@@ -1,4 +1,18 @@
-# 현재 상태 — PR #72 추가 제보 수정·격리 검증 완료
+# 현재 상태 — PR #72 운영 반영 완료 / 방어 제한 구현·보상 흐름 검토
+
+갱신 2026-11-30 KST. 기록의 기준 커밋은 `a29ccd381c4391b524439c5b833d8b4b3c3d20dc`(직전 검증 기록)이며 실제 운영 main은 `9acce1c0fd33bb130317ba9901661fdec7e77889`다. 승인·검증 source `d31ba7557d21126d422976e1052ef4e62a8d9cfa`와 운영 tree `e9a54300cc864ace07d31d00cf6d53eacd3a4899`가 같다.
+
+**현재 판정: 사용자 건별 승인에 따라 키온 프런트와 새 재경기 목표 초기화의 운영 반영 완료.** 아래 이전 기록의 “승인 대기·운영 쓰기0”은 배포 전 상태다. [배포 기록](../ops/PR72-PRODUCTION-RELEASE-2026-11-30.md) · [실제 증거 JSON](../ops/PR72-PRODUCTION-RELEASE-2026-11-30.json).
+
+- [승인·운영] “그 전건 승인할게”에 따라 새 DB migration `20261129150457_duel_v4_rematch_target_reset` 적용 후 PR #72를 병합했다. DB 이력75→76, 기존75 version/name 보존, 함수 SHA `c577cd5f…8edc9`→`d8df2a7f…5f73`, owner·ACL·invoker·빈 search_path 보존. 다른214개 함수(public/duel_v4/ink_product) fingerprint 동일.
+- [배포 실측] Vercel Production `dpl_6VDLd7iQUxjxn75Ap4XFfK3xMc7m` 00:05:41.766 KST READY. 세 운영 alias 모두 이 배포. 실제 Chrome 홈→PLAY→새로고침 성공, 00:07:53.183 KST 오류·경고0, 폭1900/1900, bundle `index-Dw70b_-Z.js`.
+- [보존·한계] 함수 원본을 직접 백업하고 단일 원자적 문장으로 exact SHA·권한·다른 함수 불변을 확인했다. 새 재경기 생성만 바뀌며 기존 방/결과/XP DML·Edge·환경 변경·운영 경기 테스트는0. 이전 배포와 정확한 함수 원본을 복구 후보로 보존한다.
+- [이력 동기화] 서버가 발급한 실제76 SQL은 `server-proposals/duel-rematch-target-reset-20261129/production-release/`에 보존. root75 검증 workflow를 일괄 변경하지 않았다. root76 편입은 과거75·현재76 검증 구분과 함께 후속 조정한다.
+- [진행] 방어3종 합계 한 개는 승인된 별도 구현 중, 아직 미배포. 보상은 기존 획득 조건·진행·장착 흐름을 [감사](../qa/REWARD-DISCOVERABILITY-2026-11-30.md)했고 다음 보상→획득 표시→해당 장착 화면 연결을 제안한다. 신규 지급 정책 변경은 없다.
+
+---
+
+# 이전 기록 — PR #72 추가 제보 수정·격리 검증 완료
 
 갱신 2026-11-29 KST. 기준 커밋 `d31ba7557d21126d422976e1052ef4e62a8d9cfa`는 최종 PR #72 검증 소스이며 이 결과 기록 커밋의 부모다. 실제 Actions checkout `9de342a1b05758d8e48853d3c909660d668f7953`와 동일 tree `e9a54300cc864ace07d31d00cf6d53eacd3a4899`를 확인했다. 운영 main은 `2eb9be429ed267c3555c46bd0838aba84ba25858`, Production alias는 `dpl_5dG4bv3JSUeKUuNwB6GJGoi9HKWo`를 유지한다.
 
