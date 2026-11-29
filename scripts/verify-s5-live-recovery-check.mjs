@@ -19,12 +19,15 @@ const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 function sourceRevision() {
   try {
+    const git = args => execFileSync("git", args, { cwd: repoRoot, encoding: "utf8" }).trimEnd();
     return {
-      commit: execFileSync("git", ["rev-parse", "HEAD"], { cwd: repoRoot, encoding: "utf8" }).trim(),
-      uncommitted: Boolean(execFileSync("git", ["status", "--porcelain"],
-        { cwd: repoRoot, encoding: "utf8" }).trim()),
+      commit: git(["rev-parse", "HEAD"]),
+      tree: git(["rev-parse", "HEAD^{tree}"]),
+      uncommitted: Boolean(git(["status", "--porcelain"])),
+      trackedChanges: git(["status", "--porcelain", "--untracked-files=no"]).split("\n").filter(Boolean),
+      untrackedPaths: git(["ls-files", "--others", "--exclude-standard"]).split("\n").filter(Boolean),
     };
-  } catch { return { commit: null, uncommitted: null }; }
+  } catch { return { commit: null, tree: null, uncommitted: null, trackedChanges: null, untrackedPaths: null }; }
 }
 
 function intervalSummary(values) {

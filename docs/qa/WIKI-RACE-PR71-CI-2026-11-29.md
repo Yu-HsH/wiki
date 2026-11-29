@@ -67,3 +67,43 @@
 마지막 두 연결 경합 하니스는 새 fixture의 `test_only=true`가 제품 스키마의 `CHECK(NOT test_only)`와 맞지 않아 생성 단계에서 멈췄다. 잠금 검사에는 진입하지 못했으므로 성공으로 기록하지 않는다. 해당 필드를 `false`로 바로잡고 기존 CHECK·FK를 검토했다. 격리는 로컬 Docker/API 주소·프로젝트·이미지 guard로 보장하며 제품 SQL은 이 후속 수정에서 바꾸지 않았다.
 
 3차 검증은 위 fixture 수정과 `verify-s5-live-recovery-check.mjs`를 추가한다. 기존 3인 세션을 240초 이상 유지하고, 45초 시점부터 한 클라이언트에 15초의 503/PGRST003 응답을 주입한다. 실패 중 본문 유지·읽기 전용 상태, 수동 재시도 없는 복구, 세 참가자의 실제 STATE와 최소 두 차례 후속 보급 회차, 원래 완주/재경기를 확인한다. HTTP 실패 주입은 운영 DB 최초 원인을 재현하지 않는다. 새 모듈은 구문·import 검증만 마쳤으며 실제 결과는 다음 CI의 JSON과 로그로 판정한다.
+
+## 3차 CI — 37c6721: 전 workflow 성공
+
+2026-11-29 KST. 원격 HEAD `37c67219484d7ced423b3bf854a7a43a63c3e282`와 로컬 커밋 `2d70ff475e2d335c9eccc9e438a331875a5ea5f3`의 tree는 `dd289bd6dd1441b9448bbb3e8dc72fd51b2f8889`로 일치했다. 아래 결과는 위 준비 당시 상태를 대체하는 실제 실행 결과다.
+
+| 검사 | 결과 | 실행 근거 |
+| --- | --- | --- |
+| 전체 Node 및 build | 963/963, build 통과 | [46223376167](https://github.com/Yu-HsH/wiki/actions/runs/46223376167) |
+| 모바일 목표 설명 | 통과 | [46223376136](https://github.com/Yu-HsH/wiki/actions/runs/46223376136) |
+| 키온 통합 | 모든 job 통과 | [46223376204](https://github.com/Yu-HsH/wiki/actions/runs/46223376204) |
+| 키온 반응형 및 아이템 fixture | 통과 | [46223376160](https://github.com/Yu-HsH/wiki/actions/runs/46223376160) |
+| S5·v4 Docker 전체 | 모든 단계 통과, 임시 스택 정리 완료 | [46223376172](https://github.com/Yu-HsH/wiki/actions/runs/46223376172) |
+
+### 3인 실제 체류·응답 실패·복구
+
+[S5 브라우저 아티팩트](https://github.com/Yu-HsH/wiki/actions/runs/46223376172/artifacts/15294983306)의 `s5-3-live-recovery.json`, `s5-live-recovery-outage.png`, `s5-live-recovery-ready.png`를 내려받아 원문과 화면을 확인했다.
+
+- 실제 세션 관찰 **240.515초**. 주입 구간은 관찰 시작 뒤 45.003→60.003초, **정확히 15초**이며 플레이어 2에게 503/PGRST003 **4건**을 응답했다.
+- 해제 뒤 **3.525초** 시점에 세 명 모두 새 실제 STATE 응답과 조작 가능 상태가 확인됐다. 새로고침·수동 다시 확인은 누르지 않았다.
+- 장애·복구·마지막 관찰에서 세 명 모두 기존 본문 유지, 누락 0·내용 변경 0. 플레이어 2는 실패 중 읽기 전용과 재연결 안내를 보였고 정상 응답 뒤 해제됐다.
+- 세 명의 보급 처리 회차가 복구 후 **3→10**으로 진행했다. 찬 슬롯으로 지급이 생략될 수 있으므로 이것을 아이템 7개 지급으로 해석하지 않는다.
+- 각 플레이어의 동시 상태 요청 최대 **1**, 주입된 실패의 재시도 간격 약 **2.0~4.3초**. 정상 요청량에 임의의 상한을 적용하지 않았다.
+- 이후 세 명 모두 실제 문서 링크의 `normal_link → MOVED`, 완주·순위/XP·F5·재경기·새 시작을 통과했다. 기존 4인·8인 검사도 그대로 통과했다.
+
+플레이어 3의 최종 집계에는 실패 요청 1건이 있다. 시작 242.398초·종료 242.860초로, active hold 종료 240.515초와 본인 MOVED·terminal 응답 뒤의 전환 시점이다. active hold 안의 네트워크 실패는 0건이지만, 이 한 건의 `request.failure()` 원인을 수집하지 않았으므로 취소로 단정하지 않는다.
+
+JSON의 `commit=c5f974c8f1f8a7557ac44095756b7c768bc94a50`은 Actions가 checkout한 PR merge commit이며 PR source HEAD와 구분한다. 당시 `uncommitted=true`는 tracked/untracked를 합친 계측값이다. 먼저 생성된 `test-results/s5-v4-browser/`와 `test-results/integrated-finish-rematch/`는 ignore 대상이 아니므로 이 값만으로 제품 코드가 수정됐다고 추론하지 않는다. 후속 기록용 변경은 source tree·tracked 변경·untracked 경로를 따로 남기도록 계측을 보강하며 경기 동작·검사 판정은 바꾸지 않는다.
+
+이 결과는 **고정 문서에서 대기하는 3인 세션의 클라이언트 상태 응답 오류 복구**다. 지속 이동·공격 부하, 8인 장시간 경기, WebSocket 상실·백그라운드 복귀 및 운영 DB 최초 장애 재현은 별도다.
+
+### 실제 PostgreSQL 두 연결 경합
+
+| 상황 | 실제 결과 |
+| --- | --- |
+| 최근 heartbeat | **0.940ms**. B 호출 트랜잭션 유지 중 A의 `FOR UPDATE NOWAIT` 성공: B의 행 잠금 미보유 확인 |
+| A가 오래된 presence 행을 잠금 | B helper **0.833ms** 반환, 잠긴 기록 보존, A 해제 뒤 갱신 성공 |
+| A의 최초 INSERT 미커밋 | B **25.477ms** 후 반환(개별 잠금 설정 25ms), 같은 B 트랜잭션 `SELECT 42` 성공, A rollback 뒤 생성·갱신 성공 |
+| 호출자 timeout 및 권한 | caller `lock_timeout=900ms` 복원, anon/authenticated/service_role 직접 실행 거부, owner 역할 복원 |
+
+후보 적용·v2 fallback·legacy 보존·전체 pgTAP **41파일/1,728단언**도 같은 실행에서 통과했다. 운영 미적용 검토 후보이며 전체 RPC의 25ms 상한을 증명한 것은 아니다.

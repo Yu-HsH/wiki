@@ -208,10 +208,27 @@ the phase2-only candidate, rollback probe, all 41 pgTAP files / 1,728 assertions
 and actual duel plus S5 3/4/8-player finish/rematch browser checks. The new
 two-connection harness stopped at fixture creation: `ink_sessions_v1_test_only_check`
 requires `test_only=false`. Correcting that fixture field does not change the
-product SQL candidate; actual lock checks still require the next CI result.
-The next browser check holds three real clients for four minutes and injects
-15 seconds of client state-response failures. It tests recovery and later supply
-decisions, not the original production DB contention or every reconnect mode.
+product SQL candidate. The third run at
+`37c67219484d7ced423b3bf854a7a43a63c3e282` passed the full workflow, including
+the corrected two-connection fixture and four-minute client recovery check.
+
+The actual two-connection results were 0.940 ms for a recent heartbeat with no
+retained row lock, 0.833 ms when skipping a locked stale row, and 25.477 ms for
+an uncommitted competing first insert. The caller retained its 900 ms lock
+timeout and a usable transaction; creation and later updates succeeded after
+the other transaction released the lock. Browser roles could not invoke the
+private helper. These are measurements of the helper under selected isolated
+conditions, not a public RPC latency guarantee.
+
+Three authenticated Chromium clients stayed active for 240.515 seconds. One
+client received four injected 503/PGRST003 responses during a 15-second window.
+All three were observed recovered 3.525 seconds after fault release, preserving
+the article. Subsequent natural supply decisions advanced from round 3 through
+round 10, then each player completed a real goal click, finish and rematch.
+The measurement did not exercise sustained navigation or item attacks during
+the hold, an 8-player long hold, WebSocket loss, background/resume, production
+load, or the original database lock/pool exhaustion. See the SHA-specific
+evidence in `docs/qa/WIKI-RACE-PR71-CI-2026-11-29.md`.
 End-to-end production recovery remains unverified. Deployment requires the
 separate production approval specified in `AGENTS.md` §1.
 
@@ -225,7 +242,8 @@ with existing S5 rooms, sessions or entry policies. It is not a concurrent
 session test. `scripts/verify-s5-presence-concurrency-ci.mjs` separately tests
 the helper with committed synthetic rows and two psql connections after the
 ordinary suites, inside the fixed disposable Docker database. This does not
-prove full public read/action projection consistency or sustained game recovery.
+prove full public read/action projection consistency. The separate browser
+check supports only its documented four-minute client-recovery scenario.
 
 Initial local source verification on 2026-11-29, baseline `58705c8` plus the
 then-uncommitted files, matched four original reader definitions (grant/legacy,
