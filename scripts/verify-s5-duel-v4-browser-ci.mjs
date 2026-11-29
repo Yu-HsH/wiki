@@ -52,13 +52,21 @@ function readSustainedSql(statement) {
       "PGOPTIONS=-c default_transaction_read_only=on -c statement_timeout=10s -c lock_timeout=1s",
       container,"psql","-U","postgres","-d","postgres","-X","-v","ON_ERROR_STOP=1","-At","-P","pager=off"],
       {cwd:repoRoot,stdio:["pipe","pipe","pipe"]});
-    let output="",settled=false;
+    let output="",stderr="",settled=false;
+    const diagnosticError=code=>{
+      const detail=stderr.replace(/https?:\/\/[^\s"'<>]+/g,"[URL]")
+        .replace(/\bBearer\s+\S+/gi,"Bearer [REDACTED]")
+        .replace(/\beyJ[A-Za-z0-9_-]*\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\b/g,"[JWT REDACTED]")
+        .replace(/((?:access_token|refresh_token|apikey|authorization|password)["']?\s*[:=]\s*)[^\s,}]+/gi,"$1[REDACTED]")
+        .trim().slice(-1800);
+      const error=Error(code+(detail?": "+detail:""));error.reviewCheck=code;return error;
+    };
     const finish=(error,value)=>{if(settled)return;settled=true;clearTimeout(timer);error?reject(error):resolve(value);};
-    const timer=setTimeout(()=>{child.kill("SIGTERM");finish(Error("SUSTAINED_READONLY_DIAGNOSTIC_TIMEOUT"));},15_000);
+    const timer=setTimeout(()=>{child.kill("SIGTERM");finish(diagnosticError("SUSTAINED_READONLY_DIAGNOSTIC_TIMEOUT"));},15_000);
     child.stdout.on("data",chunk=>{output+=chunk;if(output.length>2_000_000){child.kill("SIGTERM");finish(Error("SUSTAINED_DIAGNOSTIC_TOO_LARGE"));}});
-    child.stderr.resume();
+    child.stderr.on("data",chunk=>{stderr=(stderr+chunk).slice(-6000);});
     child.on("error",()=>finish(Error("SUSTAINED_DIAGNOSTIC_PROCESS_FAILED")));
-    child.on("close",code=>finish(code===0?null:Error("SUSTAINED_READONLY_DIAGNOSTIC_FAILED"),output.trim()));
+    child.on("close",code=>finish(code===0?null:diagnosticError("SUSTAINED_READONLY_DIAGNOSTIC_FAILED"),output.trim()));
     child.stdin.on("error",()=>finish(Error("SUSTAINED_DIAGNOSTIC_INPUT_FAILED")));
     child.stdin.end(statement);
   });
@@ -554,7 +562,8 @@ async function inspectSustainedDatabase(room,session) {
       'variant',${quote(process.env.S5_VALIDATION_DB_VARIANT ?? '')},
       'migrationCount',(select count(*) from supabase_migrations.schema_migrations),
       'presenceHelperExists',to_regprocedure('ink_product.touch_match_presence_v1(uuid,uuid,bigint)') is not null,
-      'phase2Enabled',ink_product_engine.ink_s5_phase2_enabled_v1(${quote(session)}),
+      'phase2Enabled',exists(select from ink_product.rooms r join ink_product.s5_phase2_policies_v1 p using(binding)
+        where r.session_id=${quote(session)} and r.binding->>'schemaVersion'='candidate-v3'),
       'functionDigests',(select jsonb_object_agg(name,case when oid is null then null else
         encode(sha256(convert_to(pg_get_functiondef(oid),'UTF8')),'hex') end)
         from (values

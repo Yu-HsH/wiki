@@ -44,6 +44,22 @@
 - Vercel 읽기 조회에서 Production `dpl_EZfFVEe8Y9GqHXoeZwCMSknvdyeT`가 READY이며 source main `58705c8`, 운영 alias 세 개가 연결되어 있음을 확인했다. 검토 브랜치 배포 조회는 0건이었다. 정확한 복구 대상과 플래그는 [배포 준비 문서](../ops/PR71-FRONTEND-RELEASE-PLAN-2026-11-29.md)에 기록했다.
 - 운영 DB 메타데이터 읽기 조회 **18:35:12 KST**에서 migration 75개, helper 부재, PostgreSQL 17.6과 기존 grant/legacy 함수의 owner·ACL·SHA를 확인했다. 게임 RPC나 운영 쓰기를 실행하지 않았다. [별도 SQL 후보와 지문](../../server-proposals/s5-presence-contention-20261129/README.md)
 
-### 확장 CI
+### 확장 CI 1 — `4f010b3`
 
-이 절은 확장 CI의 실제 산출물을 확인한 뒤 갱신한다. 현재 이 문서의 준비 단계에서 새 15분 검사나 75→76 리허설의 성공을 주장하지 않는다.
+원격 source `4f010b342de136cd249520ff2dfd25d3ee7f4bde`, Actions checkout `c779f7fb21dfb1e95b55b9214ffc42537c8aac47`, 동일 tree `56095062f2ba05277a2691aa7fe0b1db078cda94`. 2026-11-29 KST 확인.
+
+| 검사 | 실제 결과 | 근거 |
+| --- | --- | --- |
+| Frontend | Node 963/963 및 build 성공 | [46248941451](https://github.com/Yu-HsH/wiki/actions/runs/46248941451) |
+| 모바일 목표 설명 | 성공 | [46248941457](https://github.com/Yu-HsH/wiki/actions/runs/46248941457) |
+| 키온 반응형 | 성공, 아이템 fixture 9화면·패링 클릭 9회·overflow 없음 | [46248941410](https://github.com/Yu-HsH/wiki/actions/runs/46248941410) |
+| 키온 통합 | 전체 job 성공 | [46248941391](https://github.com/Yu-HsH/wiki/actions/runs/46248941391) |
+| 순수 75개 종합 회귀 | 후보 apply/verify 실제 skipped, pgTAP 및 기본 완주/재경기 성공 후 S5/v4 브라우저 단계 관찰 중 | [46248941449](https://github.com/Yu-HsH/wiki/actions/runs/46248941449) |
+| 새 지속 비교 네 arm | 경기 진입 후 첫 진단 조회 실패, 지속 workload 미시작 | [46248941452](https://github.com/Yu-HsH/wiki/actions/runs/46248941452) |
+| 새 public 경합/migration | runtime image guard 실패, fixture·SQL 미실행 | 위 실행의 job `141302458594` |
+
+지속 검사의 PostgreSQL 로그는 네 arm 모두 `permission denied for function ink_s5_phase2_enabled_v1`이었다. 임시 owner 권한이 회수된 정상 상태에서 진단용 private 함수를 실행하려 했기 때문이다. 초기화 후 기록 시간은 baseline 3/8인 682/1,621ms, review 3/8인 1,348/1,023ms이며 실제 이동은 전원 0회, fault 구간도 시작하지 않았다. 새 하니스의 실제 15분 성공이나 제품 연결 장애로 분류하지 않는다. 함수 원문의 `rooms JOIN s5_phase2_policies_v1 USING(binding)` 및 candidate-v3 조건을 그대로 읽기 전용 EXISTS로 확인하도록 보정한다. 추가 GRANT/SET ROLE은 사용하지 않는다.
+
+public job에서는 pinned CLI가 ECR 재시도 뒤 공식 `ghcr.io/supabase/postgres:17.6.1.158`을 사용했다. 받은 repository digest는 기존 pin `sha256:99b1729aeb0bac314445024fc149fbd39306170b61dd50800ccf180327ab3459`와 같았다. 이름만 ECR로 제한한 새 하니스가 거부했으므로, 정확한 ECR/GHCR 두 repository+고정 tag와 immutable digest를 함께 검증하도록 보정한다. 지정 Unix socket/container, running/healthy 상태, PostgreSQL 17.6 검사는 유지한다. [공식 fallback 근거와 SQL 후보](../../server-proposals/s5-presence-contention-20261129/README.md)
+
+네 지속 artifact와 public artifact ZIP의 SHA256을 확인했고 실제 source tree 및 tracked 변경 0도 대조했다. 보정한 두 runner의 Node 구문·diff 검사는 통과했다. 실제 재실행은 다음 결과로 별도 기록한다.

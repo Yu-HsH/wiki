@@ -8,7 +8,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { spawn, spawnSync } from "node:child_process";
 import { createInterface } from "node:readline";
 import { createClient } from "@supabase/supabase-js";
-import { EXPECTED_CLI_VERSION, EXPECTED_IMAGE, repoRoot, runCli } from "./supabase-runtime-common.mjs";
+import { EXPECTED_CLI_VERSION, EXPECTED_IMAGE, EXPECTED_IMAGE_ID, repoRoot, runCli } from "./supabase-runtime-common.mjs";
 import { itemRaceBrowserRuntime } from "./item-race-review-runtime.mjs";
 
 assert.deepEqual(process.argv.slice(2), ["--local-only"]);
@@ -53,9 +53,24 @@ function docker(args, input, timeout = 15000) {
 assert.equal(JSON.parse(docker(["context", "inspect", "--format", "{{json .Endpoints.docker.Host}}"])),
   "unix:///var/run/docker.sock");
 const info = JSON.parse(docker(["inspect", container, "--format", "{{json .}}"]));
+report.runtime = { configImage: info.Config.Image, imageId: info.Image,
+  state: info.State.Status, health: info.State.Health?.Status,
+  expectedRepositoryDigest: EXPECTED_IMAGE_ID };
+save("runtime-preflight.json", { sourceCommit: report.sourceCommit, sourceTree: report.sourceTree, ...report.runtime });
 assert.equal(info.Name, "/" + container);
-assert.equal(info.Config.Image, EXPECTED_IMAGE);
+// CLI v2.114.0 ServiceCatalog.ts explicitly supplies this official GHCR
+// fallback. Allow exactly these two repositories and the existing fixed tag;
+// a matching immutable repository digest is required before touching SQL.
+assert.ok([EXPECTED_IMAGE, "ghcr.io/supabase/postgres:17.6.1.158"].includes(info.Config.Image),
+  "Only the pinned ECR image or its official pinned GHCR mirror is allowed");
 assert.equal(info.State.Running, true);
+assert.equal(info.State.Health?.Status, "healthy");
+const actualImage = JSON.parse(docker(["image", "inspect", info.Image, "--format", "{{json .}}"]));
+report.runtime.repoDigests = actualImage.RepoDigests;
+save("runtime-preflight.json", { sourceCommit: report.sourceCommit, sourceTree: report.sourceTree, ...report.runtime });
+const repository = info.Config.Image.slice(0, info.Config.Image.lastIndexOf(":"));
+assert.ok(actualImage.RepoDigests?.includes(repository + "@" + EXPECTED_IMAGE_ID),
+  "Running container image must have the approved immutable repository digest");
 const runtime = itemRaceBrowserRuntime(false);
 assert.equal(runtime.container, container);
 const psqlArgs = ["exec", "-i", "--user", "postgres", "--env",
@@ -69,6 +84,9 @@ const guard = `DO $guard$ BEGIN
   ASSERT current_database()='postgres' AND session_user='postgres' AND inet_server_addr() IS NULL;
 END $guard$;`;
 sql(guard);
+report.runtime.serverVersion = json("SELECT jsonb_build_object('version',version(),'serverVersion',current_setting('server_version'));");
+assert.equal(report.runtime.serverVersion.serverVersion, "17.6");
+save("runtime-preflight.json", { sourceCommit: report.sourceCommit, sourceTree: report.sourceTree, ...report.runtime });
 const history = () => json("SELECT jsonb_agg(version ORDER BY version) FROM supabase_migrations.schema_migrations;");
 const baselineFiles = () => Object.fromEntries(fs.readdirSync(path.join(repoRoot, "supabase/migrations"))
   .filter(name => name.endsWith(".sql")).sort().map(name =>
