@@ -1,5 +1,25 @@
 # PR #71 프런트 단독 배포 준비
 
+## 운영 배포 완료 — 2026-11-29 KST
+
+사용자의 “좋아. 운영에 배포하자.” 승인에 따라 **PR #71 main 병합과 프런트 Production 배포를 완료했다.** 아래 배포 전 준비 기록의 “운영 미실행” 및 당시 승인 범위는 역사적 상태다. 실제 실행 결과의 기준은 이 상단 기록과 [운영 배포 기록](PR71-PRODUCTION-RELEASE-2026-11-29.md), [배포 증거 JSON](PR71-PRODUCTION-RELEASE-2026-11-29.json)이다.
+
+| 항목 | 실제 실행 결과 |
+| --- | --- |
+| 승인·배포 소스 | 승인 HEAD `5a3b1a2b718c6a9efe45fa98ffd129dd015d0f6b` → 실제 main `2eb9be429ed267c3555c46bd0838aba84ba25858`. 두 tree는 `f4412f81415d20705d40acdd4e2466a1f0f4ddde`로 동일하다. |
+| 배포 직전 CI | 승인 HEAD `5a3b1a2`의 6개 workflow PASS를 별도로 확인했다. 아래 `07b307b` CI7의 15분 실측과 최신 HEAD의 CI 결과를 혼합하지 않는다. |
+| Production | `dpl_5dG4bv3JSUeKUuNwB6GJGoi9HKWo`, 2026-11-29 **21:23:59.198 KST READY**. [고유 배포 URL](https://wiki-mtkaco974-yu-hshs-projects.vercel.app/). Git source는 위 실제 main SHA다. |
+| 운영 alias | `wiki-dusky-one.vercel.app`, `wiki-yu-hshs-projects.vercel.app`, `wiki-git-main-yu-hshs-projects.vercel.app` 세 alias 모두 새 배포 연결을 확인했다. |
+| 운영 브라우저 확인 | 2026-11-29 **21:29:37.450 KST**, Chrome 홈 → PLAY → `/play` 새로고침 통과. 콘솔 오류·경고 0건, 문서 너비 = viewport 너비 = 1900px, 로드 번들 `/assets/index-CqgbMCKB.js`. |
+| 실행 범위와 한계 | 운영 DB·Edge·환경 설정 쓰기 0건. 운영 경기 생성·플레이·XP 검증은 실행하지 않았다. 운영 최초 DB 지연 원인 및 패링+정정의 새 보급/버리기 정책은 미해결이다. |
+| 이전 버전 복구 후보 | `dpl_EZfFVEe8Y9GqHXoeZwCMSknvdyeT` / `58705c8561caf0a7859651125f1ef235b2372271`. 복구는 실행하지 않았다. |
+
+후속 문서 기록은 Git 자동 배포가 차단된 기존 검토 브랜치 `codex/wiki-race-playtest-followup-20261129`에만 보존하며 main을 추가 변경하지 않는다. 아래 준비 절차와 과거 검증 이력은 당시 판단 근거로 보존한다.
+
+---
+
+## 배포 전 준비 기록 (보존)
+
 2026-11-29 KST. 이 문서는 **검토 및 실행 준비 기록**이다. 현재 승인은 검토 브랜치·격리 CI까지이며 main 병합, Production 배포, 운영 DB·Edge·환경 설정 변경은 실행하지 않는다. [PR #71](https://github.com/Yu-HsH/wiki/pull/71)의 후속 검증 결과를 아래 조건에 대조한 뒤, 정확한 배포 대상과 복구 대상을 제시한다. [AGENTS.md §1·§1.1](../../AGENTS.md)에 따라 main 반영은 사용자 노출을 포함한 건별 승인 대상이며, 이번 배포 승인 대상은 프런트만이다. 운영 DB·RPC·RLS·Edge·입장 정책·환경 변수 변경은 포함하지 않는다.
 
 ## 1. 판단과 소스 기준

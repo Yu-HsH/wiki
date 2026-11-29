@@ -1,4 +1,31 @@
-# 현재 상태 — PR #71 기존 DB 호환성과 지속 플레이 검증
+# 현재 상태 — 운영 후속 키온 배치·재경기 목표 수정 준비
+
+갱신 2026-11-29 KST. 기준 커밋 `b433100d68a24d055ae1908bb135f81a9ffe8cc8`은 PR #72 첫 검증 소스이며, 실제 운영 main은 `2eb9be429ed267c3555c46bd0838aba84ba25858`이다. 새 사용자 제보에 따라 `codex/wiki-race-postrelease-feedback-20261129`에서 수정 후보를 준비한다. 이번 후보의 main 반영·운영 DB·Edge·환경 변경은 실행하지 않았다.
+
+- [사용자 보고·코드] 키온 보내기가 문서 목차·맨 위로 버튼과 겹친다. 기존 패링 바 회피 외에 실제 내비게이션 위치를 배치에 반영하고, 두 실제 문서 viewer를 포함한 PC·모바일 fixture로 검증한다.
+- [코드] v4 재경기 서버가 새 방에 이전 목표를 복사한다. 신규 재경기 INSERT 한 곳의 target 복사만 제거하는 서버 검토 후보와 public RPC·실제 UI 회귀를 준비했다. 기존 생성 대기방·원본 결과·XP는 보존한다.
+- [정책 검토] 패링 두 개 또는 패링+정정 문제에는 방어 3종(패링·편집 보호·긴급 정정) 합계 한 개 제한을 권고한다. 룰렛·도둑·대기 보상도 영향을 받으므로 현재는 구체 정책 제안이며 지급 규칙은 변경하지 않았다.
+- [검증] 첫 검증 소스에서 Node 963/963·build·React DOM 10/10 통과. 위 기준 뒤 가로 화면 보정 작업 트리에서도 Node 963/963·build 및 React DOM 11/11·문법/diff 검사 통과. 실제 Chromium 16화면·PostgreSQL public RPC 확인은 격리 CI에서 진행하며 이전 PR #71 실행 결과와 구분한다.
+- [첫 CI 보정] 위 기준의 Frontend·Goal·Kion integrated 통과. Kion responsive는 14/16 완료 후 844×390 스크롤 뒤 picker가 닫혀 실패했다. 왼쪽 맨 위로 버튼이 오른쪽 picker와 가로로 겹치지 않아도 공간을 예약한 원인을 캡처·JSON으로 확인해 교차하는 버튼만 예약하도록 보정한다. 기존 클릭 기준을 유지한 다음 실행에서 전체 판정한다.
+- [근거] [후속 수정·검증 기록](../qa/POSTRELEASE-FEEDBACK-2026-11-29.md), [재경기 SQL 후보](../../server-proposals/duel-rematch-target-reset-20261129/README.md). 직전 운영 배포는 아래 기록대로 유지한다.
+
+---
+
+# 현재 상태 — PR #71 프런트 운영 배포 완료
+
+갱신 2026-11-29 KST. 이 기록의 기준은 실제 배포된 main `2eb9be429ed267c3555c46bd0838aba84ba25858`이다. 사용자가 승인한 PR HEAD는 `5a3b1a2b718c6a9efe45fa98ffd129dd015d0f6b`이며 두 커밋의 tree는 `f4412f81415d20705d40acdd4e2466a1f0f4ddde`로 동일하다. 이번 후속 문서 기록은 Git 자동 배포가 차단된 기존 검토 브랜치 `codex/wiki-race-playtest-followup-20261129`에 보존하며 main을 추가 변경하지 않는다.
+
+**현재 판정: 사용자 승인에 따른 PR #71 main 병합·프런트 Production 배포 완료 / 운영 홈·PLAY·새로고침 확인 통과.** 아래 이전 기록의 “운영 반영 미실행”과 승인 범위는 배포 전 상태이며 이 기록으로 대체한다. [운영 배포 기록](../ops/PR71-PRODUCTION-RELEASE-2026-11-29.md) · [배포 증거 JSON](../ops/PR71-PRODUCTION-RELEASE-2026-11-29.json) · [배포·복구 준비](../ops/PR71-FRONTEND-RELEASE-PLAN-2026-11-29.md)
+
+- [사용자 승인·소스] “좋아. 운영에 배포하자.”에 따라 프런트 배포를 실행했다. 승인 HEAD `5a3b1a2`의 배포 직전 별도 점검에서 6개 CI workflow의 PASS를 확인했다. 아래 `07b307b` CI7의 15분 실측 수치와 최신 HEAD의 CI 결과를 구분한다.
+- [배포] Vercel `dpl_5dG4bv3JSUeKUuNwB6GJGoi9HKWo`가 2026-11-29 **21:23:59.198 KST**에 Production READY가 됐다. [고유 배포](https://wiki-mtkaco974-yu-hshs-projects.vercel.app/)의 Git source는 위 main SHA다. `wiki-dusky-one.vercel.app`, `wiki-yu-hshs-projects.vercel.app`, `wiki-git-main-yu-hshs-projects.vercel.app` 세 alias가 모두 이 배포를 가리키는 것을 확인했다.
+- [운영 브라우저 확인] 2026-11-29 **21:29:37.450 KST**, 실제 운영 Chrome에서 홈 → PLAY → `/play` 새로고침을 통과했다. 콘솔 오류·경고 0건, 문서 너비와 viewport 너비 모두 1900px, 실제 로드한 번들은 `/assets/index-CqgbMCKB.js`였다.
+- [범위·미확인] 운영 DB·Edge·환경 설정 쓰기는 0건이다. 운영 경기 생성·플레이·XP 검증은 실행하지 않았다. 격리 경기 검증과 운영 진입 화면 확인을 구분하며, 운영 최초 DB 지연 원인과 패링+정정의 새 보급/버리기 정책은 여전히 미해결이다.
+- [복구 후보] 배포 전 Production `dpl_EZfFVEe8Y9GqHXoeZwCMSknvdyeT` / main `58705c8561caf0a7859651125f1ef235b2372271`을 이전 버전 복구 후보로 보존한다. 복구는 실행하지 않았다.
+
+---
+
+## 이전 기록 — PR #71 기존 DB 호환성과 지속 플레이 검증
 
 갱신 2026-11-29 KST. 최종 검증 기준 커밋 `07b307b8e1392281c40a90455eae69731614cff1`은 일곱 번째 확장 CI의 소스이며 이 결과 기록 커밋의 부모다. Actions checkout `83c76f664c52d9bc185c6f6b973c28fbd2b4f6ed`와 같은 tree `7b6c998b392bbe2917194c6d8729c6dc4125e54a`를 확인했다. 앱 소스는 앞서 검증한 `3f42d76`과 동일하며 이번 최종 변경은 문서·증거뿐이다. 원격 검토 브랜치는 `codex/wiki-race-playtest-followup-20261129`, 운영 main 기준은 `58705c8561caf0a7859651125f1ef235b2372271` (PR #70)이다. 최초 조사 때 이 문서가 `d79eeef` 이후 24커밋을 반영하지 않은 차이를 보고하고 실제 원격·운영 소스로 대조했다.
 

@@ -27,7 +27,7 @@ export function KionEmoteBubble({ preset, stale = false, className = "" }) {
 }
 
 /** Accessible standalone picker for future lobby, race and result contexts. */
-export function KionEmotePicker({ presets, onSend, disabled = false, label = "감정표현", portal = false, reservedBottom = 0 }) {
+export function KionEmotePicker({ presets, onSend, disabled = false, label = "감정표현", portal = false, reservedBottom = 0, reservedRight = 0 }) {
   const [open, setOpen] = useState(false);
   const [direction, setDirection] = useState("above");
   const [position, setPosition] = useState(null);
@@ -40,6 +40,7 @@ export function KionEmotePicker({ presets, onSend, disabled = false, label = "�
 
   useLayoutEffect(() => {
     if (!open || disabled || !portal) return undefined;
+    const hud = trigger.current?.closest(".s5-kion-floating") ? document.querySelector(".wr-race-hud") : null;
     const place = () => {
       if (!trigger.current || !panel.current) return;
       const rect = trigger.current.getBoundingClientRect();
@@ -49,21 +50,26 @@ export function KionEmotePicker({ presets, onSend, disabled = false, label = "�
       const margin = 12;
       const gap = 8;
       // On short race viewports, scroll the picker rather than cover item/parry controls.
-      const hudBottom = trigger.current.closest(".s5-kion-floating")
-        ? document.querySelector(".wr-race-hud")?.getBoundingClientRect().bottom ?? 0 : 0;
+      const hudBottom = hud?.getBoundingClientRect().bottom ?? 0;
       const safeTop = Math.max(margin, hudBottom ? hudBottom + gap : margin);
       const safeBottom = height - Math.max(margin, reservedBottom + margin);
-      const above = Math.max(0, rect.top - safeTop - gap);
-      const below = Math.max(0, safeBottom - rect.bottom - gap);
+      const safeRight = width - Math.max(margin, reservedRight);
+      const aboveBottom = Math.min(rect.top - gap, safeBottom);
+      const belowTop = Math.max(safeTop, rect.bottom + gap);
+      const above = Math.max(0, aboveBottom - safeTop);
+      const below = Math.max(0, safeBottom - belowTop);
       const nextDirection = below >= 410 || below >= above ? "below" : "above";
       const maxHeight = Math.min(440, nextDirection === "below" ? below : above);
-      const panelWidth = Math.min(352, width - margin * 2);
+      const panelWidth = Math.min(352, Math.max(0, safeRight - margin));
+      // Padding and the close button still occupy space at max-height: 0.
+      // Dismiss until there is a usable strip instead of covering combat UI.
+      if (maxHeight < 64 || panelWidth < 112) { setOpen(false); return; }
       const panelHeight = Math.min(panel.current.scrollHeight + 2, maxHeight);
       const next = {
         width: panelWidth,
         maxHeight,
-        left: Math.max(margin, Math.min(rect.right - panelWidth, width - panelWidth - margin)),
-        top: nextDirection === "below" ? rect.bottom + gap : Math.max(safeTop, rect.top - gap - panelHeight),
+        left: Math.max(margin, Math.min(rect.right - panelWidth, safeRight - panelWidth)),
+        top: nextDirection === "below" ? belowTop : Math.max(safeTop, aboveBottom - panelHeight),
       };
       setDirection(nextDirection);
       setPosition(previous => previous && Object.keys(next).every(key => previous[key] === next[key]) ? previous : next);
@@ -71,6 +77,7 @@ export function KionEmotePicker({ presets, onSend, disabled = false, label = "�
     place();
     const observer = new ResizeObserver(place);
     if (panel.current) observer.observe(panel.current);
+    if (hud) observer.observe(hud);
     window.addEventListener("resize", place);
     window.addEventListener("scroll", place, true);
     return () => {
@@ -78,7 +85,7 @@ export function KionEmotePicker({ presets, onSend, disabled = false, label = "�
       window.removeEventListener("resize", place);
       window.removeEventListener("scroll", place, true);
     };
-  }, [open, disabled, portal, reservedBottom]);
+  }, [open, disabled, portal, reservedBottom, reservedRight]);
 
   useEffect(() => {
     if (!open) return undefined;

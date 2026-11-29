@@ -7,6 +7,8 @@ on:
       - 'components/KionEmotes.css'
       - 'components/group-items-jungle/S5KionDock.jsx'
       - 'components/group-items-jungle/S5KionDockView.jsx'
+      - 'components/group-items-jungle/useKionDockPlacement.js'
+      - 'components/group-items-jungle/finalAssetVfx.css'
       - 'components/group-items-jungle/s5KionDock.css'
       - 'components/group-items-jungle/groupItemsJungle.css'
       - 'components/group-items-jungle/s5HeadScoped.css'

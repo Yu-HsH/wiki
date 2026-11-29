@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(91);
+select plan(92);
 
 insert into auth.users(id,aud,role,email,raw_app_meta_data,raw_user_meta_data)
 select ('c4000000-0000-4000-8000-00000000000'||n)::uuid,'authenticated','authenticated',
@@ -182,6 +182,7 @@ select is((select count(*)::int from duel_v4.grants where room_id=(select (resul
 
 update fixture set room=(select (result->>'roomId')::uuid from replies where label='rematch');
 select pg_temp.actor(1);
+select is(pg_temp.action('target','{"snapshotId":"c4000000-0000-4000-8000-0000000000c1"}')->>'code','TARGET_SAVED','rematch host explicitly selects the next target');
 select is(pg_temp.action('start','{"snapshotId":"c4000000-0000-4000-8000-0000000000a1"}')->>'code','STARTED','rematch starts with fresh inventory');
 update duel_v4.grants set item_id='lost_link',weakened=true where room_id=(select room from fixture) and user_id=auth.uid();
 update duel_v4.grants set item_id='shield',base_tier='enhanced' where room_id=(select room from fixture) and user_id<>auth.uid();

@@ -5,6 +5,7 @@ import "../../css/jungle65Lobby.css";
 import "../../pages/duelV4.css";
 import "../../components/group-items-jungle/groupItemsJungle.css";
 import "../../components/group-items-jungle/s5HeadScoped.css";
+import "../../components/group-items-jungle/finalAssetVfx.css";
 import "../../components/wiki-race/race/itemRaceSlots.css";
 import "../../css/wikiRaceGroupItemsPlaytest.css";
 import { ItemRoomRoster } from "../../components/wiki-race/ItemRoomLobby.jsx";
@@ -12,9 +13,15 @@ import S5KionDockView from "../../components/group-items-jungle/S5KionDockView.j
 import ExplorationHintPanelView from "../../components/wiki-race/race/ExplorationHintPanelView.jsx";
 import ItemToolPanel from "../../components/wiki-race/race/ItemToolPanel.jsx";
 import AttackWarning from "../../components/group-items-playtest/AttackWarning.jsx";
+import WikiViewer from "../../components/WikiViewer.jsx";
+import S5WikiViewer from "../../components/group-items-jungle/S5WikiViewer.jsx";
+import ScrollToTopButton from "../../components/ScrollToTopButton.jsx";
 
 const mode = new URLSearchParams(location.search).get("mode") || "group";
 const count = Number(new URLSearchParams(location.search).get("players")) || 3;
+const viewer = new URLSearchParams(location.search).get("viewer") || "duel";
+const ArticleViewer = viewer === "group" ? S5WikiViewer : WikiViewer;
+const article = Array.from({length:18}, (_, i) => `<h2 id="section-${i}">${i + 1}장 문서 목차</h2><p>${'<a href="/wiki/대한민국">대한민국</a> · 위키백과 문서를 읽으며 목표로 이어지는 링크를 찾아보세요. '.repeat(8)}</p>`).join("");
 const initialPlayers = Array.from({length:mode === "duel" ? 2 : count}, (_, i) => ({
   key:`participant-${i}`, userId:`guest-profile-${i}`, name:["황성현", "t1", "t2", "긴닉네임의탐험가123", "문서탐험가", "키온응원단", "바다", "탐험대장"][i],
   host:i===0, ready:i%2===1,
@@ -42,7 +49,7 @@ function App() {
       <button id="tools" onClick={()=>setTools(value=>!value)}>검색·링크 도구</button>
     </>}
   </div>;
-  if(mode === "race") return <div className={`wr-page wr65-field wr-race ${warning?.kind === "group" ? "group-items-jungle" : "duel-v4"}`}><div className="wr-race-shell" style={{maxWidth:1200,margin:"auto"}}>
+  if(mode === "race") return <div className={`wr-page wr65-field wr-race ${viewer === "group" || warning?.kind === "group" ? "group-items-jungle" : "duel-v4"}`}><div className="wr-race-shell" style={{maxWidth:1200,margin:"auto"}}>
     <div className="wr-race-hud" style={{position:"sticky",top:0,zIndex:30}}>
       <div style={{display:"flex",alignItems:"center",gap:20,padding:16,flexWrap:"wrap"}}><strong>WR · 아이템전</strong><span>영국 의회 → 대한민국</span><strong>03:24</strong><button id="item" onClick={()=>setClicks(value=>value+1)}>아이템</button></div>
       <div className="item-race-utility"><ExplorationHintPanelView titles={["나라 목록","대한민국 제16대 대통령 선거","지미 카터"]} unread={3} loaded nextSeconds={42}/>{dock}</div>
@@ -56,7 +63,10 @@ function App() {
           <p>현재 문서에 연결된 링크</p><button onClick={()=>setClicks(value=>value+1)}>대한민국</button>
         </ItemToolPanel>
       </>}
-      {Array.from({length:30},(_,i)=><p key={i} style={{fontSize:20,lineHeight:1.9}}><a href="#" onClick={e=>{e.preventDefault();setClicks(v=>v+1)}}>대한민국</a> · 위키백과 문서를 읽으며 목표로 이어지는 링크를 찾아보세요. 경기를 진행하면서 아래로 스크롤해도 키온을 보낼 수 있습니다.</p>)}
+      <div className={viewer === "group" ? "gip-document" : undefined} data-s5-priority-vfx={viewer === "group" ? true : undefined}>
+        <ArticleViewer currentTitle="영국 의회" currentDocumentHtml={article} links={["대한민국"]} isLoading={false}
+          showTargetBrief={false} onLinkClick={()=>setClicks(value=>value+1)}/>
+      </div>
     </article>{controls}
     {warning?.kind === "duel" && <footer className="duel-v4-dock" data-item-race-dock aria-label="아이템 대응">
       <div className="duel-v4-warning" role="status"><div><span>상대 · 먹물 공격</span><div className="duel-v4-reaction"><progress max={2400} value={1300}/><span>1.3초</span></div></div>
@@ -69,7 +79,7 @@ function App() {
         setWarning(previous=>{const remaining=previous.warnings.filter(row=>row.childId!==attack.childId);return remaining.length?{...previous,warnings:remaining}:null;});
       }}/>
     </div>}
-  </div></div>;
+  </div><ScrollToTopButton race/></div>;
   return <main className="wr-page wr-lobby"><div className="wr-shell" style={{maxWidth:1300}}>
     <header style={{padding:"20px 28px",background:"#705138",color:"#fff4d9",fontWeight:800}}>WIKI RACE · JUNGLE EXPEDITION</header>
     <section className={`wr-room wr-room--${mode}`}>

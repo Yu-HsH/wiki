@@ -952,13 +952,40 @@ async function duelRound() {
   assert.equal(Number(sql("select count(*) from duel_v4.members where room_id="+quote(nextRoom))),2);
   assert.equal(Number(sql("select count(*) from duel_v4.grants where room_id="+quote(nextRoom))),0);
   assert.deepEqual({history:history(),xp:ledger()},old,"duel v4 rematch no old XP/result duplication");
+  // The ordinary migration-only gate supports both the old and reviewed
+  // server. Always choose the next target explicitly instead of assuming the
+  // former target was copied. The candidate gate also verifies the empty UI.
+  const rematchState=await rpc(members[0],"get_duel_v4_state",{p_room:nextRoom});
+  if(process.env.DUEL_REMATCH_TARGET_RESET_REVIEW === "1") {
+    assert.equal(rematchState.target,null,"fresh rematch has no inherited target");
+    assert.equal(await host.getByRole("button",{name:"게임 시작"}).isEnabled(),false,
+      "host must choose a target before starting the rematch");
+    await host.reload({waitUntil:"domcontentloaded"});
+    await host.getByRole("search",{name:"목표 문서 검색"}).waitFor({state:"visible",timeout:20000});
+    assert.equal(await host.getByRole("button",{name:"게임 시작"}).isEnabled(),false,
+      "reload must not restore the previous target or enable start");
+    const guestRematch=await rpc(members[1],"get_duel_v4_state",{p_room:nextRoom});
+    assert.equal(guestRematch.target,null,"guest sees the same empty rematch target");
+    await host.screenshot({path:path.join(directory,"duel-v4-rematch-target-empty.png"),animations:"disabled"});
+  }
+  if(rematchState.target) await host.getByRole("button",{name:"목표 변경",exact:true}).click();
+  const rematchSearch=host.getByRole("search",{name:"목표 문서 검색"});
+  await rematchSearch.getByRole("textbox").fill(middle.title);
+  await rematchSearch.getByRole("button",{name:"검색",exact:true}).click();
+  await host.getByRole("list",{name:"목표 문서 검색 결과"})
+    .getByRole("button",{name:middle.title,exact:true}).click();
+  await waitFor(async()=>(await rpc(members[0],"get_duel_v4_state",{p_room:nextRoom})).target?.title===middle.title,
+    "rematch target saved independently of the old match",55,350);
+  assert.equal((await rpc(members[0],"get_duel_v4_state",{p_room:room})).target?.title,goal.title,
+    "choosing the next target must not rewrite the finished source target");
+  await waitFor(()=>host.getByRole("button",{name:"게임 시작"}).isEnabled(),"rematch target enables start",55,350);
   await host.getByRole("button",{name:"게임 시작"}).click();
   await waitFor(async()=>Boolean((await rpc(members[0],"get_duel_v4_state",{p_room:nextRoom})).startedAt),
     "duel v4 rematch starts with new inventory",80,350);
   assert.equal(Number(sql("select count(*) from duel_v4.grants where room_id="+quote(nextRoom)+
     " and consumed_at is null")),2);
   await host.screenshot({path:path.join(directory,"duel-v4-finished-rematch.png"),animations:"disabled"});
-  log("duel v4 real two-link finish, result DOM/XP, F5, UI rematch and new supply");
+  log("duel v4 real two-link finish, result DOM/XP, F5, UI rematch target reselection and new supply");
   for(const a of agents) assert.equal(a.errors.length,0,"duel v4 page errors: "+a.errors.join("; "));
   await Promise.all(agents.map(a=>a.context.close()));
 
