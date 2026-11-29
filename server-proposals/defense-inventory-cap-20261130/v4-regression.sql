@@ -53,9 +53,9 @@ begin
  select room,who,ordinal::smallint,item,tier,clock_timestamp()
  from fixture,unnest(items) with ordinality as choices(item,ordinal);
 end $$;
-create function pg_temp.grant_at(seat integer,position smallint) returns uuid language sql as $$
+create function pg_temp.grant_at(seat integer,p_slot smallint) returns uuid language sql as $$
  select id from duel_v4.grants where room_id=(select room from fixture)
- and user_id=('d8000000-0000-4000-8000-00000000000'||seat)::uuid and slot=position and consumed_at is null
+ and user_id=('d8000000-0000-4000-8000-00000000000'||seat)::uuid and slot=p_slot and consumed_at is null
 $$;
 create function pg_temp.pending(item text,tier text default 'enhanced') returns uuid language plpgsql as $$
 declare id uuid;

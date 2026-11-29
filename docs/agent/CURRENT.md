@@ -1,12 +1,14 @@
-# 현재 상태 — 방어 합계 한 개 구현 완료 / 실제 DB·브라우저 검증 준비
+# 현재 상태 — 방어 합계 한 개 구현 / 실제 DB 검증 하니스 보정
 
-갱신 2026-11-30 KST. 기준 운영 main `9acce1c0fd33bb130317ba9901661fdec7e77889` 위 미커밋 통합 작업 트리에서 작성했다. PR #72 운영 반영은 아래 기록대로 완료됐고, 이번 방어 제한은 별도의 승인된 구현이다. **방어 후보의 실제 SQL·경합·인증 브라우저 CI는 아직 실행 전이며 운영 미적용**이다.
+갱신 2026-11-30 KST. 기준 운영 main `9acce1c0fd33bb130317ba9901661fdec7e77889`, 첫 방어 검증 source `94b3df8f141f76fe6b3404d749cc1f1b481466fc`다. PR #72 운영 반영은 완료됐고, [Draft PR #73](https://github.com/Yu-HsH/wiki/pull/73)의 방어 제한은 별도로 승인된 구현이며 **운영 미적용**이다.
 
-- [코드] v4/S5 phase2 이상의 미사용 패링·편집보호·긴급정정 합계를 한 개로 제한. 보급·룰렛·강화 보호 공격/함정 보상·도둑·대기 보상을 함께 처리한다. 기존 두 개 보유·활성 효과·강화 룰렛 즉시 효과는 보존한다. 정확한 소스 구간으로 기존18함수를 교체하고 비공개 helper5개를 추가하는 검토 후보다.
-- [코드] 수령은 교체 후 가방을 검사한 뒤에만 기존 카드를 소비하며, FIFO 충돌은 후보를 유지하고 명시적 교체·포기를 기다린다. 새 서버의 `inventoryPolicy=defense-cap-v1` 표시가 있을 때만 프런트 제한을 안내해 기존 서버 동작과 호환된다.
-- [로컬 실측] 미커밋 원본 작업 트리(a29ccd3 기반, 운영과 앱 코드 동일)에서 Node971/971, React DOM11/11, build, 신규 하니스 문법·diff 검사를 통과했다. [정확한 명령·독립 검토](../qa/DEFENSE-CAP-FRONTEND-AND-V4-REVIEW-2026-11-30.md). UI·서버 구현 파일은 이 통합 작업 트리와 같다.
-- [검증 준비] 전용 CI는 서버가 실제 발급한 PR72의76번째 migration 원문을 disposable 환경에 임시 배치한다. 그 위에서 후보의 함수·권한 범위, public RPC 회귀, 원본 복원 연습, 전체 pgTAP, 양 모드 두 연결 경합, 실제 보상 버튼/F5와 v4/S53·4·8인 기존 경기를 검증한다. 작성된 검사 목록을 통과 결과로 표시하지 않는다. [후보·실행 범위](../../server-proposals/defense-inventory-cap-20261130/README.md).
-- [범위] 운영 DB·main 추가 쓰기0. 검토 branch `codex/defense-cap-20261130`의 Vercel 자동 배포를 차단했다. 새로운 보상 지급 정책 변경은 없으며, [보상 획득·장착 흐름 개선](../qa/REWARD-DISCOVERABILITY-2026-11-30.md)은 구체적인 제안이다.
+- [코드] v4/S5 phase2 이상의 미사용 패링·편집보호·긴급정정 합계를 한 개로 제한한다. 보급·룰렛·강화 보호 공격/함정 보상·도둑·대기 보상을 함께 처리하고, 기존 두 개 보유·활성 효과·강화 룰렛 즉시 효과는 보존한다. 기존18함수 교체·비공개 helper5개 추가가 검토 범위다.
+- [코드] 수령은 교체 후 가방을 검사한 뒤 기존 카드를 소비한다. FIFO 충돌은 후보를 유지하고 명시적 교체·포기를 기다린다. 새 서버의 `inventoryPolicy=defense-cap-v1` 표시가 있을 때만 프런트 제한을 안내해 기존 서버와 호환된다.
+- [로컬 실측] 최초 미커밋 원본 작업 트리(a29ccd3 기반, 운영과 앱 코드 동일)에서 Node971/971, React DOM11/11, build, 신규 하니스 문법·diff 검사를 통과했다. 구현 파일은 source94b3df8과 같다. [명령·독립 검토](../qa/DEFENSE-CAP-FRONTEND-AND-V4-REVIEW-2026-11-30.md).
+- [CI1 부분 실측] [실행46278283208](https://github.com/Yu-HsH/wiki/actions/runs/46278283208)은 실제 운영76이력 부팅, 두 후보 적용, 정확18+5함수 범위·기존 권한·role membership 검사를 통과한 뒤 v4 회귀 fixture의 예약어 인자 `position`에서 SQL42601로 중단됐다. public RPC 전체·복원·pgTAP·경합·브라우저는 미통과다. 이 커밋에서는 fixture 인자를 `p_slot`으로 바꾸고 실패 로그를 토큰 마스킹 후 보존하도록 보정한다. 제품 후보 SQL은 변경하지 않는다.
+- [CI1 별도] source94b3df8의 Frontend PR checks와 Kion responsive는 success다. 기존75·재경기 검증의 최종 결과와 이번 방어 후보의 성공 여부는 분리한다.
+- [검증 범위] 전용 CI는 실제 등록된76번째 migration 원문을 disposable 환경에 배치한다. public RPC 회귀·원본 복원·전체 pgTAP 후 양 모드 두 연결 경합, 실제 보상 버튼/F5와 v4/S53·4·8인 경기를 검증한다. [후보·범위](../../server-proposals/defense-inventory-cap-20261130/README.md).
+- [범위] 방어 관련 운영 DB·main 쓰기0. 검토 branch `codex/defense-cap-20261130`의 Vercel 자동 배포를 차단했다. [보상 획득·장착 흐름 개선](../qa/REWARD-DISCOVERABILITY-2026-11-30.md)은 제안이며 신규 지급 정책 변경은 없다.
 
 ---
 

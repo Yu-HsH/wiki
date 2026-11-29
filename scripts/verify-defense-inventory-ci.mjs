@@ -22,9 +22,16 @@ const directory=path.join(repoRoot,"test-results/defense-inventory");fs.mkdirSyn
 const hash=value=>createHash("sha256").update(value).digest("hex");
 const quoted=value=>"'"+String(value).replaceAll("'","''")+"'";
 const source=args=>execFileSync("git",args,{cwd:repoRoot,encoding:"utf8"}).trim();
+let sqlCalls=0;
 function sql(statement){
+  sqlCalls+=1;
   const result=runPsql(container,statement,{timeout:120000,maxBuffer:32*1024*1024});
-  if(result.status!==0)throw Error("DEFENSE_REVIEW_LOCAL_SQL_FAILED: "+result.stderr.slice(-7000));
+  if(result.status!==0){
+    const redact=value=>String(value).replace(/\beyJ[A-Za-z0-9_-]*\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\b/g,"[JWT REDACTED]").replace(/\bsb_secret_[A-Za-z0-9_-]+/g,"[SECRET REDACTED]");
+    const failure={status:result.status,stdout:redact(result.stdout).slice(-18000),stderr:redact(result.stderr).slice(-7000)};
+    fs.writeFileSync(path.join(directory,`sql-failure-${sqlCalls}.json`),JSON.stringify(failure,null,2)+"\n");
+    throw Error("DEFENSE_REVIEW_LOCAL_SQL_FAILED: "+failure.stderr);
+  }
   return result.stdout.trim();
 }
 const metadataSql=`select jsonb_build_object(
