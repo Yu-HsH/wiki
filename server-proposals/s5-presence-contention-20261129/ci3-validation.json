@@ -1,0 +1,138 @@
+{
+  "recordType": "isolated-public-rpc-migration-recovery-result",
+  "status": "passed",
+  "productionApplied": false,
+  "approvedSourceCommit": "0a3fe88cdbc8a2d45911c3d43563bcf5dd88521c",
+  "checkedOutPrMergeCommit": "5dc78ad270bab3e9f0d84dbe856998e4da735ec3",
+  "identicalSourceTree": "3e41789cb7d951e1350391c2d6c481d5b8b1b2b1",
+  "completedAt": "2026-11-29T10:10:53.409Z",
+  "runId": 46250248314,
+  "jobId": 141308536361,
+  "jobUrl": "https://github.com/Yu-HsH/wiki/actions/runs/46250248314/job/141308536361",
+  "artifact": {
+    "id": 15306256908,
+    "name": "s5-public-contention-and-migration",
+    "files": 13,
+    "url": "https://github.com/Yu-HsH/wiki/actions/runs/46250248314/artifacts/15306256908",
+    "zipSha256": "953ffb0579e7cd9fb45d753a4ad3acef7dd5840b03cb9f3484ac58a6b76d3592",
+    "downloadedZipHashVerified": true,
+    "summarySha256": "bc29eafb13492ed2bc29aa5abde7840fdbeb0faa5244edfcd34567879c54f729"
+  },
+  "cliVersion": "2.114.0",
+  "runtime": {
+    "configImage": "ghcr.io/supabase/postgres:17.6.1.158",
+    "imageId": "sha256:99b1729aeb0bac314445024fc149fbd39306170b61dd50800ccf180327ab3459",
+    "state": "running",
+    "health": "healthy",
+    "expectedRepositoryDigest": "sha256:99b1729aeb0bac314445024fc149fbd39306170b61dd50800ccf180327ab3459",
+    "repoDigests": [
+      "ghcr.io/supabase/postgres@sha256:99b1729aeb0bac314445024fc149fbd39306170b61dd50800ccf180327ab3459"
+    ],
+    "serverVersion": {
+      "version": "PostgreSQL 17.6 on x86_64-pc-linux-gnu, compiled by gcc (GCC) 15.2.0, 64-bit",
+      "serverVersion": "17.6"
+    }
+  },
+  "migrationFile": {
+    "file": "20261129092556_s5_phase2_presence_contention.sql",
+    "sha256": "8d6c2e2dcde78225a3c9efcdd0050f9ae16906ff29104c0d791b3556720a79f6"
+  },
+  "checks": {
+    "existingData": {
+      "accounts": 3,
+      "playingRooms": 1,
+      "committedMoves": 1,
+      "committedProductReceipts": 1
+    },
+    "migration": {
+      "before": 75,
+      "after": 76,
+      "unchangedDataTables": 83,
+      "baselineFilesUnchanged": true,
+      "changedFunctions": [
+        "ink_product.read_match_state_v1_grant(p_room uuid, p_actor uuid)",
+        "ink_product.touch_match_presence_v1(p_session uuid, p_participant uuid, p_epoch bigint)"
+      ],
+      "originalGrantSha256": "5351e53a6b5c3e350767093fbb36bbf0aadbdf9841d6465cd079d6df448eea4e",
+      "candidateGrantSha256": "f6fe6cc48ff09294bee9ca394dbc0f14509e6a15b914f10b66cc13501ea8d707",
+      "originalGrantSha256Lf": "e9ebaedfbe130f74378e0b774c8590bb736e0138dd39344287b0b1077fdafbc8",
+      "candidateGrantSha256Lf": "a2e8575f8c574d02b81a1244aea356ff6a9c1ee8aef69732db6735763397551a",
+      "helperSha256": "ddf5f97b1b7a2046b39346fe72fdc965763030fb9b4b8dac162012688b06eec1",
+      "publicWrappersAndLegacyUnchanged": true,
+      "privilegesUnchanged": true
+    },
+    "baselinePublicStateActuallyWaitedUntilRelease": true,
+    "candidateStateReturnedWithPresenceLockHeld": {
+      "returnedWithPresenceLockHeld": true,
+      "elapsedMs": 26.15811399999984
+    },
+    "stateWithActionAndDuplicateWaitingMs": 16.46668200000022,
+    "concurrentDuplicateResponsesEqual": true,
+    "laterReplayAddedReceipts": 0,
+    "progressDelta": 1,
+    "oneAcceptedRequest": {
+      "moves": 1,
+      "productReceipts": 1,
+      "engineReceipts": 1
+    },
+    "dueRounds": [
+      {
+        "round": 0,
+        "players": 3
+      },
+      {
+        "round": 1,
+        "players": 3
+      },
+      {
+        "round": 2,
+        "players": 3
+      },
+      {
+        "round": 3,
+        "players": 3
+      },
+      {
+        "round": 4,
+        "players": 3
+      }
+    ],
+    "consistency": {
+      "maxHeld": 2,
+      "alignedHeads": 3,
+      "supplyReceiptOrphans": 0
+    },
+    "conflictingPayloadDenied": true,
+    "recovery": {
+      "originalFunctionsRestoredInsideTransaction": true,
+      "dataPreserved": true,
+      "originalSecurityRestored": true,
+      "drillRolledBack": true,
+      "candidateAnd76HistoryRetained": true
+    },
+    "cleanup": {
+      "blockerClosed": true,
+      "ownerMembershipRestored": true,
+      "baselineFilesUnchanged": true
+    },
+    "dockerStackRemovalStep": "success",
+    "independentBeforeAfterDataAndSecurityArtifactComparison": "equal"
+  },
+  "productionFingerprintComparison": {
+    "observedAt": "2026-11-29T09:35:12Z",
+    "source": "parent read-only metadata capture",
+    "grant": "5351e53a6b5c3e350767093fbb36bbf0aadbdf9841d6465cd079d6df448eea4e",
+    "legacy": "8226a4b277e89e51b31416103858c43fb79bf3004fd12025fd126b1426f5af39",
+    "grantExactMatches": true,
+    "grantLfMatchesObservedExact": false,
+    "legacyExactMatches": true,
+    "legacyLfMatchesObservedExact": false,
+    "caveat": "A mismatch requires investigation; LF equality alone is not production approval."
+  },
+  "limits": [
+    "Disposable isolated DB only; no production migration or deployment.",
+    "Due supply uses backdating of the owned synthetic fixture; natural-time sustained play is separate.",
+    "Lock-barrier elapsed times are not a throughput or production latency benchmark.",
+    "The initial production latency trigger remains unconfirmed."
+  ]
+}

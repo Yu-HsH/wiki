@@ -53,9 +53,33 @@ The harness performs these checks in order:
 
 Artifacts are under `test-results/s5-public-contention/`, including `summary.json`, before/after function/security/data fingerprints, baseline file hashes, CLI output, and a captured `recovery-drill.sql`. Fixtures are committed so separate connections really see them; the dedicated disposable container removes them at job end. No other suite shares this database.
 
-At preparation time, only syntax/static review has run locally because Docker/PostgreSQL is unavailable in the editing environment. The remote CI result, commit, run URL and artifact summary must be recorded before claiming the rehearsal passed.
+## Verified CI3 result — full public rehearsal passed
 
-Expanded CI2 (`46249754000`, job `141305062081`, approved source `e0c5fb63fc7fd999d9a1287ed7f06e9fad508c93`) passed runtime identity, committed-data migration 75→76, unchanged fingerprints for 83 S5 tables, public/legacy/ACL/RLS preservation, baseline-versus-candidate public lock behavior, actual concurrent action/request replay and all 15 due supply decisions. Its exact baseline grant/legacy function hashes matched the time-stamped production observation below. The job then failed in generated recovery SQL because `pg_get_functiondef` DDL lacked a terminating semicolon before the appended `DROP FUNCTION`; the candidate migration itself was unchanged and had succeeded. The harness now appends that command delimiter outside the captured function body. **Full recovery and final cleanup assertions require the subsequent CI run; CI2 is not a complete rehearsal pass.**
+The complete public-RPC, populated migration, recovery and cleanup rehearsal **passed in actual isolated PostgreSQL CI on 2026-11-29 at 10:10:53 UTC**. This supersedes the preparation-only status. The editing environment still has no Docker/PostgreSQL, so the execution evidence comes from the named remote disposable CI job, not an asserted local run.
+
+| Evidence | Exact identity |
+| --- | --- |
+| Approved source commit | `0a3fe88cdbc8a2d45911c3d43563bcf5dd88521c` |
+| CI PR merge checkout | `5dc78ad270bab3e9f0d84dbe856998e4da735ec3` |
+| Identical source/checkout tree | `3e41789cb7d951e1350391c2d6c481d5b8b1b2b1` |
+| Workflow / public job | [Run 46250248314, job 141308536361](https://github.com/Yu-HsH/wiki/actions/runs/46250248314/job/141308536361) |
+| Evidence artifact | [15306256908 — s5-public-contention-and-migration](https://github.com/Yu-HsH/wiki/actions/runs/46250248314/artifacts/15306256908), 13 files |
+| Downloaded ZIP SHA-256 | `953ffb0579e7cd9fb45d753a4ad3acef7dd5840b03cb9f3484ac58a6b76d3592` |
+| Applied proposal SHA-256 | `8d6c2e2dcde78225a3c9efcdd0050f9ae16906ff29104c0d791b3556720a79f6` |
+
+The artifact ZIP digest, summary status and before/after data/security JSON were independently checked after download. A sanitized durable record is kept in [ci3-validation.json](ci3-validation.json); it contains no account, room, token or backend process identifiers. `manifest.json` remains the immutable preparation snapshot; current validation status is recorded separately here and in that result record.
+
+The passing job used CLI 2.114.0 and the official GHCR PostgreSQL 17.6.1.158 image, whose running image ID and repository digest both matched the approved `sha256:99b1729aeb0bac314445024fc149fbd39306170b61dd50800ccf180327ab3459`. PostgreSQL reported 17.6 and the fixed local container was healthy.
+
+The real three-player room had a committed normal-link move and receipt before CLI migration **75→76**. All **83 S5 table** row-count/content fingerprints were unchanged by DDL, as were original public/legacy functions, owner/ACL/settings, table ACLs, RLS and policies. The repository's original **75 migration filenames and bytes remained unchanged**. Only the phase2 grant reader changed and the private helper was added. Both baseline grant/legacy **exact SHA-256 values matched the 09:35:12 UTC read-only production observation** below.
+
+The baseline public state RPC demonstrably waited behind a held presence row until explicit release. With the candidate applied, public `STATE` returned while that row stayed locked (26.158 ms), and also while the real action and its concurrent duplicate formed a proven waiting chain (16.467 ms). Identical concurrent requests and a later replay produced one move, one product receipt, one engine receipt and one progress increment; replay added zero receipts and changed-payload reuse was rejected. Supply rounds 0–4 each covered all three players, conserving 15 decisions, with three matching progress heads, inventory capacity ≤2 and no orphan supply receipt references.
+
+The recovery transaction restored the captured original function definitions and security metadata, preserved all gameplay data, and then **rolled back successfully**, restoring the candidate catalog while retaining the 76-entry migration history. Final cleanup closed the blocker, restored the original owner-role membership, rechecked the unchanged root 75 files, and removed the disposable Docker stack. All recovery and cleanup summary assertions are true.
+
+This result proves the stated isolated schedules and recovery procedure. The supply case backdates only its owned synthetic fixture; natural-time sustained play is a separate validation. The baseline's wait duration was controlled by the test barrier and is not a performance benchmark. **The proposal has not been applied to production, and the original production latency trigger remains unconfirmed.**
+
+Expanded CI2 (`46249754000`, job `141305062081`, approved source `e0c5fb63fc7fd999d9a1287ed7f06e9fad508c93`) had already passed the core runtime/migration/public contention checks, but failed in generated recovery SQL because `pg_get_functiondef` DDL lacked a terminating semicolon before the appended `DROP FUNCTION`. The harness appended that delimiter outside the captured function body; the SQL candidate was unchanged. CI3 above subsequently passed the entire recovery and cleanup path. CI2 remains recorded as a partial failure rather than retrospectively relabeled a pass.
 
 ## Production preflight and approval boundary
 

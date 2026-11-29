@@ -15,7 +15,8 @@ import { itemRaceBrowserRuntime } from "./item-race-review-runtime.mjs";
 import { checkClockInRace, checkItemReadFailure, instrumentGroupAudio, recordStart,
   skipGroupIntro, verifyGroupAudio } from "./item-race-review-checks.mjs";
 import { verifyS5LiveRecovery } from "./verify-s5-live-recovery-check.mjs";
-import { installS5SustainedTransport, verifyS5SustainedPlay } from "./verify-s5-sustained-play-check.mjs";
+import { createS5SustainedLifecycleHost, installS5SustainedTransport, summarizeS5SustainedFailure,
+  verifyS5SustainedPlay } from "./verify-s5-sustained-play-check.mjs";
 
 const args = process.argv.slice(2);
 const localReview = args[0] === "--review-local";
@@ -82,7 +83,7 @@ async function waitFor(check, label, attempts = 75, interval = 450) {
   }
   throw Error(label + " timed out" + (last ? ": " + last.message : ""));
 }
-const users = [], contexts = [];
+const users = [], contexts = [], lifecycleHosts = [];
 let browser, server;
 async function createUser(index) {
   const username = `s5v4_${token}_${index}`, email = username + "@local.test";
@@ -226,7 +227,10 @@ async function interceptWiki(context,actorId) {
   });
 }
 async function actor(user, width=390, groupAudio=false) {
-  const context = await browser.newContext({viewport:{width,height:844},serviceWorkers:"block",
+  const lifecycleHost=sustained&&user.id===users[0].id
+    ? await createS5SustainedLifecycleHost(chromium) : null;
+  if(lifecycleHost)lifecycleHosts.push(lifecycleHost);
+  const context = lifecycleHost?.context ?? await browser.newContext({viewport:{width,height:844},serviceWorkers:"block",
     reducedMotion:focused ? "no-preference" : "reduce"});
   contexts.push(context);
   await context.addInitScript(session=>{
@@ -236,8 +240,21 @@ async function actor(user, width=390, groupAudio=false) {
   await interceptWiki(context,user.id);
   const sustainedTransport = sustained ? await installS5SustainedTransport(context,{apiUrl:env.API_URL}) : null;
   const page = await context.newPage();
+  let lifecycle=null;
+  if(lifecycleHost){
+    await page.setViewportSize({width,height:844});
+    await page.emulateMedia({reducedMotion:"reduce"});
+    lifecycle=await lifecycleHost.attach(page);
+    try {
+      lifecycle.preflight=await lifecycle.cycle({holdMs:1000});
+      console.log("PASS native Chromium lifecycle capability preflight (trusted freeze/resume, timers paused)");
+    } catch(error) {
+      error.reviewCheck="LIFECYCLE_CAPABILITY_PREFLIGHT_FAILED";
+      throw error;
+    }
+  }
   const errors=[]; page.on("pageerror", error=>errors.push(error.message));
-  return {user,context,page,errors,sustainedTransport};
+  return {user,context,page,errors,sustainedTransport,lifecycle};
 }
 async function navigate(actor, relative) {
   await actor.page.goto(url + relative, {waitUntil:"domcontentloaded",timeout:60000});
@@ -878,7 +895,7 @@ try {
       if(sustained&&!fs.existsSync(path.join(directory,`s5-${sustained}-sustained-play.json`))) {
         fs.writeFileSync(path.join(directory,"sustained-runner-failure.json"),JSON.stringify({
           outcome:"failed",stage:"group-setup-before-sustained-check",playerCount:sustained,
-          databaseVariant:process.env.S5_VALIDATION_DB_VARIANT,errorName:error.name??"Error",
+          databaseVariant:process.env.S5_VALIDATION_DB_VARIANT,...summarizeS5SustainedFailure(error),
         },null,2)+"\n");
         await Promise.all(contexts.slice(starting).map(async(context,index)=>{
           const page=context.pages().at(-1);
@@ -907,11 +924,12 @@ try {
     !fs.existsSync(path.join(directory,"sustained-runner-failure.json"))) {
     fs.writeFileSync(path.join(directory,"sustained-runner-failure.json"),JSON.stringify({
       outcome:"failed",stage:"disposable-runtime-or-fixture-setup",playerCount:sustained,
-      databaseVariant:process.env.S5_VALIDATION_DB_VARIANT,errorName:error.name??"Error",
+      databaseVariant:process.env.S5_VALIDATION_DB_VARIANT,...summarizeS5SustainedFailure(error),
     },null,2)+"\n");
   }
   throw error;
 } finally {
+  await Promise.all(lifecycleHosts.map(host=>host.close()));
   await browser?.close().catch(()=>{});
   server?.kill("SIGTERM");
   // Never manipulate hosted users/data; workflow disposes the local DB volume.

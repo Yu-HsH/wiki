@@ -4,8 +4,9 @@
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import path from "node:path";
+import os from "node:os";
 import { createHash } from "node:crypto";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 export const S5_SUSTAINED_DURATION_MS = 15 * 60_000;
@@ -28,6 +29,11 @@ function failureDetail(error) {
     .replace(/\beyJ[A-Za-z0-9_-]*\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\b/g,"[JWT REDACTED]")
     .replace(/((?:access_token|refresh_token|apikey|authorization|password)["']?\s*[:=]\s*)[^\s,}]+/gi,"$1[REDACTED]")
     .slice(0,1800);
+}
+
+export function summarizeS5SustainedFailure(error) {
+  return {errorName:error?.name??"Error",check:safeCode(error?.reviewCheck),detail:failureDetail(error),
+    evidence:error?.reviewEvidence??null};
 }
 
 function sourceRevision() {
@@ -53,6 +59,135 @@ function localApi(apiUrl) {
   assert.equal(parsed.hostname,"127.0.0.1");
   assert.ok(["54321","59321"].includes(parsed.port),"Only the pinned disposable API ports are allowed");
   return parsed;
+}
+
+/**
+ * Playwright normally keeps each page visible with its own focus-emulation
+ * capture handle. A second CDP session cannot release that first session's
+ * handle. The public noDefaults option applies only to the default context:
+ * https://playwright.dev/docs/api/class-browsertype#browser-type-connect-over-cdp-option-no-defaults
+ * Use an isolated pinned Chromium process for the lifecycle participant, then
+ * own the sole focus override on a public CDP session throughout its lifetime.
+ */
+export async function createS5SustainedLifecycleHost(chromium) {
+  const profile=await fs.mkdtemp(path.join(os.tmpdir(),"wiki-s5-lifecycle-"));
+  const child=spawn(chromium.executablePath(),[
+    "--headless=new","--no-sandbox","--disable-dev-shm-usage",
+    "--remote-debugging-address=127.0.0.1","--remote-debugging-port=0",
+    "--user-data-dir="+profile,"--no-first-run","--no-default-browser-check",
+    "--disable-background-networking","--disable-component-update","--disable-sync",
+    "--metrics-recording-only","--password-store=basic","--use-mock-keychain",
+    "--hide-scrollbars","--mute-audio","about:blank",
+  ],{stdio:["ignore","ignore","pipe"]});
+  let browser=null,cdp=null,stderr="",processError=null,closed=false,frozen=false;
+  child.stderr.on("data",chunk=>{stderr=(stderr+chunk).slice(-6000);});
+  child.on("error",error=>{processError=error;});
+  const close=async()=>{
+    if(closed)return;closed=true;
+    if(cdp)await cdp.detach().catch(()=>{});
+    if(browser)await browser.close().catch(()=>{});
+    if(child.exitCode===null&&child.signalCode===null){
+      child.kill("SIGTERM");
+      const deadline=Date.now()+3000;
+      while(child.exitCode===null&&child.signalCode===null&&Date.now()<deadline)await delay(50);
+      if(child.exitCode===null&&child.signalCode===null){
+        child.kill("SIGKILL");
+        const killDeadline=Date.now()+1000;
+        while(child.exitCode===null&&child.signalCode===null&&Date.now()<killDeadline)await delay(50);
+      }
+    }
+    await fs.rm(profile,{recursive:true,force:true,maxRetries:3,retryDelay:100}).catch(()=>{});
+  };
+  try {
+    let endpoint=null;const deadline=Date.now()+15_000;
+    while(Date.now()<deadline&&!endpoint){
+      if(processError||child.exitCode!==null||child.signalCode!==null)
+        throw Error("LIFECYCLE_CHROMIUM_START_FAILED: "+failureDetail(processError??stderr));
+      try {
+        const [port,route]=(await fs.readFile(path.join(profile,"DevToolsActivePort"),"utf8")).trim().split("\n");
+        assert.ok(/^\d+$/.test(port)&&Number(port)>0&&Number(port)<=65535);
+        assert.ok(/^\/devtools\/browser\/[a-zA-Z0-9-]+$/.test(route));
+        endpoint=`ws://127.0.0.1:${port}${route}`;
+      } catch { await delay(100); }
+    }
+    assert.ok(endpoint,"Pinned Chromium exposed a loopback-only CDP endpoint");
+    browser=await chromium.connectOverCDP(endpoint,{noDefaults:true,isLocal:true,timeout:15_000});
+    const context=browser.contexts()[0];assert.ok(context,"Existing default context is required");
+    // Keep the startup target until the game target exists; closing the last
+    // window first can terminate a separately launched Chromium process.
+    const startupPages=context.pages();
+    return {context,browserVersion:browser.version(),close,
+      async attach(page){
+        assert.equal(page.context(),context);assert.equal(cdp,null);
+        cdp=await context.newCDPSession(page);
+        await cdp.send("Page.enable");
+        await cdp.send("Emulation.setFocusEmulationEnabled",{enabled:true});
+        await Promise.all(startupPages.filter(startup=>startup!==page).map(startup=>startup.close()));
+        const restore=async()=>{
+          if(frozen){await cdp.send("Page.setWebLifecycleState",{state:"active"});frozen=false;}
+          await cdp.send("Page.bringToFront");
+          await cdp.send("Emulation.setFocusEmulationEnabled",{enabled:true});
+        };
+        const cycle=async({holdMs,wait=delay})=>{
+          assert.ok([1000,12_000].includes(holdMs),"Only the preflight and scheduled lifecycle holds are allowed");
+          const key="__s5NativeLifecycleProbe";
+          await page.evaluate(key=>{
+            const events=[],probe={events,ticks:0,lastTick:performance.now(),maxTickGapMs:0};
+            const record=event=>events.push({type:event.type,trusted:event.isTrusted,
+              hidden:document.hidden,visibility:document.visibilityState,at:performance.now(),ticks:probe.ticks});
+            for(const name of ["visibilitychange","freeze","resume"])document.addEventListener(name,record);
+            const timer=setInterval(()=>{
+              const now=performance.now();probe.maxTickGapMs=Math.max(probe.maxTickGapMs,now-probe.lastTick);
+              probe.lastTick=now;probe.ticks++;
+            },50);
+            window[key]={probe,stop(){clearInterval(timer);
+              for(const name of ["visibilitychange","freeze","resume"])document.removeEventListener(name,record);}};
+          },key);
+          let sample=null,cycleError=null;
+          try {
+            await delay(150);
+            await cdp.send("Emulation.setFocusEmulationEnabled",{enabled:false});
+            await cdp.send("Page.setWebLifecycleState",{state:"frozen"});frozen=true;
+            await wait(holdMs);
+            await restore();
+            await page.waitForFunction(key=>{
+              const events=window[key]?.probe.events;
+              return events?.some(event=>event.type==="resume")&&document.visibilityState==="visible";
+            },key,{timeout:3000,polling:50});
+            await delay(100);
+            sample=await page.evaluate(key=>({...window[key].probe,visibility:document.visibilityState,
+              hidden:document.hidden}),key);
+          } catch(error) { cycleError=error; }
+          finally {
+            await restore().catch(()=>{});
+            if(!sample)sample=await page.evaluate(key=>window[key]?({...window[key].probe,
+              visibility:document.visibilityState,hidden:document.hidden}):null,key).catch(()=>null);
+            await page.evaluate(key=>{window[key]?.stop();delete window[key];},key).catch(()=>{});
+          }
+          const events=(sample?.events??[]).map(({type,trusted,hidden,visibility,at,ticks})=>
+            ({type,trusted,hidden,visibility,at,ticks}));
+          const freeze=events.find(event=>event.type==="freeze"&&event.trusted);
+          const resume=events.find(event=>event.type==="resume"&&event.trusted);
+          const reviewEvidence={holdMs,events,freezeDurationMs:freeze&&resume?resume.at-freeze.at:null,
+            timerTicksDuringFreeze:freeze&&resume?resume.ticks-freeze.ticks:null,
+            maxTickGapMs:sample?.maxTickGapMs??null,nativeVisibility:sample?.visibility??null,
+            nativeHidden:sample?.hidden??null,nativeVisibleAfter:sample?.visibility==="visible"&&sample?.hidden===false,
+            focusOverrideOwner:"single public CDP session; disabled for freeze, restored afterward"};
+          try {
+            if(cycleError)throw cycleError;
+            assert.ok(freeze&&resume,"Chromium emitted actual trusted freeze and resume events");
+            assert.ok(events.some(event=>event.type==="visibilitychange"&&event.trusted&&event.hidden),
+              "Chromium emitted a native hidden visibility transition");
+            assert.equal(sample.visibility,"visible");assert.equal(sample.hidden,false);
+            assert.equal(resume.ticks,freeze.ticks,"Freezable page timers stop between actual freeze and resume events");
+            assert.ok(resume.at-freeze.at>=holdMs-200,"Actual freeze spans the requested wall-clock hold");
+            return reviewEvidence;
+          } catch(error) { error.reviewEvidence=reviewEvidence;throw error; }
+        };
+        return {cycle,restore,browserVersion:browser.version(),preflight:null};
+      },
+    };
+  } catch(error){await close();throw error;}
 }
 
 /** Install before the page is created. Real frames are forwarded unchanged. */
@@ -278,6 +413,7 @@ export async function verifyS5SustainedPlay({agents,room,session,apiUrl,director
   assert.equal(new Set(agents.map(a=>a.user.id)).size,count);
   assert.equal(new Set(agents.map(a=>a.context)).size,count);
   assert.equal(loopDocuments.length,2);
+  assert.ok(agents[0].lifecycle?.preflight,"Native Chromium lifecycle preflight must pass before gameplay");
   for(const agent of agents) {
     assert.equal(new URL(agent.page.url()).origin,localReview?"http://127.0.0.1:59317":"http://127.0.0.1:5187");
     assert.ok(agent.sustainedTransport,"WebSocket interception must be installed before page navigation");
@@ -290,17 +426,19 @@ export async function verifyS5SustainedPlay({agents,room,session,apiUrl,director
       "Disposable loopback fixtures and real local Auth sessions; no hosted or production traffic.",
       "Transport failures and sustained play do not reproduce the production database's original incident.",
       "WebSocket uses real local ws transport, not encrypted hosted wss.",
-      "Synthetic visibility events plus real Chromium freeze/active do not reproduce OS background throttling.",
+      "Native Chromium CDP visibility/freeze/resume on an isolated default context does not reproduce OS background throttling.",
       "Forced-movement items and enhanced roulette are retained, not discarded or redrawn, to avoid early completion.",
       "The immutable wiki fixture prepares item indexes through the same trusted public document RPC and pinned sanitizer used by the Edge handler.",
       "Latency is observed under the stated workload; no arbitrary healthy request-rate or percentile threshold is imposed.",
-    ],faults:{},checkpoints:[],players:[],finishAndRematch:false};
+    ],lifecycleCapability:{browserVersion:agents[0].lifecycle.browserVersion,
+      browserContext:"isolated Chromium process, default context, Playwright connectOverCDP(noDefaults:true)",
+      preflight:agents[0].lifecycle.preflight},faults:{},checkpoints:[],players:[],finishAndRematch:false};
   const watches=agents.map((a,i)=>observeRequests(a,i+1,{apiUrl,room,session,elapsed}));
   const controls=agents.map((_,i)=>({player:i+1,busy:false,paused:null,nextMoveAt:i*450,nextItemAt:6000+i*700,
     normalMoves:0,moveMinutes:new Set(),itemAttempts:0,settledItemCommands:0,acceptedItemCommands:0,
     skipReasons:{},inventorySamples:[],seenWarnings:new Set(),lastBlockedSampleAt:-10000,
     lastMoveAt:0,actionOutcomes:{},documentSamples:[]}));
-  let running=true,fatal=null,stage="initialization",workers=[],scenarioTask=null,injected=false,cdp=null,frozen=false;
+  let running=true,fatal=null,stage="initialization",workers=[],scenarioTask=null,injected=false;
   const victimIndex=count-1,victim=agents[victimIndex];
   const recordSkip=(control,reason,itemId="none")=>{
     const key=`${itemId}:${reason}`;control.skipReasons[key]=(control.skipReasons[key]??0)+1;
@@ -576,30 +714,12 @@ export async function verifyS5SustainedPlay({agents,room,session,apiUrl,director
     const page=agents[0].page;
     await pause(0,"lifecycle_transition");
     const lifecycle={player:1,startedAtMs:elapsed(),before:await documentSample(page),
-      visibilityMechanism:"synthetic own-property visibility override + visibilitychange events",
-      lifecycleMechanism:"Chromium CDP Page.setWebLifecycleState frozen/active",osBackgroundEquivalent:false};
+      visibilityMechanism:"native Chromium hidden/visible transitions; no getter override or event dispatch",
+      lifecycleMechanism:"owned focus override disabled; Chromium CDP Page.setWebLifecycleState frozen/active; focus restored",
+      osBackgroundEquivalent:false};
     evidence.faults.visibilityResume=lifecycle;
-    await page.evaluate(key=>{
-      const tracker=window[key];
-      tracker.visibilityDescriptors={hidden:Object.getOwnPropertyDescriptor(document,"hidden"),
-        visibilityState:Object.getOwnPropertyDescriptor(document,"visibilityState")};
-      Object.defineProperty(document,"hidden",{configurable:true,get:()=>true});
-      Object.defineProperty(document,"visibilityState",{configurable:true,get:()=>"hidden"});
-      document.dispatchEvent(new Event("visibilitychange"));
-    },TRACKER);
-    cdp=await agents[0].context.newCDPSession(page);
-    await cdp.send("Page.setWebLifecycleState",{state:"frozen"});frozen=true;
-    await atTime(lifecycle.startedAtMs+12_000);
-    await cdp.send("Page.setWebLifecycleState",{state:"active"});frozen=false;
-    await page.evaluate(key=>{
-      const tracker=window[key];
-      for(const property of ["hidden","visibilityState"]) {
-        const descriptor=tracker.visibilityDescriptors[property];
-        if(descriptor)Object.defineProperty(document,property,descriptor);else delete document[property];
-      }
-      document.dispatchEvent(new Event("visibilitychange"));
-      window.dispatchEvent(new PageTransitionEvent("pageshow",{persisted:true}));
-    },TRACKER);
+    lifecycle.nativeProbe=await agents[0].lifecycle.cycle({holdMs:12_000,
+      wait:duration=>atTime(elapsed()+duration)});
     lifecycle.resumedAtMs=elapsed();
     await healthy(0,lifecycle.resumedAtMs);
     lifecycle.recoveredAtMs=elapsed();lifecycle.after=await documentSample(page);
@@ -611,7 +731,7 @@ export async function verifyS5SustainedPlay({agents,room,session,apiUrl,director
     controls[0].paused=null;
     await until(()=>watches[0].movedAfter(lifecycle.recoveredAtMs),"NO_REAL_MOVE_AFTER_LIFECYCLE_RESUME",45_000);
     lifecycle.followupMove=true;
-    await cdp.detach();cdp=null;stage="continued-sustained-play";
+    stage="continued-sustained-play";
   }
   try {
     const first=await inspectDatabase();evidence.database=summarizeDatabase(first);
@@ -710,23 +830,18 @@ export async function verifyS5SustainedPlay({agents,room,session,apiUrl,director
     fatal??=error;running=false;
     evidence.outcome="failed";
     evidence.failure={stage,check:error.reviewCheck??"SUSTAINED_ASSERTION_OR_BROWSER_FAILURE",name:error.name??"Error",
-      workloadStep:error.workloadStep??null,detail:error.reviewDetail??failureDetail(error)};
+      workloadStep:error.workloadStep??null,detail:error.reviewDetail??failureDetail(error),evidence:error.reviewEvidence??null};
     throw error;
   } finally {
     running=false;injected=false;
     if(evidence.outcome==="failed")fatal??=Error("SUSTAINED_CHECK_STOPPED");
-    if(frozen&&cdp)await cdp.send("Page.setWebLifecycleState",{state:"active"}).catch(()=>{});
-    if(cdp)await cdp.detach().catch(()=>{});
+    await agents[0].lifecycle.restore().catch(()=>{});
     // End every scheduled continuation before cleaning up its page/route.
     // Failure in a SELECT diagnostic must not leave a future fault timer alive.
     await Promise.allSettled([...workers,...(scenarioTask?[scenarioTask]:[])]);
     await Promise.all(agents.map(agent=>agent.sustainedTransport.setBlocked(false).catch(()=>{})));
     await Promise.all(agents.map(({page})=>page.evaluate(key=>{
       const tracker=window[key];if(!tracker)return;
-      if(tracker.visibilityDescriptors)for(const property of ["hidden","visibilityState"]){
-        const descriptor=tracker.visibilityDescriptors[property];
-        if(descriptor)Object.defineProperty(document,property,descriptor);else delete document[property];
-      }
       tracker.stop();
     },TRACKER).catch(()=>{})));
     if(evidence.outcome==="failed")await Promise.all(agents.map(({page},i)=>page.screenshot({

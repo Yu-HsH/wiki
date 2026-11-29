@@ -76,7 +76,26 @@ source `e0c5fb63fc7fd999d9a1287ed7f06e9fad508c93`, Actions checkout `e30018f004c
 
 - [새 지속 비교·public RPC 리허설](https://github.com/Yu-HsH/wiki/actions/runs/46249754000)
 - [순수 75개 종합 회귀](https://github.com/Yu-HsH/wiki/actions/runs/46249753987)
-- Frontend, 목표 설명, 키온 반응형, 키온 통합 workflow는 성공했다. 지속 검사 네 arm과 순수 75개 종합 회귀는 실행 중이다.
+- Frontend, 목표 설명, 키온 반응형, 키온 통합 workflow와 순수 75개 종합 회귀는 최종 성공했다. 지속 검사 네 arm은 아래와 같이 실제 freeze 이벤트 미관측으로 중단됐다.
+
+순수 75개 종합의 hold는 240.525초, 15.001초 HTTP 오류 4회 해제 후 4.022초에 복구했다. 본문 소실/변경 0, 동시 STATE 최대 1, scope 오류 0, 보급 3→10 및 목표 클릭·완주·재경기 통과다. 종료 전환 player 3 요청 한 건 failed/unreadable은 별도 경계다. [artifact 15305597966](https://github.com/Yu-HsH/wiki/actions/runs/46249753987/artifacts/15305597966), ZIP SHA256 `41ff2750a00df7463ed1e8c0584a18e7c912348901702f1e6174c429d85cb021`.
+
+#### 15분 비교 — 실제 10분 구간의 성과와 중단 지점
+
+네 arm 모두 10분 시점의 lifecycle 명령 뒤 `Chromium emitted actual freeze and resume events` assertion에서 실패했다. DOM의 freeze/resume 관측은 0/0이며 합성 hidden/visible 이벤트만 있었다. 그러므로 15분 완주·실제 freeze 복구·최종 서버 일관성 검사 통과로 표시하지 않는다. 아래는 실패 전 실제 수행한 구간이다.
+
+| DB / 인원 | 기록 시간 | 참가자별 실제 일반 이동 | 성공 응답을 받은 아이템 명령 합계 | 20초 HTTP 오류 해제 후 복구 | 40초 WS 차단 해제 후 복구 |
+| --- | --- | --- | --- | --- | --- |
+| baseline / 3 | 613.074초 | 74 / 76 / 73 | 3 | 8.258초 | 8.009초 |
+| baseline / 8 | 613.158초 | 72 / 75 / 75 / 74 / 75 / 75 / 74 / 71 | 27 | 6.793초 | 8.365초 |
+| review / 3 | 613.093초 | 74 / 75 / 73 | 11 | 8.012초 | 8.018초 |
+| review / 8 | 613.119초 | 74 / 75 / 75 / 73 / 74 / 75 / 75 / 71 | 20 | 3.515초 | 8.029초 |
+
+전 arm에서 HTTP 오류 5회·동시 주입 최대 1, 본문/경로 보존 및 복구 후 실제 이동을 확인했다. 실제 loopback WebSocket 차단 동안 HTTP fallback으로 이동했고, 재연결 후 새 emote 프레임과 상대 화면 전달도 관찰했다. 참가자별 동시 STATE는 모두 최대 1이었다. 여기의 아이템 명령 수는 성공 응답 집계이며 끝까지 수행하지 못한 최종 consumed-grant 결합 판정과 구분한다. 네 ZIP의 SHA-256과 source tree, `trackedChanges=[]`를 대조했다.
+
+설치된 Playwright 1.62.1은 일반 context 페이지에 focus emulation을 자동 적용한다. 공개 `connectOverCDP({noDefaults:true})`는 기존 default context에만 이 override를 생략한다. 별도 CDP session의 false 명령만으로 기존 session이 보유한 capture handle을 해제할 수 없다는 Chromium 구현도 확인했다. [Playwright 공식 API](https://playwright.dev/docs/api/class-browsertype#browser-type-connect-over-cdp-option-no-defaults), [Chromium EmulationHandler](https://chromium.googlesource.com/chromium/src/+/refs/heads/main/content/browser/devtools/protocol/emulation_handler.cc), [Page lifecycle handler](https://chromium.googlesource.com/chromium/src/+/refs/heads/main/content/browser/devtools/protocol/page_handler.cc).
+
+후속 하니스는 lifecycle 대상만 독립 pinned Chromium의 default context로 연결하고, 정상 동작/정지 중 focus override를 같은 공개 CDP session이 소유하도록 한다. 짧은 실제 lifecycle 사전 확인 뒤 10분 시점의 실제 정지/복귀 검사를 유지한다. 합성 getter/이벤트를 실제 정지 증거로 사용하지 않는다. 이 변경의 실제 결과는 후속 실행에서 확인한다.
 
 #### Public RPC·populated migration의 실제 부분 결과
 
@@ -98,3 +117,20 @@ job `141305062081`은 runtime/핵심 검사를 통과한 뒤 마지막 복구 SQ
 83개 테이블과 security 전후 JSON을 별도로 대조했다. baseline 약 82ms는 하니스의 잠금 해제 시점을 포함하므로 속도 개선율의 근거로 사용하지 않는다. 후보 응답 수치도 이 격리 표본의 관찰이며 전체 RPC 시간 상한이 아니다.
 
 실패 artifact에 `END $function$` 직후 `DROP FUNCTION`이 이어지는 것을 확인했고, 원본 함수 본문 밖에 문장 구분자만 추가했다. 후보 SQL·manifest SHA는 동일하다. 마지막 cleanup assertions를 summary에 명시하는 보정도 포함했다. Node 구문·diff 검사 및 복구 이후 assertions/cleanup 정적 검토를 통과했으며 실제 복구 결과는 다음 실행으로 확인한다.
+
+### 확장 CI 3 — `0a3fe88`
+
+2026-11-29 KST, source `0a3fe88cdbc8a2d45911c3d43563bcf5dd88521c`, checkout `5dc78ad270bab3e9f0d84dbe856998e4da735ec3`, 동일 tree `3e41789cb7d951e1350391c2d6c481d5b8b1b2b1`.
+
+**Public RPC 경합·populated migration·원본 복구·cleanup을 모두 통과했다.** [run 46250248314의 job 141308536361](https://github.com/Yu-HsH/wiki/actions/runs/46250248314/job/141308536361). 종료 시각은 19:10:53 KST이며 [artifact 15306256908](https://github.com/Yu-HsH/wiki/actions/runs/46250248314/artifacts/15306256908)의 13개 파일과 ZIP SHA256 `953ffb0579e7cd9fb45d753a4ad3acef7dd5840b03cb9f3484ac58a6b76d3592`를 확인했다.
+
+- 공식 GHCR PostgreSQL 17.6.1.158의 실행 image ID와 repository digest가 고정 pin과 일치했고 server는 17.6이었다.
+- 실제 인증 3인 방·이동·receipt를 커밋한 75개 DB에 CLI로 후보를 적용해 이력 76개가 됐다. **83개 테이블의 모든 행 지문**, ACL/RLS/정책, public wrapper와 legacy 정의가 보존됐다. root migration 75개는 그대로다.
+- 기존 public STATE의 presence 잠금 대기를 실제 관측했다. 후보 STATE는 그 잠금을 유지한 상태에서 **26.158ms**, 실제 action·동일 요청이 잠금 체인에서 대기하는 중에는 **16.467ms**에 반환했다. 이 값은 격리 표본이며 성능 보장이나 최초 운영 장애 원인 확정을 뜻하지 않는다.
+- 동시 동일 요청·이후 replay는 이동 1회·product receipt 1개·engine receipt 1개·progress +1을 유지했다. 다른 payload의 같은 request는 거부됐다. 보급 0~4회차 각 3명, 15개 결정과 3명 progress head가 일치하고 orphan receipt는 0이었다.
+- 복구 트랜잭션 안에서 **캡처한 원본 함수·소유자·ACL·설정과 security를 정확히 복원**했고 게임 데이터가 보존됐다. drill ROLLBACK 뒤 후보 catalog와 76개 이력이 유지됐다. blocker 종료, 원래 owner membership 복원, root 75파일 불변 및 Docker 제거도 성공했다.
+- baseline grant/legacy exact SHA는 18:35:12 KST 운영 읽기 관측과 모두 일치했다. SQL 후보 SHA256은 `8d6c2e2dcde78225a3c9efcdd0050f9ae16906ff29104c0d791b3556720a79f6`으로 변경이 없다. [후보 및 적용/복구 경계](../../server-proposals/s5-presence-contention-20261129/README.md)
+
+**순수 75개 종합 회귀와 UI/Frontend도 성공했다.** [baseline run 46250248271](https://github.com/Yu-HsH/wiki/actions/runs/46250248271)은 pgTAP 41파일/1,728단언과 일반 경기·v4·S5 3/4/8인 완주·F5·재경기를 통과했으며 후보 SQL 3단계는 실제 skipped였다. hold 240.522초, 15초 HTTP 오류 4회, 해제 후 5.532초 자동 복구, 본문 소실/변경 0, 동시 STATE 최대 1, scope 오류 0, 보급 3→10이다. 종료 전환 요청 1건의 failed/unreadable은 별도 기록했다. [artifact 15305494388](https://github.com/Yu-HsH/wiki/actions/runs/46250248271/artifacts/15305494388), ZIP SHA256 `08b2b357eb85e597968cf27d7ecffee7ef387d4c4e87872bdaa2f1e628190663`.
+
+Frontend `46250248285`의 963/963·build, Goal `46250248292`, Kion responsive `46250248376`, Kion integrated `46250248338`도 최종 성공했다. 지속 검사 하니스는 CI2와 동일하므로 lifecycle 보정 소스의 다음 실행으로 최종 판정한다. 후속 PR revision이 도착하면 오래된 진행 중 비교를 취소하고 최신 revision의 네 arm 전체를 실행하도록 concurrency를 조정했다. 수동 실행의 취소 정책은 유지하며, 취소된 arm을 성공으로 표시하지 않는다.

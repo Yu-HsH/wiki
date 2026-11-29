@@ -23,7 +23,9 @@ permissions:
 
 concurrency:
   group: s5-expanded-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: false
+  # A new review revision replaces obsolete PR validation. Keep manual runs
+  # independent; the latest PR revision still executes every matrix arm.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   sustained-play:

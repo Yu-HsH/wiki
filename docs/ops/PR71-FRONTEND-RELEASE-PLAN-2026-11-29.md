@@ -4,7 +4,7 @@
 
 ## 1. 판단과 소스 기준
 
-**정적 검토상 프런트 단독 배포가 가능한 형태이며, CI1에서 순수 75개 migration 환경의 종합 회귀도 통과했다.** 신규 RPC·응답 필드·DB migration·Edge 배포를 요구하지 않는다. 아래 CI1은 presence 검토 SQL 없이 실제 v4/S5 완주·재경기와 3인 4분 응답 오류 복구를 확인한 결과다. 별도 15분 지속 플레이와 운영 장애의 원인 재현까지 통과했다는 의미는 아니다. 최신 CI2의 검사 결과와 최종 배포 대상 SHA는 별도로 확인한다.
+**정적 검토상 프런트 단독 배포가 가능한 형태이며, CI1·CI2·CI3에서 순수 75개 migration 환경의 종합 회귀도 통과했다.** 신규 RPC·응답 필드·DB migration·Edge 배포를 요구하지 않는다. 세 실행 모두 presence 검토 SQL 없이 실제 v4/S5 완주·재경기와 3인 4분 응답 오류 복구를 확인했다. CI3의 프런트·UI와 별도 public RPC/75→76 리허설도 통과했다. **15분 지속 플레이는 실제 freeze 이벤트 미관측으로 중단된 하니스의 보정·재검증이 남아 있다.** 운영 장애의 원인이 해결됐다는 결론이나 최종 배포 대상 확정으로 확대하지 않는다.
 
 | 구분 | 정확한 기준과 의미 |
 | --- | --- |
@@ -12,14 +12,16 @@
 | 기존 CI 통과 소스 | `37c67219484d7ced423b3bf854a7a43a63c3e282`, tree `dd289bd6dd1441b9448bbb3e8dc72fd51b2f8889`. 5개 workflow 성공의 역사적 기준이다. |
 | 이 독립 검토의 입력 | `3f42d768482b760071883f5d9b198477dcf589cc`, tree `17d59bbf1df2c5f8b4eaa59a39578f58ee2db351`. 위 CI 소스에서 결과 문서와 복구 하니스의 소스 계측만 바뀌었고 앱 코드는 동일하다. |
 | 순수 75개 CI1 통과 소스 | PR head `4f010b342de136cd249520ff2dfd25d3ee7f4bde`, Actions checkout `c779f7fb21dfb1e95b55b9214ffc42537c8aac47`. 두 tree는 `56095062f2ba05277a2691aa7fe0b1db078cda94`로 동일하다. [baseline run 46248941449](https://github.com/Yu-HsH/wiki/actions/runs/46248941449) success. |
-| 후속 CI2·배포 후보 | CI2 PR head `e0c5fb63fc7fd999d9a1287ed7f06e9fad508c93`의 자동 검사 결과를 추가 확인 중이다. CI1 이후 변경은 하니스·서버 후보 설명·검증 문서이며 앱 코드는 동일하다. 최종 PR head·Actions checkout SHA/tree·결과 URL을 고정하고, 앞선 검토 SHA를 자동으로 최신 배포 후보로 간주하지 않는다. |
+| 순수 75개 CI2 통과 소스 | PR head `e0c5fb63fc7fd999d9a1287ed7f06e9fad508c93`, Actions checkout `e30018f004c6021fb71981b1a172cb61ff3c93ff`, tree `f4cf1555dfe0bbb2a231e658e22e93a59808540c`. [baseline run 46249753987](https://github.com/Yu-HsH/wiki/actions/runs/46249753987) success. |
+| 순수 75개 CI3 통과 소스 | PR head `0a3fe88cdbc8a2d45911c3d43563bcf5dd88521c`, Actions checkout `5dc78ad270bab3e9f0d84dbe856998e4da735ec3`, tree `3e41789cb7d951e1350391c2d6c481d5b8b1b2b1`. [baseline run 46250248271](https://github.com/Yu-HsH/wiki/actions/runs/46250248271) success. CI3 UI 및 public RPC 리허설도 같은 checkout/tree 기준이다. |
+| 최종 배포 후보 | CI1 이후 CI3까지 변경은 하니스·서버 후보 설명·검증 문서이며 앱 코드는 동일하다. 지속 플레이 하니스의 후속 수정 결과를 포함해 최종 PR head·Actions checkout SHA/tree·결과 URL을 다시 고정한다. 앞선 통과 SHA를 자동으로 최종 배포 후보로 간주하지 않는다. |
 | main 반영 후 | 실제 merge/squash SHA와 그 tree를 기록한다. PR head·Actions의 임시 merge SHA·실제 main SHA는 서로 다를 수 있다. Vercel의 Git source가 실제 main SHA인지 별도로 확인한다. |
 
 ## 2. 기존 서버와의 호환성 검토
 
 `58705c8..3f42d76`의 Git diff를 기준으로 확인했다. `supabase/migrations` 75개, `supabase/functions`, `package.json`, `package-lock.json`, `supabaseClient.js`, `services/duelV4Service.js`는 변경이 없다.
 
-통합 담당의 **2026-11-29 18:35:12 KST 운영 읽기 전용 조회**에서 프로젝트 `ctdpyrmitljgrcgfvndn`은 migration 75개, presence helper 없음, PostgreSQL 17.6이었다. 기존 두 reader의 소유자 `ink_product_owner`와 ACL도 기존 상태였다. 경기 RPC를 호출하지 않고 이력·함수 메타데이터만 확인했다. 아래 함수 지문을 baseline 격리 결과와 대조하며, 운영 적용 창에서는 다시 확인한다.
+통합 담당의 **2026-11-29 18:35:12 KST 운영 읽기 전용 조회**에서 프로젝트 `ctdpyrmitljgrcgfvndn`은 migration 75개, presence helper 없음, PostgreSQL 17.6이었다. 기존 두 reader의 소유자 `ink_product_owner`와 ACL도 기존 상태였다. 경기 RPC를 호출하지 않고 이력·함수 메타데이터만 확인했다. 아래 **grant/legacy 두 함수의 exact SHA-256은 CI3 public RPC 리허설의 75개 기준 적용 전 함수와 각각 일치**했다. 줄바꿈을 정규화한 별도 값으로 일치를 대신하지 않았으며, 운영 적용 창에서는 다시 확인한다.
 
 | 운영 함수 정의 SHA-256 | 관찰 값 |
 | --- | --- |
@@ -55,24 +57,52 @@
 ## 4. main 반영 전 완료할 확인
 
 1. **최종 소스 고정.** PR head·기준 main·tree를 기록하고, 이후 앱/서버/빌드 설정 변경이 추가되었는지 확인한다. CI의 PR source SHA와 실제 checkout SHA/tree도 함께 보관한다. 검사 중 생성된 untracked 산출물은 tracked 소스 변경과 구분한다.
-2. **순수 75개 기준 검사.** CI1 기본 S5 workflow에서 presence 후보 적용 없이 75개 migration, pgTAP, 실제 v4/S5 완주·재경기를 확인했다. 수치와 범위는 아래 CI1 기록을 사용한다. 최신 CI2 기본 회귀와 별도 `baseline/presence-review × 3/8인` 15분 지속 플레이 4개 job은 각각의 SQL 조건·실행 SHA·이동/아이템·오류/복구 결과를 추가 기록한다. 작성 시 이 후속 실행 결과는 미확정이며, review-SQL 통과를 baseline 통과로 대신하지 않는다.
-3. **검증 증거 연결.** 기존 Node 963/963·build, Chromium 키온/힌트/로비 9화면과 fixture 패링 9회, 별도 실제 모바일 패링, 검색·링크·시작 DOM 11/11의 SHA별 기록을 재사용한다. 새 변경이 이 범위에 영향을 주면 해당 검사를 다시 연결한다. 기존 3인 240.515초 검사는 고정 문서 대기와 15초 응답 오류 복구이며 지속 플레이·운영 DB 원인 재현으로 확대 해석하지 않는다. [PR CI 기록](../qa/WIKI-RACE-PR71-CI-2026-11-29.md)
+2. **순수 75개 기준과 지속 플레이 구분.** CI1·CI2·CI3 기본 S5 workflow에서 presence 후보 적용 없이 75개 migration, pgTAP, 실제 v4/S5 완주·재경기를 확인했다. 별도 `baseline/presence-review × 3/8인` 15분 지속 플레이 4개 job은 실제 freeze/resume 미관측 문제를 보정한 뒤 SQL 조건·실행 SHA·이동/아이템·오류/복구 결과를 추가 기록한다. 작성 시 15분 검증은 통과로 확정하지 않았으며, review-SQL 통과를 baseline 통과로 대신하지 않는다.
+3. **검증 증거 연결.** 아래 CI3의 Node 963/963·build, Chromium 키온/힌트/로비 9화면과 fixture 패링 9회, 별도 실제 모바일 패링을 연결한다. 검색·링크·시작 DOM 11/11은 앱 코드가 동일한 앞선 SHA의 기록을 재사용하며 이번 자동 workflow에서 새로 실행된 검사로 표시하지 않는다. 고정 문서의 4분 응답 오류 복구와 15분 지속 플레이·운영 DB 원인 재현도 구분한다. [PR CI 기록](../qa/WIKI-RACE-PR71-CI-2026-11-29.md)
 4. **현재 운영 기준 재확인.** 연결된 Vercel 팀/프로젝트 `wiki`, 연결 저장소 `Yu-HsH/wiki`, Production branch `main`, 활성 alias와 READY deployment ID·Git SHA·빌드 시각을 기록한다. 실제 Production 플래그와 기존 Supabase 연결 대상도 값 노출 없이 대조한다. `58705c8` 이후 운영 기준이 바뀌었으면 최신 기준에 대한 호환성을 다시 검토한다.
 5. **복구 대상 고정.** 현재 확보한 후보는 `dpl_EZfFVEe8Y9GqHXoeZwCMSknvdyeT` / `58705c8`이다. 배포 직전에도 같은 READY Production이 정상 서비스를 제공하는지, 이력·RPC·빌드 설정과 호환되는지 다시 확인한다. 단순히 과거 문서의 deployment ID를 복사하지 않는다.
 6. **검토 브랜치 Preview 차단 유지.** [vercel.json](../../vercel.json)의 `codex/wiki-race-playtest-followup-20261129: false`를 유지한다. 2026-11-29 재조회에서 해당 브랜치 배포는 0건이었고, 새로운 검토 push 뒤에도 확인한다. 이 설정은 해당 Git branch의 자동 배포 차단이다. 기존 Preview 삭제나 수동/CLI 배포 금지를 대신하지 않으므로 검토를 위해 별도 Vercel 배포를 만들지 않는다. 지정하지 않은 branch는 기본 배포 대상이므로, `main` 병합은 실제 Production 노출 단계다. [Vercel Git 설정](https://vercel.com/docs/project-configuration/git-configuration)
 
-### 순수 75개 CI1 실제 결과
+### 순수 75개 종합 검사 실제 결과
 
-| 확인 항목 | 관찰 결과 |
+세 실행의 초기 migration 적용 로그는 각각 **75개**이며 presence SQL apply·verify·helper 경합 단계는 모두 실제 **`skipped`**다. 각각 pgTAP **41파일·1,728검사**, 일반 1:1·3인 완주/재경기, v4 실제 공격·모바일 패링·완주·F5·재경기, S5 3·4·8인 완주·순위/XP·F5·재경기를 통과했다. 실행 명령은 인자 없는 기본 `verify-s5-duel-v4-browser-ci.mjs`이며 15분 sustained 모드가 아니다. 로컬 계정·문서·입장 fixture를 사용했고 운영 DB는 사용하지 않았다.
+
+| 실행 / job | 실제 hold | 503/PGRST003 주입 | 오류 해제 후 복구 | 산출물 |
+| --- | ---: | --- | ---: | --- |
+| [CI1 46248941449](https://github.com/Yu-HsH/wiki/actions/runs/46248941449) / `141302458248` | 240.514초 | 45.002~60.002초, 4회 | 4.023초 | [15305620632](https://github.com/Yu-HsH/wiki/actions/runs/46248941449/artifacts/15305620632) |
+| [CI2 46249753987](https://github.com/Yu-HsH/wiki/actions/runs/46249753987) / `141305061833` | 240.525초 | 45.001~60.002초, 4회 | 4.022초 | [15305597966](https://github.com/Yu-HsH/wiki/actions/runs/46249753987/artifacts/15305597966) |
+| [CI3 46250248271](https://github.com/Yu-HsH/wiki/actions/runs/46250248271) / `141306612727` | 240.522초 | 45.001~60.001초, 4회 | 5.532초 | [15305494388](https://github.com/Yu-HsH/wiki/actions/runs/46250248271/artifacts/15305494388) |
+
+모두 세 참가자의 문서 missing/changed **0**, 최대 동시 STATE **각 1**, invalidScopes **0**, 복구 후 보급 round **3~10**, 실제 목표 클릭 **각 1회**, 완주·재경기 true다. 각 실행에서 hold 뒤 종료 구간의 player 3 STATE 한 건이 200 응답 후 requestfailed로 끝났고 unreadableResponses도 1로 기록됐다. 따라서 전체 수명을 통틀어 요청 오류가 0이었다고 표시하지 않는다. 고정 문서를 유지한 응답 오류 복구 검사이며 실제 DB 경합·15분 연속 이동/아이템 사용·운영 WSS 장애 재현을 입증하지 않는다.
+
+아티팩트 이름은 `s5-v4-isolated-docker-browser-evidence`, JSON 경로는 `s5-v4-browser/s5-3-live-recovery.json`이다. 각 JSON의 checkout/tree는 위 소스 표와 일치하고 `trackedChanges: []`다. `uncommitted: true`는 검사 중 생성한 untracked 캡처를 뜻한다. 다운로드한 ZIP의 SHA-256도 GitHub 메타데이터와 일치했다.
+
+| ZIP | SHA-256 |
 | --- | --- |
-| 실행 기준 | [run 46248941449](https://github.com/Yu-HsH/wiki/actions/runs/46248941449), job `141302458248`, PR source `4f010b342de136cd249520ff2dfd25d3ee7f4bde`, checkout `c779f7fb21dfb1e95b55b9214ffc42537c8aac47`, tree `56095062f2ba05277a2691aa7fe0b1db078cda94`. 최종 success. |
-| DB 조건 | 초기 migration 적용 로그 75개. presence SQL apply·verify·helper 경합의 세 단계는 모두 실제 `skipped`. 로컬 테스트 계정·문서·입장 fixture는 사용하며, 운영 DB는 사용하지 않았다. |
-| 종합 회귀 | pgTAP **41파일·1,728검사** 통과. 일반 1:1·3인 완주/재경기, v4 실제 공격·모바일 패링·완주·F5·재경기, S5 3·4·8인 완주·순위/XP·F5·재경기 통과. 명령은 인자 없는 기본 `verify-s5-duel-v4-browser-ci.mjs`이며 15분 sustained 모드가 아니다. |
-| 3인 4분 회복 | 실제 hold **240.514초**. player 2에 45.002~60.002초 동안 503/PGRST003 응답 **4회** 주입. 해제 후 **4.023초**에 자동 복구. 세 참가자 문서 missing/changed **0**, 최대 동시 STATE **각 1**, invalidScopes **0**, 복구 후 보급 round **3~10**, 목표 클릭 **각 1회**, 완주·재경기 true. |
-| 기록의 한계 | 고정 문서를 유지한 응답 오류 복구 검사다. 실제 DB 경합·15분 연속 이동/아이템 사용·운영 WSS 장애 재현을 입증하지 않는다. hold 이후 종료 구간의 player 3 STATE 한 건은 242.173초에 시작해 200 응답 후 requestfailed로 끝났고 unreadableResponses도 1이다. 따라서 전체 수명을 통틀어 요청 오류가 0이었다고 표시하지 않는다. |
-| 산출물 | [artifact `15305620632`](https://github.com/Yu-HsH/wiki/actions/runs/46248941449/artifacts/15305620632), `s5-v4-isolated-docker-browser-evidence`. ZIP SHA-256 `c9a52053727d622c4a32b25dab607fdc4225de6e2f304ec836d290731854d769`. JSON `s5-v4-browser/s5-3-live-recovery.json`은 위 checkout/tree와 `trackedChanges: []`를 기록한다. `uncommitted: true`는 검사 중 생성한 untracked 캡처 때문이며 추적 소스 수정은 없다. |
+| CI1 | `c9a52053727d622c4a32b25dab607fdc4225de6e2f304ec836d290731854d769` |
+| CI2 | `41ff2750a00df7463ed1e8c0584a18e7c912348901702f1e6174c429d85cb021` |
+| CI3 | `08b2b357eb85e597968cf27d7ecffee7ef387d4c4e87872bdaa2f1e628190663` |
 
-역사적 `37c6721` 실DB 성공은 **75 migrations + 당시 review SQL**이었다. 위 `4f010b3` CI1은 **75개만 적용한 별도 성공**이다. 순수 75 환경과 후보 적용 환경의 수치·아티팩트·판정을 섞지 않는다. 현재 패링+정정 슬롯 조합/버리기 정책은 미해결이며, 프런트 배포가 이 정책이나 운영 장애의 최초 DB 지연을 해결한다고 안내하지 않는다.
+### CI3 프런트·UI 자동 검사
+
+아래 네 run은 모두 CI3 source `0a3fe88` / checkout `5dc78ad` / tree `3e41789` 기준 success다. CI1·CI2에서도 같은 범위가 통과했으며, 이 관찰에서는 이미 자동 실행된 로그와 산출물을 확인했다.
+
+| run | 실제 확인 범위 |
+| --- | --- |
+| [Frontend 46250248285](https://github.com/Yu-HsH/wiki/actions/runs/46250248285) | Node 963/963, Production build |
+| [Goal 46250248292](https://github.com/Yu-HsH/wiki/actions/runs/46250248292) | 실제 Chromium 390px 목표 설명의 초기 열림·접기·문서 링크 callback |
+| [Kion 46250248376](https://github.com/Yu-HsH/wiki/actions/runs/46250248376) | 이미지 URL 10/10, 일반 picker 4개 viewport, 아이템 로비/경기 fixture 9화면·패링 실클릭 9회·가로 넘침 없음. [fixture artifact 15306225606](https://github.com/Yu-HsH/wiki/actions/runs/46250248376/artifacts/15306225606)의 계측은 CI1·CI2와 동일 |
+| [Integrated 46250248338](https://github.com/Yu-HsH/wiki/actions/runs/46250248338) | 참가자 카드 로비 6개 viewport·경기 4개 viewport, 키온 회귀 20/20, 전체 963/963, 기본 OFF 및 키온 ON build |
+
+### 별도 public RPC·75→76 리허설과 남은 지속 검사
+
+[CI3 public-contention job 141308536361](https://github.com/Yu-HsH/wiki/actions/runs/46250248314/job/141308536361)은 같은 `0a3fe88` source / `5dc78ad` checkout에서 success다. 이는 확장 workflow 전체나 15분 지속 검사 성공을 뜻하지 않는다. 적용 전 75개 기준 grant/legacy 두 함수 exact SHA가 위 운영 읽기 관찰과 각각 일치했고, 실제 계정 3개·경기 방 1개·커밋된 이동/receipt가 있는 격리 DB에서 CLI **75→76** 적용과 **83개 테이블의 행 수·내용 지문 보존**을 확인했다. 기존 public wrapper·legacy 함수·소유자/권한·RLS/policy를 보존했고, public RPC 잠금 대기/후보 조회·동일 요청 재시도·공급/진행 일관성도 통과했다.
+
+복구 리허설은 트랜잭션 안에서 캡처한 원본 함수·보안 설정과 데이터 보존을 확인한 뒤 **ROLLBACK하여 후보 함수와 76개 이력을 유지**했다. 운영 DB를 75개로 되돌린 실행이 아니다. blocker 종료·임시 소유자 역할 해제·루트 75개 파일 불변·Docker 정리도 완료됐다. [artifact 15306256908](https://github.com/Yu-HsH/wiki/actions/runs/46250248314/artifacts/15306256908)의 ZIP SHA-256은 `953ffb0579e7cd9fb45d753a4ad3acef7dd5840b03cb9f3484ac58a6b76d3592`이다. 공급 기한을 앞당긴 합성 fixture의 일관성 검사이므로 자연 시간 지속 플레이와 운영 최초 지연 원인 재현을 대신하지 않는다. 이 서버 후보의 성공은 프런트 배포에 운영 SQL 적용을 자동 포함하지 않는다.
+
+**15분 지속 검사는 아직 통과로 확정하지 않는다.** CI2의 baseline 3인 실행은 약 613.074초에서 실제 Chromium freeze/resume 이벤트가 0/0인 단언으로 중단됐다. 검사기의 focus/visibility 조건을 바로잡기 위해 별도 host Chromium의 default context와 native lifecycle 사전 검사를 준비 중이다. 수정 하니스의 3/8인 × baseline/presence-review 최종 결과와 최종 SHA는 후속 기록 대상이다. [확장 검증 기록](../qa/WIKI-RACE-PR71-EXPANDED-VALIDATION-2026-11-29.md)
+
+역사적 `37c6721` 실DB 성공은 **75 migrations + 당시 review SQL**이었다. 위 CI1·CI2·CI3 기본 종합 검사는 **75개만 적용한 별도 성공**이다. 순수 75 환경·후보 적용 환경·지속 검사의 수치와 판정을 섞지 않는다. 현재 패링+정정 슬롯 조합/버리기 정책은 미해결이며, 프런트 배포가 이 정책이나 운영 장애의 최초 DB 지연을 해결한다고 안내하지 않는다.
 
 ## 5. 승인된 배포 창에서 실행할 절차
 
