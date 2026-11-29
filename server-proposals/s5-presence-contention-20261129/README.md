@@ -53,9 +53,29 @@ The harness performs these checks in order:
 
 Artifacts are under `test-results/s5-public-contention/`, including `summary.json`, before/after function/security/data fingerprints, baseline file hashes, CLI output, and a captured `recovery-drill.sql`. Fixtures are committed so separate connections really see them; the dedicated disposable container removes them at job end. No other suite shares this database.
 
-## Latest verified CI6 public result — migration and recovery passed
+## Latest verified CI7 public result — migration and recovery passed
 
-The public-RPC, populated migration, recovery and cleanup job **passed in actual isolated PostgreSQL CI on 2026-11-29 at 11:03:25 UTC**. This is the latest public rehearsal recorded for this proposal. **It is not a PASS for the separate 15-minute sustained-play arms or for the entire expanded workflow.**
+The public-RPC, populated migration, recovery and cleanup job **passed in actual isolated PostgreSQL CI on 2026-11-29 at 11:27:53 UTC**. This is the latest public rehearsal recorded here. **This section and its JSON record cover the public job only; they do not assert the result of the separate 15-minute sustained-play arms or the entire expanded workflow.**
+
+| Evidence | Exact identity |
+| --- | --- |
+| Approved source commit | `07b307b8e1392281c40a90455eae69731614cff1` |
+| CI PR merge checkout | `83c76f664c52d9bc185c6f6b973c28fbd2b4f6ed` |
+| Identical source/checkout tree | `7b6c998b392bbe2917194c6d8729c6dc4125e54a` |
+| Workflow / public job | [Run 46257226827, job 141328510536](https://github.com/Yu-HsH/wiki/actions/runs/46257226827/job/141328510536) |
+| Evidence artifact | [15308670724 — s5-public-contention-and-migration](https://github.com/Yu-HsH/wiki/actions/runs/46257226827/artifacts/15308670724), 13 files |
+| Downloaded ZIP SHA-256 | `63607d19fd1ae29bae2e5c69c204f8fadf35295fc42b9d27658ccec13dcc24a5` |
+| Applied proposal SHA-256 | `8d6c2e2dcde78225a3c9efcdd0050f9ae16906ff29104c0d791b3556720a79f6` |
+
+[ci7-validation.json](ci7-validation.json) preserves the actual runtime identity and assertions without account, room, token or backend process identifiers. The provider's ZIP digest was matched and before/after data and security JSON were independently compared. CLI 2.114.0 used the healthy fixed disposable container with `public.ecr.aws/supabase/postgres:17.6.1.158`, PostgreSQL 17.6 and the pinned image ID/repository digest `sha256:99b1729aeb0bac314445024fc149fbd39306170b61dd50800ccf180327ab3459`.
+
+The populated **75→76** migration preserved **83 S5 table** content fingerprints, original public/legacy definitions and security metadata, and the root **75 migration files**. The original grant/legacy exact hashes matched the dated production read-only observation. The baseline public read waited for explicit lock release; the candidate returned with the presence lock held in **29.149 ms**, and with the real action/duplicate waiting in **20.582 ms**. These are single controlled-lock observations, not production-latency benchmarks. The exact duplicate/replay checks conserved one move, one product receipt, one engine receipt and one progress increment, with zero additional replay receipts. All 15 due-supply decisions, aligned progress heads, inventory capacity and receipt-reference checks passed.
+
+Original function/security restoration, data preservation, recovery rollback to the candidate catalog and 76-entry history, role restoration, blocker closure, root-file verification and Docker removal all passed. The owned due-supply fixture was backdated; natural-time sustained play remains a separate validation. **Production is unchanged and the original production incident trigger is unconfirmed.** The CI3/CI4/CI6 records, proposed SQL and preparation manifest remain unchanged.
+
+## Verified CI6 public result — migration and recovery passed
+
+The public-RPC, populated migration, recovery and cleanup job **passed in actual isolated PostgreSQL CI on 2026-11-29 at 11:03:25 UTC**. This earlier public rehearsal remains preserved separately. **It is not a PASS for the separate 15-minute sustained-play arms or for the entire expanded workflow.**
 
 | Evidence | Exact identity |
 | --- | --- |

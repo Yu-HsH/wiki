@@ -1,0 +1,3951 @@
+{
+  "recordType": "pr71-final-isolated-validation-evidence",
+  "recordedDateKst": "2026-11-29",
+  "status": "passed-with-documented-limits",
+  "runtimeSourceCommit": "07b307b8e1392281c40a90455eae69731614cff1",
+  "checkedOutPrMergeCommit": "83c76f664c52d9bc185c6f6b973c28fbd2b4f6ed",
+  "sourceTree": "7b6c998b392bbe2917194c6d8729c6dc4125e54a",
+  "productAppUnchangedSince": "3f42d768482b760071883f5d9b198477dcf589cc",
+  "documentCommitIsDistinctFromVerifiedRuntime": true,
+  "productionChanged": false,
+  "artifactRetentionDays": 7,
+  "workflows": [
+    {
+      "id": 46257226856,
+      "name": "Frontend PR checks",
+      "status": "completed",
+      "conclusion": "success",
+      "url": "https://github.com/Yu-HsH/wiki/actions/runs/46257226856"
+    },
+    {
+      "id": 46257226820,
+      "name": "Goal brief isolated browser QA",
+      "status": "completed",
+      "conclusion": "success",
+      "url": "https://github.com/Yu-HsH/wiki/actions/runs/46257226820"
+    },
+    {
+      "id": 46257226791,
+      "name": "Kion integrated release gate",
+      "status": "completed",
+      "conclusion": "success",
+      "url": "https://github.com/Yu-HsH/wiki/actions/runs/46257226791"
+    },
+    {
+      "id": 46257226826,
+      "name": "Kion emotes responsive browser QA",
+      "status": "completed",
+      "conclusion": "success",
+      "url": "https://github.com/Yu-HsH/wiki/actions/runs/46257226826"
+    },
+    {
+      "id": 46257226792,
+      "name": "S5 group and duel v4 isolated Docker gate",
+      "status": "completed",
+      "conclusion": "success",
+      "url": "https://github.com/Yu-HsH/wiki/actions/runs/46257226792"
+    },
+    {
+      "id": 46257226827,
+      "name": "S5 sustained play and migration rehearsal",
+      "status": "completed",
+      "conclusion": "success",
+      "url": "https://github.com/Yu-HsH/wiki/actions/runs/46257226827"
+    }
+  ],
+  "baselineAndUi": {
+    "source": "07b307b8e1392281c40a90455eae69731614cff1",
+    "checkout": "83c76f664c52d9bc185c6f6b973c28fbd2b4f6ed",
+    "tree": "7b6c998b392bbe2917194c6d8729c6dc4125e54a",
+    "sourceAndCheckoutTreesIndependentlyVerifiedEqual": true,
+    "baseline": {
+      "run": 46257226792,
+      "job": 141328510436,
+      "conclusion": "success",
+      "migrationCount": 75,
+      "pgTapFiles": 41,
+      "pgTapTests": 1728,
+      "browserMode": "default (no sustained flags)",
+      "reviewSqlApplyVerifyAndContentionSteps": [
+        {
+          "name": "Apply the selected presence SQL review to disposable Docker",
+          "status": "completed",
+          "conclusion": "skipped",
+          "number": 9
+        },
+        {
+          "name": "Verify presence regression in the same disposable Docker database",
+          "status": "completed",
+          "conclusion": "skipped",
+          "number": 10
+        },
+        {
+          "name": "Verify presence row contention with two local connections",
+          "status": "completed",
+          "conclusion": "skipped",
+          "number": 17
+        }
+      ],
+      "dockerVolumeCleanupPassed": true,
+      "artifact": {
+        "id": 15309530083,
+        "bytes": 1994849,
+        "sha256": "d8c8ff86c2c2af8f4713d85482cead9d54048be83a60ba20d13f38d222593a93",
+        "downloadHashVerified": true,
+        "url": "https://github.com/Yu-HsH/wiki/actions/runs/46257226792/artifacts/15309530083"
+      },
+      "recovery": {
+        "activeHoldMs": 240516,
+        "fault": {
+          "player": 2,
+          "httpStatus": 503,
+          "code": "PGRST003",
+          "injectedResponses": 4,
+          "startedAtMs": 45000,
+          "releasedAtMs": 60000,
+          "maxConcurrentInjectedRequests": 1,
+          "routeErrors": 0
+        },
+        "automaticRecoveryAfterReleaseMs": 3523,
+        "finalDocument": {
+          "atMs": 240516,
+          "stage": "healthy-after-recovery",
+          "players": [
+            {
+              "player": 1,
+              "articlePresent": true,
+              "sameArticle": true,
+              "readOnly": false,
+              "reconnecting": false,
+              "phase": "playing",
+              "observations": 255,
+              "missing": 0,
+              "changed": 0,
+              "successfulStates": 72,
+              "supplyRound": 10
+            },
+            {
+              "player": 2,
+              "articlePresent": true,
+              "sameArticle": true,
+              "readOnly": false,
+              "reconnecting": false,
+              "phase": "playing",
+              "observations": 257,
+              "missing": 0,
+              "changed": 0,
+              "successfulStates": 67,
+              "supplyRound": 10
+            },
+            {
+              "player": 3,
+              "articlePresent": true,
+              "sameArticle": true,
+              "readOnly": false,
+              "reconnecting": false,
+              "phase": "playing",
+              "observations": 253,
+              "missing": 0,
+              "changed": 0,
+              "successfulStates": 72,
+              "supplyRound": 10
+            }
+          ]
+        },
+        "players": [
+          {
+            "player": 1,
+            "invalidScopes": 0,
+            "failedRequests": 0,
+            "unreadableResponses": 0,
+            "maxConcurrentStateRequests": 1,
+            "successfulGoalClicks": 1,
+            "supplyRoundsAfterRecovery": [
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10
+            ]
+          },
+          {
+            "player": 2,
+            "invalidScopes": 0,
+            "failedRequests": 0,
+            "unreadableResponses": 0,
+            "maxConcurrentStateRequests": 1,
+            "successfulGoalClicks": 1,
+            "supplyRoundsAfterRecovery": [
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10
+            ]
+          },
+          {
+            "player": 3,
+            "invalidScopes": 0,
+            "failedRequests": 1,
+            "unreadableResponses": 0,
+            "maxConcurrentStateRequests": 1,
+            "successfulGoalClicks": 1,
+            "supplyRoundsAfterRecovery": [
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10
+            ]
+          }
+        ],
+        "postHoldFailedRequests": [
+          {
+            "player": 3,
+            "kind": "state",
+            "startedAtMs": 242270,
+            "status": null,
+            "injected": false,
+            "failed": true,
+            "finishedAtMs": 242721,
+            "afterActiveHold": true
+          }
+        ],
+        "realFinishAndRematchPassed": true,
+        "trackedChanges": [],
+        "uncommittedOnlyGeneratedCaptures": true
+      }
+    },
+    "ui": {
+      "frontendRun": 46257226856,
+      "goalBriefRun": 46257226820,
+      "kionIntegratedRun": 46257226791,
+      "kionResponsiveRun": 46257226826,
+      "allConclusion": "success",
+      "frontendTests": 963,
+      "kionUnitTests": 20,
+      "goalBriefWidth": 390,
+      "productionBuildPassed": true,
+      "itemLayoutCases": 9,
+      "itemParryClicks": 9,
+      "itemResultIdenticalToCi6": true,
+      "itemArtifact": {
+        "id": 15309030447,
+        "publishedSha256": "3c53b132c0907ea80fd84d385c06bfd36d29e87fa77fa443c5c855f82cdfa969",
+        "downloaded": false,
+        "resultSource": "completed job log JSON"
+      }
+    },
+    "limits": [
+      "The four-minute test injects client HTTP 503/PGRST003 responses; it does not reproduce the original production DB incident.",
+      "One player3 STATE request failed without a captured HTTP status after the active-hold boundary during finish transition; unreadableResponses remains zero, so this differs from CI6.",
+      "The baseline is distinct from the separately recorded sustained-play matrix in this aggregate."
+    ]
+  },
+  "sustained": {
+    "sourceHead": "07b307b8e1392281c40a90455eae69731614cff1",
+    "expectedTree": "7b6c998b392bbe2917194c6d8729c6dc4125e54a",
+    "runId": 46257226827,
+    "interpretation": "All four actual 15-minute arms passed through real finish/rematch. Natural draws differ, so this is not a causal SQL performance comparison. The new start-document detour was not used in this run: static review only, not claimed as runtime coverage. No further random rerun is needed.",
+    "arms": [
+      {
+        "variant": "baseline",
+        "players": 3,
+        "jobId": 141328510786,
+        "artifactId": 15308563943,
+        "zipSha256": "44736c98ac3ce2dd554dd3634afac21f585bf98db4491b0eb96390f8aa7a2f2a",
+        "outcome": "passed",
+        "sourceRevision": {
+          "commit": "83c76f664c52d9bc185c6f6b973c28fbd2b4f6ed",
+          "tree": "7b6c998b392bbe2917194c6d8729c6dc4125e54a",
+          "uncommitted": false,
+          "trackedChanges": [],
+          "untrackedPaths": []
+        },
+        "completedDurationMs": 900261,
+        "recordedAtDurationMs": 919885,
+        "normalMoves": 329,
+        "allPlayersMovedInAll15Minutes": true,
+        "playersDetail": [
+          {
+            "player": 1,
+            "normalMoves": 109,
+            "movesPerMinute": [
+              7,
+              7,
+              7,
+              8,
+              7,
+              8,
+              7,
+              7,
+              8,
+              7,
+              6,
+              8,
+              7,
+              7,
+              8
+            ],
+            "acceptedItemCommands": 4,
+            "startDetourMoves": 0,
+            "successfulStartDetours": [],
+            "navigationDecisionCount": 110,
+            "navigationSkipped": 0,
+            "navigationBlockedReasons": {}
+          },
+          {
+            "player": 2,
+            "normalMoves": 111,
+            "movesPerMinute": [
+              8,
+              7,
+              7,
+              8,
+              7,
+              8,
+              7,
+              7,
+              8,
+              7,
+              8,
+              7,
+              7,
+              8,
+              7
+            ],
+            "acceptedItemCommands": 11,
+            "startDetourMoves": 0,
+            "successfulStartDetours": [],
+            "navigationDecisionCount": 111,
+            "navigationSkipped": 0,
+            "navigationBlockedReasons": {}
+          },
+          {
+            "player": 3,
+            "normalMoves": 109,
+            "movesPerMinute": [
+              8,
+              7,
+              7,
+              6,
+              7,
+              7,
+              8,
+              7,
+              8,
+              7,
+              7,
+              8,
+              7,
+              7,
+              8
+            ],
+            "acceptedItemCommands": 4,
+            "startDetourMoves": 0,
+            "successfulStartDetours": [],
+            "navigationDecisionCount": 109,
+            "navigationSkipped": 0,
+            "navigationBlockedReasons": {}
+          }
+        ],
+        "navigation": {
+          "policy": "prefer-two-loop-documents-then-actual-start-candidate",
+          "goalPageId": "90111",
+          "allowedNonGoalDocuments": [
+            {
+              "title": "S5 순환 문서 하나 2d9139fc",
+              "pageId": "90113",
+              "route": "preferred-loop"
+            },
+            {
+              "title": "S5 순환 문서 둘 2d9139fc",
+              "pageId": "90114",
+              "route": "preferred-loop"
+            },
+            {
+              "title": "S5 둘째 후보 2d9139fc",
+              "pageId": "90112",
+              "route": "actual-start-detour"
+            }
+          ]
+        },
+        "totalStartDetourMoves": 0,
+        "startDetourRuntimeCoverage": "not observed; static independent review only",
+        "itemUseObserved": true,
+        "acceptedItemCommands": 19,
+        "finalServerPresent": true,
+        "naturalGrants": 22,
+        "consumedGrants": 16,
+        "grantCountMeaning": "Natural grants count source_round grants; consumedGrants includes other ordinary rewards. Item consumption is confirmed per arm, not necessarily for every player.",
+        "duplicateProductRequests": 0,
+        "duplicateEngineRequests": 0,
+        "duplicateMovementSteps": 0,
+        "snapshotAndProgressMatch": true,
+        "progressRegressions": 0,
+        "maxConcurrentState": 1,
+        "maxConcurrentRoom": 1,
+        "invalidScopes": 0,
+        "conflictingReceiptResponses": 0,
+        "environment": {
+          "variant": "baseline",
+          "phase2Enabled": true,
+          "migrationCount": 75,
+          "functionDigests": {
+            "grantReader": "5351e53a6b5c3e350767093fbb36bbf0aadbdf9841d6465cd079d6df448eea4e",
+            "legacyReader": "8226a4b277e89e51b31416103858c43fb79bf3004fd12025fd126b1426f5af39",
+            "presenceHelper": null
+          },
+          "presenceHelperExists": false
+        },
+        "blankPreflight": {
+          "freezeDurationMs": 1002.3999999999942,
+          "timerTicksDuringFreeze": 0,
+          "sameDocument": true,
+          "frameNavigations": [],
+          "nativeVisibleAfter": true,
+          "trustedFreeze": 1,
+          "trustedResume": 1
+        },
+        "gamePreflight": {
+          "freezeDurationMs": 12001.200000000012,
+          "timerTicksDuringFreeze": 0,
+          "sameDocument": true,
+          "frameNavigations": [],
+          "nativeVisibleAfter": true,
+          "trustedFreeze": 1,
+          "trustedResume": 1
+        },
+        "http503": {
+          "injectedRequests": 4,
+          "maxConcurrent": 1,
+          "recoveryAfterReleaseMs": 2255,
+          "articleAndPathRetained": true,
+          "missingDuringOutage": 0,
+          "followupMove": true
+        },
+        "websocket": {
+          "recoveryAfterReleaseMs": 8008,
+          "followupMoveWhileBlocked": true,
+          "blockedReconnectAttempts": 6,
+          "acceptedBefore": 1,
+          "acceptedAfter": 2,
+          "recoveredEmoteFrames": 1,
+          "recoveredPlayerToPlayerDelivery": true
+        },
+        "lifecycle": {
+          "native": {
+            "freezeDurationMs": 12007.699999999953,
+            "timerTicksDuringFreeze": 0,
+            "sameDocument": true,
+            "frameNavigations": [],
+            "nativeVisibleAfter": true,
+            "trustedFreeze": 1,
+            "trustedResume": 1
+          },
+          "recoveryAfterResumeMs": 251,
+          "articleAndPathRetained": true,
+          "followupMove": true
+        },
+        "finishAndRematch": true,
+        "unexpectedMainframeNavigationsBeforeFinish": 0,
+        "errorsByPhase": {
+          "duringSustained": [
+            {
+              "kind": "document",
+              "status": 400,
+              "code": "22023",
+              "failure": null,
+              "count": 1
+            },
+            {
+              "kind": "state",
+              "status": 503,
+              "code": "PGRST003",
+              "failure": null,
+              "count": 4
+            }
+          ],
+          "afterSustained": [
+            {
+              "kind": "state",
+              "status": 200,
+              "code": null,
+              "failure": "aborted",
+              "count": 1
+            }
+          ]
+        },
+        "http400Timelines": [
+          {
+            "player": 1,
+            "kind": "document",
+            "code": "22023",
+            "atMs": 375650,
+            "endMs": 375659,
+            "phase": "duringSustained",
+            "nextDocument200AtMs": 375671,
+            "nextHealthyStateAtMs": 375675,
+            "nextMovedAtMs": 383924
+          }
+        ],
+        "timeouts": 0,
+        "inventory": [
+          {
+            "player": 1,
+            "sampleCount": 63,
+            "twoReactiveSamples": 0,
+            "parryCorrectionSamples": 0,
+            "twoReactiveRuns": [],
+            "parryCorrectionRuns": [],
+            "noSelectableHeldSlotSamples": 0
+          },
+          {
+            "player": 2,
+            "sampleCount": 63,
+            "twoReactiveSamples": 0,
+            "parryCorrectionSamples": 0,
+            "twoReactiveRuns": [],
+            "parryCorrectionRuns": [],
+            "noSelectableHeldSlotSamples": 0
+          },
+          {
+            "player": 3,
+            "sampleCount": 62,
+            "twoReactiveSamples": 0,
+            "parryCorrectionSamples": 0,
+            "twoReactiveRuns": [],
+            "parryCorrectionRuns": [],
+            "noSelectableHeldSlotSamples": 0
+          }
+        ],
+        "inventoryInterpretation": "Periodic DOM observations, not continuous proof between samples. Slot selectability does not prove reactive item usability. Long same-slot spans did not stop recorded movement.",
+        "fontFixtureTotalRequests": 10,
+        "fontFixtureLimitation": "System fallback fonts; hosted font loading and final font metrics are not validated.",
+        "screenshots": [
+          "state-outage.png",
+          "websocket-fallback.png",
+          "s5-3-finished-rematch.png",
+          "sustained-ready-to-finish.png"
+        ],
+        "artifactUrl": "https://github.com/Yu-HsH/wiki/actions/runs/46257226827/artifacts/15308563943",
+        "jobUrl": "https://github.com/Yu-HsH/wiki/actions/runs/46257226827/job/141328510786",
+        "downloadedZipHashVerified": true
+      },
+      {
+        "variant": "baseline",
+        "players": 8,
+        "jobId": 141328510745,
+        "artifactId": 15309282417,
+        "zipSha256": "dfd503d414c5c3cba7130f9f06b9599849b2df23e761f0afd284867c37e4a94d",
+        "outcome": "passed",
+        "sourceRevision": {
+          "commit": "83c76f664c52d9bc185c6f6b973c28fbd2b4f6ed",
+          "tree": "7b6c998b392bbe2917194c6d8729c6dc4125e54a",
+          "uncommitted": false,
+          "trackedChanges": [],
+          "untrackedPaths": []
+        },
+        "completedDurationMs": 900613,
+        "recordedAtDurationMs": 928020,
+        "normalMoves": 881,
+        "allPlayersMovedInAll15Minutes": true,
+        "playersDetail": [
+          {
+            "player": 1,
+            "normalMoves": 109,
+            "movesPerMinute": [
+              7,
+              7,
+              7,
+              8,
+              7,
+              7,
+              8,
+              7,
+              8,
+              7,
+              6,
+              8,
+              7,
+              7,
+              8
+            ],
+            "acceptedItemCommands": 2,
+            "startDetourMoves": 0,
+            "successfulStartDetours": [],
+            "navigationDecisionCount": 110,
+            "navigationSkipped": 0,
+            "navigationBlockedReasons": {}
+          },
+          {
+            "player": 2,
+            "normalMoves": 111,
+            "movesPerMinute": [
+              8,
+              7,
+              7,
+              8,
+              7,
+              8,
+              7,
+              7,
+              8,
+              7,
+              7,
+              8,
+              7,
+              7,
+              8
+            ],
+            "acceptedItemCommands": 6,
+            "startDetourMoves": 0,
+            "successfulStartDetours": [],
+            "navigationDecisionCount": 111,
+            "navigationSkipped": 0,
+            "navigationBlockedReasons": {}
+          },
+          {
+            "player": 3,
+            "normalMoves": 111,
+            "movesPerMinute": [
+              8,
+              7,
+              7,
+              8,
+              7,
+              7,
+              8,
+              7,
+              7,
+              8,
+              7,
+              8,
+              7,
+              7,
+              8
+            ],
+            "acceptedItemCommands": 1,
+            "startDetourMoves": 0,
+            "successfulStartDetours": [],
+            "navigationDecisionCount": 111,
+            "navigationSkipped": 0,
+            "navigationBlockedReasons": {}
+          },
+          {
+            "player": 4,
+            "normalMoves": 111,
+            "movesPerMinute": [
+              8,
+              7,
+              7,
+              8,
+              7,
+              7,
+              8,
+              7,
+              7,
+              8,
+              7,
+              8,
+              7,
+              7,
+              8
+            ],
+            "acceptedItemCommands": 1,
+            "startDetourMoves": 0,
+            "successfulStartDetours": [],
+            "navigationDecisionCount": 111,
+            "navigationSkipped": 0,
+            "navigationBlockedReasons": {}
+          },
+          {
+            "player": 5,
+            "normalMoves": 111,
+            "movesPerMinute": [
+              8,
+              7,
+              7,
+              8,
+              7,
+              7,
+              8,
+              7,
+              8,
+              7,
+              7,
+              8,
+              7,
+              7,
+              8
+            ],
+            "acceptedItemCommands": 3,
+            "startDetourMoves": 0,
+            "successfulStartDetours": [],
+            "navigationDecisionCount": 111,
+            "navigationSkipped": 0,
+            "navigationBlockedReasons": {}
+          },
+          {
+            "player": 6,
+            "normalMoves": 110,
+            "movesPerMinute": [
+              8,
+              7,
+              7,
+              8,
+              7,
+              7,
+              8,
+              7,
+              7,
+              8,
+              7,
+              7,
+              8,
+              7,
+              7
+            ],
+            "acceptedItemCommands": 2,
+            "startDetourMoves": 0,
+            "successfulStartDetours": [],
+            "navigationDecisionCount": 110,
+            "navigationSkipped": 0,
+            "navigationBlockedReasons": {}
+          },
+          {
+            "player": 7,
+            "normalMoves": 111,
+            "movesPerMinute": [
+              7,
+              8,
+              7,
+              8,
+              7,
+              7,
+              8,
+              7,
+              7,
+              8,
+              7,
+              8,
+              7,
+              7,
+              8
+            ],
+            "acceptedItemCommands": 2,
+            "startDetourMoves": 0,
+            "successfulStartDetours": [],
+            "navigationDecisionCount": 111,
+            "navigationSkipped": 0,
+            "navigationBlockedReasons": {}
+          },
+          {
+            "player": 8,
+            "normalMoves": 107,
+            "movesPerMinute": [
+              7,
+              8,
+              7,
+              4,
+              7,
+              8,
+              7,
+              8,
+              7,
+              7,
+              8,
+              7,
+              7,
+              8,
+              7
+            ],
+            "acceptedItemCommands": 4,
+            "startDetourMoves": 0,
+            "successfulStartDetours": [],
+            "navigationDecisionCount": 107,
+            "navigationSkipped": 0,
+            "navigationBlockedReasons": {}
+          }
+        ],
+        "navigation": {
+          "policy": "prefer-two-loop-documents-then-actual-start-candidate",
+          "goalPageId": "90112",
+          "allowedNonGoalDocuments": [
+            {
+              "title": "S5 순환 문서 하나 73b114e5",
+              "pageId": "90113",
+              "route": "preferred-loop"
+            },
+            {
+              "title": "S5 순환 문서 둘 73b114e5",
+              "pageId": "90114",
+              "route": "preferred-loop"
+            },
+            {
+              "title": "S5 첫 후보 73b114e5",
+              "pageId": "90111",
+              "route": "actual-start-detour"
+            }
+          ]
+        },
+        "totalStartDetourMoves": 0,
+        "startDetourRuntimeCoverage": "not observed; static independent review only",
+        "itemUseObserved": true,
+        "acceptedItemCommands": 21,
+        "finalServerPresent": true,
+        "naturalGrants": 35,
+        "consumedGrants": 20,
+        "grantCountMeaning": "Natural grants count source_round grants; consumedGrants includes other ordinary rewards. Item consumption is confirmed per arm, not necessarily for every player.",
+        "duplicateProductRequests": 0,
+        "duplicateEngineRequests": 0,
+        "duplicateMovementSteps": 0,
+        "snapshotAndProgressMatch": true,
+        "progressRegressions": 0,
+        "maxConcurrentState": 1,
+        "maxConcurrentRoom": 1,
+        "invalidScopes": 0,
+        "conflictingReceiptResponses": 0,
+        "environment": {
+          "variant": "baseline",
+          "phase2Enabled": true,
+          "migrationCount": 75,
+          "functionDigests": {
+            "grantReader": "5351e53a6b5c3e350767093fbb36bbf0aadbdf9841d6465cd079d6df448eea4e",
+            "legacyReader": "8226a4b277e89e51b31416103858c43fb79bf3004fd12025fd126b1426f5af39",
+            "presenceHelper": null
+          },
+          "presenceHelperExists": false
+        },
+        "blankPreflight": {
+          "freezeDurationMs": 1003.2000000000116,
+          "timerTicksDuringFreeze": 0,
+          "sameDocument": true,
+          "frameNavigations": [],
+          "nativeVisibleAfter": true,
+          "trustedFreeze": 1,
+          "trustedResume": 1
+        },
+        "gamePreflight": {
+          "freezeDurationMs": 12001.099999999977,
+          "timerTicksDuringFreeze": 0,
+          "sameDocument": true,
+          "frameNavigations": [],
+          "nativeVisibleAfter": true,
+          "trustedFreeze": 1,
+          "trustedResume": 1
+        },
+        "http503": {
+          "injectedRequests": 5,
+          "maxConcurrent": 1,
+          "recoveryAfterReleaseMs": 6301,
+          "articleAndPathRetained": true,
+          "missingDuringOutage": 0,
+          "followupMove": true
+        },
+        "websocket": {
+          "recoveryAfterReleaseMs": 8015,
+          "followupMoveWhileBlocked": true,
+          "blockedReconnectAttempts": 6,
+          "acceptedBefore": 1,
+          "acceptedAfter": 2,
+          "recoveredEmoteFrames": 1,
+          "recoveredPlayerToPlayerDelivery": true
+        },
+        "lifecycle": {
+          "native": {
+            "freezeDurationMs": 12035.29999999993,
+            "timerTicksDuringFreeze": 0,
+            "sameDocument": true,
+            "frameNavigations": [],
+            "nativeVisibleAfter": true,
+            "trustedFreeze": 1,
+            "trustedResume": 1
+          },
+          "recoveryAfterResumeMs": 506,
+          "articleAndPathRetained": true,
+          "followupMove": true
+        },
+        "finishAndRematch": true,
+        "unexpectedMainframeNavigationsBeforeFinish": 0,
+        "errorsByPhase": {
+          "duringSustained": [
+            {
+              "kind": "document",
+              "status": 400,
+              "code": "22023",
+              "failure": null,
+              "count": 25
+            },
+            {
+              "kind": "document",
+              "status": null,
+              "code": null,
+              "failure": "aborted",
+              "count": 1
+            },
+            {
+              "kind": "state",
+              "status": 503,
+              "code": "PGRST003",
+              "failure": null,
+              "count": 5
+            }
+          ],
+          "afterSustained": [
+            {
+              "kind": "state",
+              "status": 400,
+              "code": "P0001",
+              "failure": null,
+              "count": 1
+            },
+            {
+              "kind": "state",
+              "status": 200,
+              "code": null,
+              "failure": "aborted",
+              "count": 1
+            }
+          ]
+        },
+        "http400Timelines": [
+          {
+            "player": 1,
+            "kind": "document",
+            "code": "22023",
+            "atMs": 50268,
+            "endMs": 50282,
+            "phase": "duringSustained",
+            "nextDocument200AtMs": 50313,
+            "nextHealthyStateAtMs": 50324,
+            "nextMovedAtMs": 58319
+          },
+          {
+            "player": 1,
+            "kind": "document",
+            "code": "22023",
+            "atMs": 262561,
+            "endMs": 262578,
+            "phase": "duringSustained",
+            "nextDocument200AtMs": 262604,
+            "nextHealthyStateAtMs": 262612,
+            "nextMovedAtMs": 270612
+          },
+          {
+            "player": 1,
+            "kind": "document",
+            "code": "22023",
+            "atMs": 760674,
+            "endMs": 760685,
+            "phase": "duringSustained",
+            "nextDocument200AtMs": 760728,
+            "nextHealthyStateAtMs": 760721,
+            "nextMovedAtMs": 768523
+          },
+          {
+            "player": 1,
+            "kind": "document",
+            "code": "22023",
+            "atMs": 867370,
+            "endMs": 867388,
+            "phase": "duringSustained",
+            "nextDocument200AtMs": 867457,
+            "nextHealthyStateAtMs": 867462,
+            "nextMovedAtMs": 875585
+          },
+          {
+            "player": 2,
+            "kind": "document",
+            "code": "22023",
+            "atMs": 172607,
+            "endMs": 172618,
+            "phase": "duringSustained",
+            "nextDocument200AtMs": 172642,
+            "nextHealthyStateAtMs": 172647,
+            "nextMovedAtMs": 180611
+          },
+          {
+            "player": 2,
+            "kind": "document",
+            "code": "22023",
+            "atMs": 253567,
+            "endMs": 253572,
+            "phase": "duringSustained",
+            "nextDocument200AtMs": 253597,
+            "nextHealthyStateAtMs": 253601,
+            "nextMovedAtMs": 261824
+          },
+          {
+            "player": 2,
+            "kind": "document",
+            "code": "22023",
+            "atMs": 726081,
+            "endMs": 726087,
+            "phase": "duringSustained",
+            "nextDocument200AtMs": 726154,
+            "nextHealthyStateAtMs": 726198,
+            "nextMovedAtMs": 734332
+          },
+          {
+            "player": 3,
+            "kind": "document",
+            "code": "22023",
+            "atMs": 34276,
+            "endMs": 34351,
+            "phase": "duringSustained",
+            "nextDocument200AtMs": 34385,
+            "nextHealthyStateAtMs": 34395,
+            "nextMovedAtMs": 42543
+          },
+          {
+            "player": 3,
+            "kind": "document",
+            "code": "22023",
+            "atMs": 181630,
+            "endMs": 181653,
+            "phase": "duringSustained",
+            "nextDocument200AtMs": 181674,
+            "nextHealthyStateAtMs": 181681,
+            "nextMovedAtMs": 189597
+          },
+          {
+            "player": 3,
+            "kind": "document",
+            "code": "22023",
+            "atMs": 744613,
+            "endMs": 744628,
+            "phase": "duringSustained",
+            "nextDocument200AtMs": 744653,
+            "nextHealthyStateAtMs": 744662,
+            "nextMovedAtMs": 752837
+          },
+          {
+            "player": 3,
+            "kind": "document",
+            "code": "22023",
+            "atMs": 785125,
+            "endMs": 785152,
+            "phase": "duringSustained",
+            "nextDocument200AtMs": 785265,
+            "nextHealthyStateAtMs": 785252,
+            "nextMovedAtMs": 793592
+          },
+          {
+            "player": 3,
+            "kind": "document",
+            "code": "22023",
+            "atMs": 875109,
+            "endMs": 875116,
+            "phase": "duringSustained",
+            "nextDocument200AtMs": 875143,
+            "nextHealthyStateAtMs": 875145,
+            "nextMovedAtMs": 882986
+          },
+          {
+            "player": 4,
+            "kind": "document",
+            "code": "22023",
+            "atMs": 245761,
+            "endMs": 245769,
+            "phase": "duringSustained",
+            "nextDocument200AtMs": 245790,
+            "nextHealthyStateAtMs": 245798,
+            "nextMovedAtMs": 253876
+          },
+          {
+            "player": 4,
+            "kind": "document",
+            "code": "22023",
+            "atMs": 385237,
+            "endMs": 385248,
+            "phase": "duringSustained",
+            "nextDocument200AtMs": 385273,
+            "nextHealthyStateAtMs": 385277,
+            "nextMovedAtMs": 393805
+          },
+          {
+            "player": 4,
+            "kind": "document",
+            "code": "22023",
+            "atMs": 402186,
+            "endMs": 402226,
+            "phase": "duringSustained",
+            "nextDocument200AtMs": 402278,
+            "nextHealthyStateAtMs": 402276,
+            "nextMovedAtMs": 410192
+          },
+          {
+            "player": 4,
+            "kind": "document",
+            "code": "22023",
+            "atMs": 589593,
+            "endMs": 589603,
+            "phase": "duringSustained",
+            "nextDocument200AtMs": 589625,
+            "nextHealthyStateAtMs": 589631,
+            "nextMovedAtMs": 598056
+          },
+          {
+            "player": 4,
+            "kind": "document",
+            "code": "22023",
+            "atMs": 687592,
+            "endMs": 687623,
+            "phase": "duringSustained",
+            "nextDocument200AtMs": 687652,
+            "nextHealthyStateAtMs": 687659,
+            "nextMovedAtMs": 695721
+          },
+          {
+            "player": 4,
+            "kind": "state",
+            "code": "P0001",
+            "atMs": 904051,
+            "endMs": 904113,
+            "phase": "afterSustained",
+            "nextDocument200AtMs": null,
+            "nextHealthyStateAtMs": null,
+            "nextMovedAtMs": null
+          },
+          {
+            "player": 5,
+            "kind": "document",
+            "code": "22023",
+            "atMs": 377121,
+            "endMs": 377140,
+            "phase": "duringSustained",
+            "nextDocument200AtMs": 377160,
+            "nextHealthyStateAtMs": 377175,
+            "nextMovedAtMs": 384807
+          },
+          {
+            "player": 5,
+            "kind": "document",
+            "code": "22023",
+            "atMs": 563849,
+            "endMs": 563859,
+            "phase": "duringSustained",
+            "nextDocument200AtMs": 563881,
+            "nextHealthyStateAtMs": 563893,
+            "nextMovedAtMs": 571842
+          },
+          {
+            "player": 5,
+            "kind": "document",
+            "code": "22023",
+            "atMs": 588500,
+            "endMs": 588521,
+            "phase": "duringSustained",
+            "nextDocument200AtMs": 588591,
+            "nextHealthyStateAtMs": 588574,
+            "nextMovedAtMs": 596619
+          },
+          {
+            "player": 6,
+            "kind": "document",
+            "code": "22023",
+            "atMs": 605711,
+            "endMs": 605722,
+            "phase": "duringSustained",
+            "nextDocument200AtMs": 605758,
+            "nextHealthyStateAtMs": 605758,
+            "nextMovedAtMs": 613984
+          },
+          {
+            "player": 6,
+            "kind": "document",
+            "code": "22023",
+            "atMs": 851548,
+            "endMs": 851601,
+            "phase": "duringSustained",
+            "nextDocument200AtMs": 851623,
+            "nextHealthyStateAtMs": 851656,
+            "nextMovedAtMs": 859520
+          },
+          {
+            "player": 6,
+            "kind": "document",
+            "code": "22023",
+            "atMs": 876209,
+            "endMs": 876218,
+            "phase": "duringSustained",
+            "nextDocument200AtMs": 876247,
+            "nextHealthyStateAtMs": 876253,
+            "nextMovedAtMs": 884641
+          },
+          {
+            "player": 7,
+            "kind": "document",
+            "code": "22023",
+            "atMs": 312586,
+            "endMs": 312611,
+            "phase": "duringSustained",
+            "nextDocument200AtMs": 312629,
+            "nextHealthyStateAtMs": 312649,
+            "nextMovedAtMs": 320464
+          },
+          {
+            "player": 8,
+            "kind": "document",
+            "code": "22023",
+            "atMs": 870584,
+            "endMs": 870603,
+            "phase": "duringSustained",
+            "nextDocument200AtMs": 870627,
+            "nextHealthyStateAtMs": 870636,
+            "nextMovedAtMs": 878659
+          }
+        ],
+        "timeouts": 0,
+        "inventory": [
+          {
+            "player": 1,
+            "sampleCount": 63,
+            "twoReactiveSamples": 0,
+            "parryCorrectionSamples": 0,
+            "twoReactiveRuns": [],
+            "parryCorrectionRuns": [],
+            "noSelectableHeldSlotSamples": 0
+          },
+          {
+            "player": 2,
+            "sampleCount": 63,
+            "twoReactiveSamples": 0,
+            "parryCorrectionSamples": 0,
+            "twoReactiveRuns": [],
+            "parryCorrectionRuns": [],
+            "noSelectableHeldSlotSamples": 0
+          },
+          {
+            "player": 3,
+            "sampleCount": 63,
+            "twoReactiveSamples": 2,
+            "parryCorrectionSamples": 2,
+            "twoReactiveRuns": [
+              {
+                "samples": 2,
+                "firstAtMs": 64272,
+                "lastAtMs": 78332,
+                "sampleSpanMs": 14060
+              }
+            ],
+            "parryCorrectionRuns": [
+              {
+                "samples": 2,
+                "firstAtMs": 64272,
+                "lastAtMs": 78332,
+                "sampleSpanMs": 14060
+              }
+            ],
+            "noSelectableHeldSlotSamples": 0
+          },
+          {
+            "player": 4,
+            "sampleCount": 63,
+            "twoReactiveSamples": 0,
+            "parryCorrectionSamples": 0,
+            "twoReactiveRuns": [],
+            "parryCorrectionRuns": [],
+            "noSelectableHeldSlotSamples": 0
+          },
+          {
+            "player": 5,
+            "sampleCount": 63,
+            "twoReactiveSamples": 0,
+            "parryCorrectionSamples": 0,
+            "twoReactiveRuns": [],
+            "parryCorrectionRuns": [],
+            "noSelectableHeldSlotSamples": 0
+          },
+          {
+            "player": 6,
+            "sampleCount": 63,
+            "twoReactiveSamples": 60,
+            "parryCorrectionSamples": 0,
+            "twoReactiveRuns": [
+              {
+                "samples": 60,
+                "firstAtMs": 52374,
+                "lastAtMs": 893377,
+                "sampleSpanMs": 841003
+              }
+            ],
+            "parryCorrectionRuns": [],
+            "noSelectableHeldSlotSamples": 0
+          },
+          {
+            "player": 7,
+            "sampleCount": 63,
+            "twoReactiveSamples": 0,
+            "parryCorrectionSamples": 0,
+            "twoReactiveRuns": [],
+            "parryCorrectionRuns": [],
+            "noSelectableHeldSlotSamples": 0
+          },
+          {
+            "player": 8,
+            "sampleCount": 62,
+            "twoReactiveSamples": 57,
+            "parryCorrectionSamples": 0,
+            "twoReactiveRuns": [
+              {
+                "samples": 57,
+                "firstAtMs": 82624,
+                "lastAtMs": 897768,
+                "sampleSpanMs": 815144
+              }
+            ],
+            "parryCorrectionRuns": [],
+            "noSelectableHeldSlotSamples": 0
+          }
+        ],
+        "inventoryInterpretation": "Periodic DOM observations, not continuous proof between samples. Slot selectability does not prove reactive item usability. Long same-slot spans did not stop recorded movement.",
+        "fontFixtureTotalRequests": 20,
+        "fontFixtureLimitation": "System fallback fonts; hosted font loading and final font metrics are not validated.",
+        "screenshots": [
+          "state-outage.png",
+          "s5-8-finished-rematch.png",
+          "websocket-fallback.png",
+          "sustained-ready-to-finish.png"
+        ],
+        "artifactUrl": "https://github.com/Yu-HsH/wiki/actions/runs/46257226827/artifacts/15309282417",
+        "jobUrl": "https://github.com/Yu-HsH/wiki/actions/runs/46257226827/job/141328510745",
+        "downloadedZipHashVerified": true
+      },
+      {
+        "variant": "presence-review",
+        "players": 3,
+        "jobId": 141328510816,
+        "artifactId": 15308858428,
+        "zipSha256": "11fdc96b2b66cf90e02501da0bd50a028857d0a3e4193729a12d4211d50646ed",
+        "outcome": "passed",
+        "sourceRevision": {
+          "commit": "83c76f664c52d9bc185c6f6b973c28fbd2b4f6ed",
+          "tree": "7b6c998b392bbe2917194c6d8729c6dc4125e54a",
+          "uncommitted": false,
+          "trackedChanges": [],
+          "untrackedPaths": []
+        },
+        "completedDurationMs": 900290,
+        "recordedAtDurationMs": 919883,
+        "normalMoves": 329,
+        "allPlayersMovedInAll15Minutes": true,
+        "playersDetail": [
+          {
+            "player": 1,
+            "normalMoves": 110,
+            "movesPerMinute": [
+              8,
+              7,
+              7,
+              8,
+              7,
+              8,
+              7,
+              7,
+              8,
+              7,
+              6,
+              8,
+              7,
+              7,
+              8
+            ],
+            "acceptedItemCommands": 0,
+            "startDetourMoves": 0,
+            "successfulStartDetours": [],
+            "navigationDecisionCount": 110,
+            "navigationSkipped": 0,
+            "navigationBlockedReasons": {}
+          },
+          {
+            "player": 2,
+            "normalMoves": 111,
+            "movesPerMinute": [
+              8,
+              7,
+              7,
+              8,
+              7,
+              8,
+              7,
+              7,
+              8,
+              7,
+              7,
+              8,
+              7,
+              8,
+              7
+            ],
+            "acceptedItemCommands": 5,
+            "startDetourMoves": 0,
+            "successfulStartDetours": [],
+            "navigationDecisionCount": 111,
+            "navigationSkipped": 0,
+            "navigationBlockedReasons": {}
+          },
+          {
+            "player": 3,
+            "normalMoves": 108,
+            "movesPerMinute": [
+              7,
+              7,
+              7,
+              6,
+              7,
+              7,
+              8,
+              7,
+              8,
+              7,
+              7,
+              8,
+              7,
+              7,
+              8
+            ],
+            "acceptedItemCommands": 2,
+            "startDetourMoves": 0,
+            "successfulStartDetours": [],
+            "navigationDecisionCount": 109,
+            "navigationSkipped": 0,
+            "navigationBlockedReasons": {}
+          }
+        ],
+        "navigation": {
+          "policy": "prefer-two-loop-documents-then-actual-start-candidate",
+          "goalPageId": "90112",
+          "allowedNonGoalDocuments": [
+            {
+              "title": "S5 순환 문서 하나 99903921",
+              "pageId": "90113",
+              "route": "preferred-loop"
+            },
+            {
+              "title": "S5 순환 문서 둘 99903921",
+              "pageId": "90114",
+              "route": "preferred-loop"
+            },
+            {
+              "title": "S5 첫 후보 99903921",
+              "pageId": "90111",
+              "route": "actual-start-detour"
+            }
+          ]
+        },
+        "totalStartDetourMoves": 0,
+        "startDetourRuntimeCoverage": "not observed; static independent review only",
+        "itemUseObserved": true,
+        "acceptedItemCommands": 7,
+        "finalServerPresent": true,
+        "naturalGrants": 11,
+        "consumedGrants": 5,
+        "grantCountMeaning": "Natural grants count source_round grants; consumedGrants includes other ordinary rewards. Item consumption is confirmed per arm, not necessarily for every player.",
+        "duplicateProductRequests": 0,
+        "duplicateEngineRequests": 0,
+        "duplicateMovementSteps": 0,
+        "snapshotAndProgressMatch": true,
+        "progressRegressions": 0,
+        "maxConcurrentState": 1,
+        "maxConcurrentRoom": 1,
+        "invalidScopes": 0,
+        "conflictingReceiptResponses": 0,
+        "environment": {
+          "variant": "presence-review",
+          "phase2Enabled": true,
+          "migrationCount": 75,
+          "functionDigests": {
+            "grantReader": "f6fe6cc48ff09294bee9ca394dbc0f14509e6a15b914f10b66cc13501ea8d707",
+            "legacyReader": "8226a4b277e89e51b31416103858c43fb79bf3004fd12025fd126b1426f5af39",
+            "presenceHelper": "ddf5f97b1b7a2046b39346fe72fdc965763030fb9b4b8dac162012688b06eec1"
+          },
+          "presenceHelperExists": true
+        },
+        "blankPreflight": {
+          "freezeDurationMs": 1002.7999999999884,
+          "timerTicksDuringFreeze": 0,
+          "sameDocument": true,
+          "frameNavigations": [],
+          "nativeVisibleAfter": true,
+          "trustedFreeze": 1,
+          "trustedResume": 1
+        },
+        "gamePreflight": {
+          "freezeDurationMs": 12001.700000000012,
+          "timerTicksDuringFreeze": 0,
+          "sameDocument": true,
+          "frameNavigations": [],
+          "nativeVisibleAfter": true,
+          "trustedFreeze": 1,
+          "trustedResume": 1
+        },
+        "http503": {
+          "injectedRequests": 4,
+          "maxConcurrent": 1,
+          "recoveryAfterReleaseMs": 2003,
+          "articleAndPathRetained": true,
+          "missingDuringOutage": 0,
+          "followupMove": true
+        },
+        "websocket": {
+          "recoveryAfterReleaseMs": 8011,
+          "followupMoveWhileBlocked": true,
+          "blockedReconnectAttempts": 6,
+          "acceptedBefore": 1,
+          "acceptedAfter": 2,
+          "recoveredEmoteFrames": 1,
+          "recoveredPlayerToPlayerDelivery": true
+        },
+        "lifecycle": {
+          "native": {
+            "freezeDurationMs": 12007.5,
+            "timerTicksDuringFreeze": 0,
+            "sameDocument": true,
+            "frameNavigations": [],
+            "nativeVisibleAfter": true,
+            "trustedFreeze": 1,
+            "trustedResume": 1
+          },
+          "recoveryAfterResumeMs": 502,
+          "articleAndPathRetained": true,
+          "followupMove": true
+        },
+        "finishAndRematch": true,
+        "unexpectedMainframeNavigationsBeforeFinish": 0,
+        "errorsByPhase": {
+          "duringSustained": [
+            {
+              "kind": "state",
+              "status": 503,
+              "code": "PGRST003",
+              "failure": null,
+              "count": 4
+            }
+          ],
+          "afterSustained": [
+            {
+              "kind": "state",
+              "status": null,
+              "code": null,
+              "failure": "aborted",
+              "count": 1
+            }
+          ]
+        },
+        "http400Timelines": [],
+        "timeouts": 0,
+        "inventory": [
+          {
+            "player": 1,
+            "sampleCount": 63,
+            "twoReactiveSamples": 63,
+            "parryCorrectionSamples": 0,
+            "twoReactiveRuns": [
+              {
+                "samples": 63,
+                "firstAtMs": 6128,
+                "lastAtMs": 898180,
+                "sampleSpanMs": 892052
+              }
+            ],
+            "parryCorrectionRuns": [],
+            "noSelectableHeldSlotSamples": 0
+          },
+          {
+            "player": 2,
+            "sampleCount": 63,
+            "twoReactiveSamples": 57,
+            "parryCorrectionSamples": 0,
+            "twoReactiveRuns": [
+              {
+                "samples": 57,
+                "firstAtMs": 91676,
+                "lastAtMs": 888501,
+                "sampleSpanMs": 796825
+              }
+            ],
+            "parryCorrectionRuns": [],
+            "noSelectableHeldSlotSamples": 0
+          },
+          {
+            "player": 3,
+            "sampleCount": 62,
+            "twoReactiveSamples": 0,
+            "parryCorrectionSamples": 0,
+            "twoReactiveRuns": [],
+            "parryCorrectionRuns": [],
+            "noSelectableHeldSlotSamples": 0
+          }
+        ],
+        "inventoryInterpretation": "Periodic DOM observations, not continuous proof between samples. Slot selectability does not prove reactive item usability. Long same-slot spans did not stop recorded movement.",
+        "fontFixtureTotalRequests": 10,
+        "fontFixtureLimitation": "System fallback fonts; hosted font loading and final font metrics are not validated.",
+        "screenshots": [
+          "state-outage.png",
+          "websocket-fallback.png",
+          "s5-3-finished-rematch.png",
+          "sustained-ready-to-finish.png"
+        ],
+        "artifactUrl": "https://github.com/Yu-HsH/wiki/actions/runs/46257226827/artifacts/15308858428",
+        "jobUrl": "https://github.com/Yu-HsH/wiki/actions/runs/46257226827/job/141328510816",
+        "downloadedZipHashVerified": true
+      },
+      {
+        "variant": "presence-review",
+        "players": 8,
+        "jobId": 141328510746,
+        "artifactId": 15308892294,
+        "zipSha256": "6c9d5dac730eb99da7d1398dff5a495b8cf93713153dfd2e4c185f76e64c0284",
+        "outcome": "passed",
+        "sourceRevision": {
+          "commit": "83c76f664c52d9bc185c6f6b973c28fbd2b4f6ed",
+          "tree": "7b6c998b392bbe2917194c6d8729c6dc4125e54a",
+          "uncommitted": false,
+          "trackedChanges": [],
+          "untrackedPaths": []
+        },
+        "completedDurationMs": 900316,
+        "recordedAtDurationMs": 928357,
+        "normalMoves": 877,
+        "allPlayersMovedInAll15Minutes": true,
+        "playersDetail": [
+          {
+            "player": 1,
+            "normalMoves": 109,
+            "movesPerMinute": [
+              7,
+              7,
+              7,
+              8,
+              7,
+              7,
+              8,
+              7,
+              7,
+              8,
+              6,
+              8,
+              7,
+              7,
+              8
+            ],
+            "acceptedItemCommands": 11,
+            "startDetourMoves": 0,
+            "successfulStartDetours": [],
+            "navigationDecisionCount": 110,
+            "navigationSkipped": 0,
+            "navigationBlockedReasons": {}
+          },
+          {
+            "player": 2,
+            "normalMoves": 109,
+            "movesPerMinute": [
+              8,
+              7,
+              6,
+              7,
+              7,
+              7,
+              8,
+              7,
+              7,
+              8,
+              7,
+              7,
+              8,
+              7,
+              8
+            ],
+            "acceptedItemCommands": 4,
+            "startDetourMoves": 0,
+            "successfulStartDetours": [],
+            "navigationDecisionCount": 111,
+            "navigationSkipped": 0,
+            "navigationBlockedReasons": {}
+          },
+          {
+            "player": 3,
+            "normalMoves": 110,
+            "movesPerMinute": [
+              7,
+              7,
+              7,
+              8,
+              7,
+              7,
+              8,
+              7,
+              8,
+              7,
+              7,
+              8,
+              7,
+              7,
+              8
+            ],
+            "acceptedItemCommands": 0,
+            "startDetourMoves": 0,
+            "successfulStartDetours": [],
+            "navigationDecisionCount": 111,
+            "navigationSkipped": 0,
+            "navigationBlockedReasons": {}
+          },
+          {
+            "player": 4,
+            "normalMoves": 111,
+            "movesPerMinute": [
+              8,
+              7,
+              7,
+              8,
+              7,
+              8,
+              7,
+              7,
+              8,
+              7,
+              7,
+              8,
+              7,
+              7,
+              8
+            ],
+            "acceptedItemCommands": 10,
+            "startDetourMoves": 0,
+            "successfulStartDetours": [],
+            "navigationDecisionCount": 111,
+            "navigationSkipped": 0,
+            "navigationBlockedReasons": {}
+          },
+          {
+            "player": 5,
+            "normalMoves": 110,
+            "movesPerMinute": [
+              8,
+              7,
+              7,
+              8,
+              7,
+              7,
+              8,
+              7,
+              7,
+              8,
+              7,
+              7,
+              8,
+              7,
+              7
+            ],
+            "acceptedItemCommands": 7,
+            "startDetourMoves": 0,
+            "successfulStartDetours": [],
+            "navigationDecisionCount": 110,
+            "navigationSkipped": 0,
+            "navigationBlockedReasons": {}
+          },
+          {
+            "player": 6,
+            "normalMoves": 109,
+            "movesPerMinute": [
+              7,
+              7,
+              7,
+              8,
+              7,
+              7,
+              8,
+              7,
+              7,
+              8,
+              7,
+              7,
+              8,
+              7,
+              7
+            ],
+            "acceptedItemCommands": 0,
+            "startDetourMoves": 0,
+            "successfulStartDetours": [],
+            "navigationDecisionCount": 110,
+            "navigationSkipped": 0,
+            "navigationBlockedReasons": {}
+          },
+          {
+            "player": 7,
+            "normalMoves": 111,
+            "movesPerMinute": [
+              7,
+              8,
+              7,
+              8,
+              7,
+              7,
+              8,
+              7,
+              7,
+              8,
+              7,
+              7,
+              8,
+              7,
+              8
+            ],
+            "acceptedItemCommands": 0,
+            "startDetourMoves": 0,
+            "successfulStartDetours": [],
+            "navigationDecisionCount": 111,
+            "navigationSkipped": 0,
+            "navigationBlockedReasons": {}
+          },
+          {
+            "player": 8,
+            "normalMoves": 108,
+            "movesPerMinute": [
+              7,
+              8,
+              7,
+              5,
+              8,
+              7,
+              8,
+              7,
+              7,
+              8,
+              7,
+              7,
+              8,
+              7,
+              7
+            ],
+            "acceptedItemCommands": 5,
+            "startDetourMoves": 0,
+            "successfulStartDetours": [],
+            "navigationDecisionCount": 108,
+            "navigationSkipped": 0,
+            "navigationBlockedReasons": {}
+          }
+        ],
+        "navigation": {
+          "policy": "prefer-two-loop-documents-then-actual-start-candidate",
+          "goalPageId": "90112",
+          "allowedNonGoalDocuments": [
+            {
+              "title": "S5 순환 문서 하나 839e4980",
+              "pageId": "90113",
+              "route": "preferred-loop"
+            },
+            {
+              "title": "S5 순환 문서 둘 839e4980",
+              "pageId": "90114",
+              "route": "preferred-loop"
+            },
+            {
+              "title": "S5 첫 후보 839e4980",
+              "pageId": "90111",
+              "route": "actual-start-detour"
+            }
+          ]
+        },
+        "totalStartDetourMoves": 0,
+        "startDetourRuntimeCoverage": "not observed; static independent review only",
+        "itemUseObserved": true,
+        "acceptedItemCommands": 37,
+        "finalServerPresent": true,
+        "naturalGrants": 44,
+        "consumedGrants": 31,
+        "grantCountMeaning": "Natural grants count source_round grants; consumedGrants includes other ordinary rewards. Item consumption is confirmed per arm, not necessarily for every player.",
+        "duplicateProductRequests": 0,
+        "duplicateEngineRequests": 0,
+        "duplicateMovementSteps": 0,
+        "snapshotAndProgressMatch": true,
+        "progressRegressions": 0,
+        "maxConcurrentState": 1,
+        "maxConcurrentRoom": 1,
+        "invalidScopes": 0,
+        "conflictingReceiptResponses": 0,
+        "environment": {
+          "variant": "presence-review",
+          "phase2Enabled": true,
+          "migrationCount": 75,
+          "functionDigests": {
+            "grantReader": "f6fe6cc48ff09294bee9ca394dbc0f14509e6a15b914f10b66cc13501ea8d707",
+            "legacyReader": "8226a4b277e89e51b31416103858c43fb79bf3004fd12025fd126b1426f5af39",
+            "presenceHelper": "ddf5f97b1b7a2046b39346fe72fdc965763030fb9b4b8dac162012688b06eec1"
+          },
+          "presenceHelperExists": true
+        },
+        "blankPreflight": {
+          "freezeDurationMs": 1002.1000000000058,
+          "timerTicksDuringFreeze": 0,
+          "sameDocument": true,
+          "frameNavigations": [],
+          "nativeVisibleAfter": true,
+          "trustedFreeze": 1,
+          "trustedResume": 1
+        },
+        "gamePreflight": {
+          "freezeDurationMs": 12002.700000000012,
+          "timerTicksDuringFreeze": 0,
+          "sameDocument": true,
+          "frameNavigations": [],
+          "nativeVisibleAfter": true,
+          "trustedFreeze": 1,
+          "trustedResume": 1
+        },
+        "http503": {
+          "injectedRequests": 5,
+          "maxConcurrent": 1,
+          "recoveryAfterReleaseMs": 3504,
+          "articleAndPathRetained": true,
+          "missingDuringOutage": 0,
+          "followupMove": true
+        },
+        "websocket": {
+          "recoveryAfterReleaseMs": 7769,
+          "followupMoveWhileBlocked": true,
+          "blockedReconnectAttempts": 6,
+          "acceptedBefore": 1,
+          "acceptedAfter": 2,
+          "recoveredEmoteFrames": 1,
+          "recoveredPlayerToPlayerDelivery": true
+        },
+        "lifecycle": {
+          "native": {
+            "freezeDurationMs": 12057.199999999953,
+            "timerTicksDuringFreeze": 0,
+            "sameDocument": true,
+            "frameNavigations": [],
+            "nativeVisibleAfter": true,
+            "trustedFreeze": 1,
+            "trustedResume": 1
+          },
+          "recoveryAfterResumeMs": 255,
+          "articleAndPathRetained": true,
+          "followupMove": true
+        },
+        "finishAndRematch": true,
+        "unexpectedMainframeNavigationsBeforeFinish": 0,
+        "errorsByPhase": {
+          "duringSustained": [
+            {
+              "kind": "state",
+              "status": 503,
+              "code": "PGRST003",
+              "failure": null,
+              "count": 5
+            }
+          ],
+          "afterSustained": [
+            {
+              "kind": "state",
+              "status": 200,
+              "code": null,
+              "failure": "aborted",
+              "count": 2
+            }
+          ]
+        },
+        "http400Timelines": [],
+        "timeouts": 0,
+        "inventory": [
+          {
+            "player": 1,
+            "sampleCount": 63,
+            "twoReactiveSamples": 0,
+            "parryCorrectionSamples": 0,
+            "twoReactiveRuns": [],
+            "parryCorrectionRuns": [],
+            "noSelectableHeldSlotSamples": 0
+          },
+          {
+            "player": 2,
+            "sampleCount": 63,
+            "twoReactiveSamples": 0,
+            "parryCorrectionSamples": 0,
+            "twoReactiveRuns": [],
+            "parryCorrectionRuns": [],
+            "noSelectableHeldSlotSamples": 0
+          },
+          {
+            "player": 3,
+            "sampleCount": 63,
+            "twoReactiveSamples": 0,
+            "parryCorrectionSamples": 0,
+            "twoReactiveRuns": [],
+            "parryCorrectionRuns": [],
+            "noSelectableHeldSlotSamples": 0
+          },
+          {
+            "player": 4,
+            "sampleCount": 63,
+            "twoReactiveSamples": 0,
+            "parryCorrectionSamples": 0,
+            "twoReactiveRuns": [],
+            "parryCorrectionRuns": [],
+            "noSelectableHeldSlotSamples": 0
+          },
+          {
+            "player": 5,
+            "sampleCount": 63,
+            "twoReactiveSamples": 0,
+            "parryCorrectionSamples": 0,
+            "twoReactiveRuns": [],
+            "parryCorrectionRuns": [],
+            "noSelectableHeldSlotSamples": 0
+          },
+          {
+            "player": 6,
+            "sampleCount": 63,
+            "twoReactiveSamples": 0,
+            "parryCorrectionSamples": 0,
+            "twoReactiveRuns": [],
+            "parryCorrectionRuns": [],
+            "noSelectableHeldSlotSamples": 0
+          },
+          {
+            "player": 7,
+            "sampleCount": 63,
+            "twoReactiveSamples": 0,
+            "parryCorrectionSamples": 0,
+            "twoReactiveRuns": [],
+            "parryCorrectionRuns": [],
+            "noSelectableHeldSlotSamples": 0
+          },
+          {
+            "player": 8,
+            "sampleCount": 62,
+            "twoReactiveSamples": 0,
+            "parryCorrectionSamples": 0,
+            "twoReactiveRuns": [],
+            "parryCorrectionRuns": [],
+            "noSelectableHeldSlotSamples": 0
+          }
+        ],
+        "inventoryInterpretation": "Periodic DOM observations, not continuous proof between samples. Slot selectability does not prove reactive item usability. Long same-slot spans did not stop recorded movement.",
+        "fontFixtureTotalRequests": 20,
+        "fontFixtureLimitation": "System fallback fonts; hosted font loading and final font metrics are not validated.",
+        "screenshots": [
+          "state-outage.png",
+          "s5-8-finished-rematch.png",
+          "websocket-fallback.png",
+          "sustained-ready-to-finish.png"
+        ],
+        "artifactUrl": "https://github.com/Yu-HsH/wiki/actions/runs/46257226827/artifacts/15308892294",
+        "jobUrl": "https://github.com/Yu-HsH/wiki/actions/runs/46257226827/job/141328510746",
+        "downloadedZipHashVerified": true
+      }
+    ],
+    "evidenceReviewed": {
+      "readyToFinishImagesViewedForAllFourArms": true,
+      "nativeEventsAndRecordedActionsIndependentlyCompared": true,
+      "finishedAndRematchJobLogsReadForAllFourArms": true
+    }
+  },
+  "independentDatabaseAudit": {
+    "recordType": "ci7-sustained-independent-database-review",
+    "runId": 46257226827,
+    "approvedSourceCommit": "07b307b8e1392281c40a90455eae69731614cff1",
+    "checkedOutPrMergeCommit": "83c76f664c52d9bc185c6f6b973c28fbd2b4f6ed",
+    "sourceTree": "7b6c998b392bbe2917194c6d8729c6dc4125e54a",
+    "productionChanged": false,
+    "codeChangedForAudit": false,
+    "arms": [
+      {
+        "name": "s5-sustained-baseline-3-players",
+        "jobId": 141328510786,
+        "artifactId": 15308563943,
+        "zipSha256": "44736c98ac3ce2dd554dd3634afac21f585bf98db4491b0eb96390f8aa7a2f2a",
+        "zipMatchesProviderDigest": true,
+        "artifactHeadMatchesApprovedSource": true,
+        "jsonSha256": "7d394cdab660b42003b7b1501d5fdb5369ec02d9e8a5a24394c10b047a31225e",
+        "extractedJsonMatchesZip": true,
+        "artifactJson": "s5-sustained-baseline-3-players/s5-v4-sustained-3/s5-3-sustained-play.json",
+        "jobStatusArtifact": "success",
+        "outcome": "passed",
+        "completedDurationMs": 900261,
+        "recordedDurationMs": 919885,
+        "sourceRevision": {
+          "commit": "83c76f664c52d9bc185c6f6b973c28fbd2b4f6ed",
+          "tree": "7b6c998b392bbe2917194c6d8729c6dc4125e54a",
+          "uncommitted": false,
+          "trackedChanges": [],
+          "untrackedPaths": []
+        },
+        "sourceMatchesApprovedTree": true,
+        "recordedServerSnapshots": 16,
+        "recordedServerInvariantIssues": [],
+        "allSnapshotVariantFingerprintsVerified": true,
+        "finishAndRematch": true,
+        "itemUseObserved": true,
+        "failure": null,
+        "finalServerBeforeGoalFinish": {
+          "members": [
+            {
+              "player": 1,
+              "pageId": "90113",
+              "status": "playing",
+              "moveCount": 109,
+              "normalMoves": 109,
+              "engineStatus": "playing",
+              "naturalGrants": 6,
+              "consumedGrants": 4,
+              "progressVersion": 109,
+              "snapshotMatches": true,
+              "productProgressVersion": 109
+            },
+            {
+              "player": 2,
+              "pageId": "90113",
+              "status": "playing",
+              "moveCount": 111,
+              "normalMoves": 111,
+              "engineStatus": "playing",
+              "naturalGrants": 11,
+              "consumedGrants": 9,
+              "progressVersion": 111,
+              "snapshotMatches": true,
+              "productProgressVersion": 111
+            },
+            {
+              "player": 3,
+              "pageId": "90113",
+              "status": "playing",
+              "moveCount": 109,
+              "normalMoves": 109,
+              "engineStatus": "playing",
+              "naturalGrants": 5,
+              "consumedGrants": 3,
+              "progressVersion": 109,
+              "snapshotMatches": true,
+              "productProgressVersion": 109
+            }
+          ],
+          "environment": {
+            "variant": "baseline",
+            "phase2Enabled": true,
+            "migrationCount": 75,
+            "functionDigests": {
+              "grantReader": "5351e53a6b5c3e350767093fbb36bbf0aadbdf9841d6465cd079d6df448eea4e",
+              "legacyReader": "8226a4b277e89e51b31416103858c43fb79bf3004fd12025fd126b1426f5af39",
+              "presenceHelper": null
+            },
+            "presenceHelperExists": false
+          },
+          "engineReceiptCount": 1562,
+          "productReceiptCount": 396,
+          "duplicateMovementSteps": 0,
+          "duplicateEngineRequests": 0,
+          "duplicateProductRequests": 0
+        },
+        "movementComparison": [
+          {
+            "player": 1,
+            "controlNormalMoves": 109,
+            "recordedUniqueMovedWithinWorkload": 109,
+            "serverNormalMoves": 109,
+            "exactMatch": true,
+            "everyWorkloadMinuteHasMove": true,
+            "naturalGrants": 6,
+            "consumedGrants": 4,
+            "invalidScopes": 0,
+            "conflictingReceiptResponses": 0,
+            "progressRegressions": [],
+            "stateMaxConcurrent": 1,
+            "roomMaxConcurrent": 1,
+            "startDetourMoves": 0,
+            "observedSupplyRoundRange": [
+              0,
+              36
+            ]
+          },
+          {
+            "player": 2,
+            "controlNormalMoves": 111,
+            "recordedUniqueMovedWithinWorkload": 111,
+            "serverNormalMoves": 111,
+            "exactMatch": true,
+            "everyWorkloadMinuteHasMove": true,
+            "naturalGrants": 11,
+            "consumedGrants": 9,
+            "invalidScopes": 0,
+            "conflictingReceiptResponses": 0,
+            "progressRegressions": [],
+            "stateMaxConcurrent": 1,
+            "roomMaxConcurrent": 1,
+            "startDetourMoves": 0,
+            "observedSupplyRoundRange": [
+              0,
+              36
+            ]
+          },
+          {
+            "player": 3,
+            "controlNormalMoves": 109,
+            "recordedUniqueMovedWithinWorkload": 109,
+            "serverNormalMoves": 109,
+            "exactMatch": true,
+            "everyWorkloadMinuteHasMove": true,
+            "naturalGrants": 5,
+            "consumedGrants": 3,
+            "invalidScopes": 0,
+            "conflictingReceiptResponses": 0,
+            "progressRegressions": [],
+            "stateMaxConcurrent": 1,
+            "roomMaxConcurrent": 1,
+            "startDetourMoves": 0,
+            "observedSupplyRoundRange": [
+              0,
+              36
+            ]
+          }
+        ],
+        "finalTotals": {
+          "normalMoves": 329,
+          "naturalGrants": 22,
+          "consumedGrants": 16
+        },
+        "observedHttpErrors": [
+          {
+            "player": 1,
+            "kind": "document",
+            "status": 400,
+            "code": "22023",
+            "atMs": 375650,
+            "endMs": 375659,
+            "durationMs": 9,
+            "phase": "within-15-minute-workload",
+            "injected": false,
+            "nextSameKind200AfterErrorMs": 12,
+            "nextMovedAfterErrorMs": 8265
+          },
+          {
+            "player": 3,
+            "kind": "state",
+            "status": 503,
+            "code": "PGRST003",
+            "atMs": 204123,
+            "endMs": 204374,
+            "durationMs": 251,
+            "phase": "within-15-minute-workload",
+            "injected": true
+          },
+          {
+            "player": 3,
+            "kind": "state",
+            "status": 503,
+            "code": "PGRST003",
+            "atMs": 205482,
+            "endMs": 205733,
+            "durationMs": 251,
+            "phase": "within-15-minute-workload",
+            "injected": true
+          },
+          {
+            "player": 3,
+            "kind": "state",
+            "status": 503,
+            "code": "PGRST003",
+            "atMs": 207943,
+            "endMs": 208195,
+            "durationMs": 252,
+            "phase": "within-15-minute-workload",
+            "injected": true
+          },
+          {
+            "player": 3,
+            "kind": "state",
+            "status": 503,
+            "code": "PGRST003",
+            "atMs": 212759,
+            "endMs": 213013,
+            "durationMs": 254,
+            "phase": "within-15-minute-workload",
+            "injected": true
+          }
+        ],
+        "injectedStateErrorCount": 4,
+        "nonInjectedErrorCounts": {
+          "document:400:22023:within-15-minute-workload": 1
+        },
+        "stateHttp400WithinCompletedWorkload": 0,
+        "auditDecision": "passed-within-recorded-sustained-and-finish-scope"
+      },
+      {
+        "name": "s5-sustained-baseline-8-players",
+        "jobId": 141328510745,
+        "artifactId": 15309282417,
+        "zipSha256": "dfd503d414c5c3cba7130f9f06b9599849b2df23e761f0afd284867c37e4a94d",
+        "zipMatchesProviderDigest": true,
+        "artifactHeadMatchesApprovedSource": true,
+        "jsonSha256": "8451b2bb9e05e953e535a0f6363dc6bc8bd7212dbb1c699f7e96bbe62bbaf168",
+        "extractedJsonMatchesZip": true,
+        "artifactJson": "s5-sustained-baseline-8-players/s5-v4-sustained-8/s5-8-sustained-play.json",
+        "jobStatusArtifact": "success",
+        "outcome": "passed",
+        "completedDurationMs": 900613,
+        "recordedDurationMs": 928020,
+        "sourceRevision": {
+          "commit": "83c76f664c52d9bc185c6f6b973c28fbd2b4f6ed",
+          "tree": "7b6c998b392bbe2917194c6d8729c6dc4125e54a",
+          "uncommitted": false,
+          "trackedChanges": [],
+          "untrackedPaths": []
+        },
+        "sourceMatchesApprovedTree": true,
+        "recordedServerSnapshots": 16,
+        "recordedServerInvariantIssues": [],
+        "allSnapshotVariantFingerprintsVerified": true,
+        "finishAndRematch": true,
+        "itemUseObserved": true,
+        "failure": null,
+        "finalServerBeforeGoalFinish": {
+          "members": [
+            {
+              "player": 1,
+              "pageId": "90113",
+              "status": "playing",
+              "moveCount": 109,
+              "normalMoves": 109,
+              "engineStatus": "playing",
+              "naturalGrants": 4,
+              "consumedGrants": 2,
+              "progressVersion": 109,
+              "snapshotMatches": true,
+              "productProgressVersion": 109
+            },
+            {
+              "player": 2,
+              "pageId": "90113",
+              "status": "playing",
+              "moveCount": 111,
+              "normalMoves": 111,
+              "engineStatus": "playing",
+              "naturalGrants": 7,
+              "consumedGrants": 6,
+              "progressVersion": 111,
+              "snapshotMatches": true,
+              "productProgressVersion": 111
+            },
+            {
+              "player": 3,
+              "pageId": "90113",
+              "status": "playing",
+              "moveCount": 111,
+              "normalMoves": 111,
+              "engineStatus": "playing",
+              "naturalGrants": 4,
+              "consumedGrants": 2,
+              "progressVersion": 111,
+              "snapshotMatches": true,
+              "productProgressVersion": 111
+            },
+            {
+              "player": 4,
+              "pageId": "90113",
+              "status": "playing",
+              "moveCount": 111,
+              "normalMoves": 111,
+              "engineStatus": "playing",
+              "naturalGrants": 3,
+              "consumedGrants": 1,
+              "progressVersion": 111,
+              "snapshotMatches": true,
+              "productProgressVersion": 111
+            },
+            {
+              "player": 5,
+              "pageId": "90113",
+              "status": "playing",
+              "moveCount": 111,
+              "normalMoves": 111,
+              "engineStatus": "playing",
+              "naturalGrants": 4,
+              "consumedGrants": 2,
+              "progressVersion": 111,
+              "snapshotMatches": true,
+              "productProgressVersion": 111
+            },
+            {
+              "player": 6,
+              "pageId": "90114",
+              "status": "playing",
+              "moveCount": 110,
+              "normalMoves": 110,
+              "engineStatus": "playing",
+              "naturalGrants": 4,
+              "consumedGrants": 2,
+              "progressVersion": 110,
+              "snapshotMatches": true,
+              "productProgressVersion": 110
+            },
+            {
+              "player": 7,
+              "pageId": "90113",
+              "status": "playing",
+              "moveCount": 111,
+              "normalMoves": 111,
+              "engineStatus": "playing",
+              "naturalGrants": 4,
+              "consumedGrants": 2,
+              "progressVersion": 111,
+              "snapshotMatches": true,
+              "productProgressVersion": 111
+            },
+            {
+              "player": 8,
+              "pageId": "90113",
+              "status": "playing",
+              "moveCount": 107,
+              "normalMoves": 107,
+              "engineStatus": "playing",
+              "naturalGrants": 5,
+              "consumedGrants": 3,
+              "progressVersion": 107,
+              "snapshotMatches": true,
+              "productProgressVersion": 107
+            }
+          ],
+          "environment": {
+            "variant": "baseline",
+            "phase2Enabled": true,
+            "migrationCount": 75,
+            "functionDigests": {
+              "grantReader": "5351e53a6b5c3e350767093fbb36bbf0aadbdf9841d6465cd079d6df448eea4e",
+              "legacyReader": "8226a4b277e89e51b31416103858c43fb79bf3004fd12025fd126b1426f5af39",
+              "presenceHelper": null
+            },
+            "presenceHelperExists": false
+          },
+          "engineReceiptCount": 4379,
+          "productReceiptCount": 1147,
+          "duplicateMovementSteps": 0,
+          "duplicateEngineRequests": 0,
+          "duplicateProductRequests": 0
+        },
+        "movementComparison": [
+          {
+            "player": 1,
+            "controlNormalMoves": 109,
+            "recordedUniqueMovedWithinWorkload": 109,
+            "serverNormalMoves": 109,
+            "exactMatch": true,
+            "everyWorkloadMinuteHasMove": true,
+            "naturalGrants": 4,
+            "consumedGrants": 2,
+            "invalidScopes": 0,
+            "conflictingReceiptResponses": 0,
+            "progressRegressions": [],
+            "stateMaxConcurrent": 1,
+            "roomMaxConcurrent": 1,
+            "startDetourMoves": 0,
+            "observedSupplyRoundRange": [
+              0,
+              37
+            ]
+          },
+          {
+            "player": 2,
+            "controlNormalMoves": 111,
+            "recordedUniqueMovedWithinWorkload": 111,
+            "serverNormalMoves": 111,
+            "exactMatch": true,
+            "everyWorkloadMinuteHasMove": true,
+            "naturalGrants": 7,
+            "consumedGrants": 6,
+            "invalidScopes": 0,
+            "conflictingReceiptResponses": 0,
+            "progressRegressions": [],
+            "stateMaxConcurrent": 1,
+            "roomMaxConcurrent": 1,
+            "startDetourMoves": 0,
+            "observedSupplyRoundRange": [
+              1,
+              37
+            ]
+          },
+          {
+            "player": 3,
+            "controlNormalMoves": 111,
+            "recordedUniqueMovedWithinWorkload": 111,
+            "serverNormalMoves": 111,
+            "exactMatch": true,
+            "everyWorkloadMinuteHasMove": true,
+            "naturalGrants": 4,
+            "consumedGrants": 2,
+            "invalidScopes": 0,
+            "conflictingReceiptResponses": 0,
+            "progressRegressions": [],
+            "stateMaxConcurrent": 1,
+            "roomMaxConcurrent": 1,
+            "startDetourMoves": 0,
+            "observedSupplyRoundRange": [
+              1,
+              37
+            ]
+          },
+          {
+            "player": 4,
+            "controlNormalMoves": 111,
+            "recordedUniqueMovedWithinWorkload": 111,
+            "serverNormalMoves": 111,
+            "exactMatch": true,
+            "everyWorkloadMinuteHasMove": true,
+            "naturalGrants": 3,
+            "consumedGrants": 1,
+            "invalidScopes": 0,
+            "conflictingReceiptResponses": 0,
+            "progressRegressions": [],
+            "stateMaxConcurrent": 1,
+            "roomMaxConcurrent": 1,
+            "startDetourMoves": 0,
+            "observedSupplyRoundRange": [
+              1,
+              37
+            ]
+          },
+          {
+            "player": 5,
+            "controlNormalMoves": 111,
+            "recordedUniqueMovedWithinWorkload": 111,
+            "serverNormalMoves": 111,
+            "exactMatch": true,
+            "everyWorkloadMinuteHasMove": true,
+            "naturalGrants": 4,
+            "consumedGrants": 2,
+            "invalidScopes": 0,
+            "conflictingReceiptResponses": 0,
+            "progressRegressions": [],
+            "stateMaxConcurrent": 1,
+            "roomMaxConcurrent": 1,
+            "startDetourMoves": 0,
+            "observedSupplyRoundRange": [
+              1,
+              37
+            ]
+          },
+          {
+            "player": 6,
+            "controlNormalMoves": 110,
+            "recordedUniqueMovedWithinWorkload": 110,
+            "serverNormalMoves": 110,
+            "exactMatch": true,
+            "everyWorkloadMinuteHasMove": true,
+            "naturalGrants": 4,
+            "consumedGrants": 2,
+            "invalidScopes": 0,
+            "conflictingReceiptResponses": 0,
+            "progressRegressions": [],
+            "stateMaxConcurrent": 1,
+            "roomMaxConcurrent": 1,
+            "startDetourMoves": 0,
+            "observedSupplyRoundRange": [
+              1,
+              37
+            ]
+          },
+          {
+            "player": 7,
+            "controlNormalMoves": 111,
+            "recordedUniqueMovedWithinWorkload": 111,
+            "serverNormalMoves": 111,
+            "exactMatch": true,
+            "everyWorkloadMinuteHasMove": true,
+            "naturalGrants": 4,
+            "consumedGrants": 2,
+            "invalidScopes": 0,
+            "conflictingReceiptResponses": 0,
+            "progressRegressions": [],
+            "stateMaxConcurrent": 1,
+            "roomMaxConcurrent": 1,
+            "startDetourMoves": 0,
+            "observedSupplyRoundRange": [
+              0,
+              37
+            ]
+          },
+          {
+            "player": 8,
+            "controlNormalMoves": 107,
+            "recordedUniqueMovedWithinWorkload": 107,
+            "serverNormalMoves": 107,
+            "exactMatch": true,
+            "everyWorkloadMinuteHasMove": true,
+            "naturalGrants": 5,
+            "consumedGrants": 3,
+            "invalidScopes": 0,
+            "conflictingReceiptResponses": 0,
+            "progressRegressions": [],
+            "stateMaxConcurrent": 1,
+            "roomMaxConcurrent": 1,
+            "startDetourMoves": 0,
+            "observedSupplyRoundRange": [
+              1,
+              37
+            ]
+          }
+        ],
+        "finalTotals": {
+          "normalMoves": 881,
+          "naturalGrants": 35,
+          "consumedGrants": 20
+        },
+        "observedHttpErrors": [
+          {
+            "player": 1,
+            "kind": "document",
+            "status": 400,
+            "code": "22023",
+            "atMs": 50268,
+            "endMs": 50282,
+            "durationMs": 14,
+            "phase": "within-15-minute-workload",
+            "injected": false,
+            "nextSameKind200AfterErrorMs": 31,
+            "nextMovedAfterErrorMs": 8037
+          },
+          {
+            "player": 1,
+            "kind": "document",
+            "status": 400,
+            "code": "22023",
+            "atMs": 262561,
+            "endMs": 262578,
+            "durationMs": 17,
+            "phase": "within-15-minute-workload",
+            "injected": false,
+            "nextSameKind200AfterErrorMs": 26,
+            "nextMovedAfterErrorMs": 8034
+          },
+          {
+            "player": 1,
+            "kind": "document",
+            "status": 400,
+            "code": "22023",
+            "atMs": 760674,
+            "endMs": 760685,
+            "durationMs": 11,
+            "phase": "within-15-minute-workload",
+            "injected": false,
+            "nextSameKind200AfterErrorMs": 43,
+            "nextMovedAfterErrorMs": 7838
+          },
+          {
+            "player": 1,
+            "kind": "document",
+            "status": 400,
+            "code": "22023",
+            "atMs": 867370,
+            "endMs": 867388,
+            "durationMs": 18,
+            "phase": "within-15-minute-workload",
+            "injected": false,
+            "nextSameKind200AfterErrorMs": 69,
+            "nextMovedAfterErrorMs": 8197
+          },
+          {
+            "player": 2,
+            "kind": "document",
+            "status": 400,
+            "code": "22023",
+            "atMs": 172607,
+            "endMs": 172618,
+            "durationMs": 11,
+            "phase": "within-15-minute-workload",
+            "injected": false,
+            "nextSameKind200AfterErrorMs": 24,
+            "nextMovedAfterErrorMs": 7993
+          },
+          {
+            "player": 2,
+            "kind": "document",
+            "status": 400,
+            "code": "22023",
+            "atMs": 253567,
+            "endMs": 253572,
+            "durationMs": 5,
+            "phase": "within-15-minute-workload",
+            "injected": false,
+            "nextSameKind200AfterErrorMs": 25,
+            "nextMovedAfterErrorMs": 8252
+          },
+          {
+            "player": 2,
+            "kind": "document",
+            "status": 400,
+            "code": "22023",
+            "atMs": 726081,
+            "endMs": 726087,
+            "durationMs": 6,
+            "phase": "within-15-minute-workload",
+            "injected": false,
+            "nextSameKind200AfterErrorMs": 67,
+            "nextMovedAfterErrorMs": 8245
+          },
+          {
+            "player": 3,
+            "kind": "document",
+            "status": 400,
+            "code": "22023",
+            "atMs": 34276,
+            "endMs": 34351,
+            "durationMs": 75,
+            "phase": "within-15-minute-workload",
+            "injected": false,
+            "nextSameKind200AfterErrorMs": 34,
+            "nextMovedAfterErrorMs": 8192
+          },
+          {
+            "player": 3,
+            "kind": "document",
+            "status": 400,
+            "code": "22023",
+            "atMs": 181630,
+            "endMs": 181653,
+            "durationMs": 23,
+            "phase": "within-15-minute-workload",
+            "injected": false,
+            "nextSameKind200AfterErrorMs": 21,
+            "nextMovedAfterErrorMs": 7944
+          },
+          {
+            "player": 3,
+            "kind": "document",
+            "status": 400,
+            "code": "22023",
+            "atMs": 744613,
+            "endMs": 744628,
+            "durationMs": 15,
+            "phase": "within-15-minute-workload",
+            "injected": false,
+            "nextSameKind200AfterErrorMs": 25,
+            "nextMovedAfterErrorMs": 8209
+          },
+          {
+            "player": 3,
+            "kind": "document",
+            "status": 400,
+            "code": "22023",
+            "atMs": 785125,
+            "endMs": 785152,
+            "durationMs": 27,
+            "phase": "within-15-minute-workload",
+            "injected": false,
+            "nextSameKind200AfterErrorMs": 113,
+            "nextMovedAfterErrorMs": 8440
+          },
+          {
+            "player": 3,
+            "kind": "document",
+            "status": 400,
+            "code": "22023",
+            "atMs": 875109,
+            "endMs": 875116,
+            "durationMs": 7,
+            "phase": "within-15-minute-workload",
+            "injected": false,
+            "nextSameKind200AfterErrorMs": 27,
+            "nextMovedAfterErrorMs": 7870
+          },
+          {
+            "player": 4,
+            "kind": "document",
+            "status": 400,
+            "code": "22023",
+            "atMs": 245761,
+            "endMs": 245769,
+            "durationMs": 8,
+            "phase": "within-15-minute-workload",
+            "injected": false,
+            "nextSameKind200AfterErrorMs": 21,
+            "nextMovedAfterErrorMs": 8107
+          },
+          {
+            "player": 4,
+            "kind": "document",
+            "status": 400,
+            "code": "22023",
+            "atMs": 385237,
+            "endMs": 385248,
+            "durationMs": 11,
+            "phase": "within-15-minute-workload",
+            "injected": false,
+            "nextSameKind200AfterErrorMs": 25,
+            "nextMovedAfterErrorMs": 8557
+          },
+          {
+            "player": 4,
+            "kind": "document",
+            "status": 400,
+            "code": "22023",
+            "atMs": 402186,
+            "endMs": 402226,
+            "durationMs": 40,
+            "phase": "within-15-minute-workload",
+            "injected": false,
+            "nextSameKind200AfterErrorMs": 52,
+            "nextMovedAfterErrorMs": 7966
+          },
+          {
+            "player": 4,
+            "kind": "document",
+            "status": 400,
+            "code": "22023",
+            "atMs": 589593,
+            "endMs": 589603,
+            "durationMs": 10,
+            "phase": "within-15-minute-workload",
+            "injected": false,
+            "nextSameKind200AfterErrorMs": 22,
+            "nextMovedAfterErrorMs": 8453
+          },
+          {
+            "player": 4,
+            "kind": "document",
+            "status": 400,
+            "code": "22023",
+            "atMs": 687592,
+            "endMs": 687623,
+            "durationMs": 31,
+            "phase": "within-15-minute-workload",
+            "injected": false,
+            "nextSameKind200AfterErrorMs": 29,
+            "nextMovedAfterErrorMs": 8098
+          },
+          {
+            "player": 4,
+            "kind": "state",
+            "status": 400,
+            "code": "P0001",
+            "atMs": 904051,
+            "endMs": 904113,
+            "durationMs": 62,
+            "phase": "after-completed-workload",
+            "injected": false,
+            "nextSameKind200AfterErrorMs": null,
+            "nextMovedAfterErrorMs": null
+          },
+          {
+            "player": 5,
+            "kind": "document",
+            "status": 400,
+            "code": "22023",
+            "atMs": 377121,
+            "endMs": 377140,
+            "durationMs": 19,
+            "phase": "within-15-minute-workload",
+            "injected": false,
+            "nextSameKind200AfterErrorMs": 20,
+            "nextMovedAfterErrorMs": 7667
+          },
+          {
+            "player": 5,
+            "kind": "document",
+            "status": 400,
+            "code": "22023",
+            "atMs": 563849,
+            "endMs": 563859,
+            "durationMs": 10,
+            "phase": "within-15-minute-workload",
+            "injected": false,
+            "nextSameKind200AfterErrorMs": 22,
+            "nextMovedAfterErrorMs": 7983
+          },
+          {
+            "player": 5,
+            "kind": "document",
+            "status": 400,
+            "code": "22023",
+            "atMs": 588500,
+            "endMs": 588521,
+            "durationMs": 21,
+            "phase": "within-15-minute-workload",
+            "injected": false,
+            "nextSameKind200AfterErrorMs": 70,
+            "nextMovedAfterErrorMs": 8098
+          },
+          {
+            "player": 6,
+            "kind": "document",
+            "status": 400,
+            "code": "22023",
+            "atMs": 605711,
+            "endMs": 605722,
+            "durationMs": 11,
+            "phase": "within-15-minute-workload",
+            "injected": false,
+            "nextSameKind200AfterErrorMs": 36,
+            "nextMovedAfterErrorMs": 8262
+          },
+          {
+            "player": 6,
+            "kind": "document",
+            "status": 400,
+            "code": "22023",
+            "atMs": 851548,
+            "endMs": 851601,
+            "durationMs": 53,
+            "phase": "within-15-minute-workload",
+            "injected": false,
+            "nextSameKind200AfterErrorMs": 22,
+            "nextMovedAfterErrorMs": 7919
+          },
+          {
+            "player": 6,
+            "kind": "document",
+            "status": 400,
+            "code": "22023",
+            "atMs": 876209,
+            "endMs": 876218,
+            "durationMs": 9,
+            "phase": "within-15-minute-workload",
+            "injected": false,
+            "nextSameKind200AfterErrorMs": 29,
+            "nextMovedAfterErrorMs": 8423
+          },
+          {
+            "player": 7,
+            "kind": "document",
+            "status": 400,
+            "code": "22023",
+            "atMs": 312586,
+            "endMs": 312611,
+            "durationMs": 25,
+            "phase": "within-15-minute-workload",
+            "injected": false,
+            "nextSameKind200AfterErrorMs": 18,
+            "nextMovedAfterErrorMs": 7853
+          },
+          {
+            "player": 8,
+            "kind": "state",
+            "status": 503,
+            "code": "PGRST003",
+            "atMs": 201162,
+            "endMs": 201438,
+            "durationMs": 276,
+            "phase": "within-15-minute-workload",
+            "injected": true
+          },
+          {
+            "player": 8,
+            "kind": "state",
+            "status": 503,
+            "code": "PGRST003",
+            "atMs": 202527,
+            "endMs": 202779,
+            "durationMs": 252,
+            "phase": "within-15-minute-workload",
+            "injected": true
+          },
+          {
+            "player": 8,
+            "kind": "state",
+            "status": 503,
+            "code": "PGRST003",
+            "atMs": 204465,
+            "endMs": 204719,
+            "durationMs": 254,
+            "phase": "within-15-minute-workload",
+            "injected": true
+          },
+          {
+            "player": 8,
+            "kind": "state",
+            "status": 503,
+            "code": "PGRST003",
+            "atMs": 208481,
+            "endMs": 208734,
+            "durationMs": 253,
+            "phase": "within-15-minute-workload",
+            "injected": true
+          },
+          {
+            "player": 8,
+            "kind": "state",
+            "status": 503,
+            "code": "PGRST003",
+            "atMs": 217279,
+            "endMs": 217532,
+            "durationMs": 253,
+            "phase": "within-15-minute-workload",
+            "injected": true
+          },
+          {
+            "player": 8,
+            "kind": "document",
+            "status": 400,
+            "code": "22023",
+            "atMs": 870584,
+            "endMs": 870603,
+            "durationMs": 19,
+            "phase": "within-15-minute-workload",
+            "injected": false,
+            "nextSameKind200AfterErrorMs": 24,
+            "nextMovedAfterErrorMs": 8056
+          }
+        ],
+        "injectedStateErrorCount": 5,
+        "nonInjectedErrorCounts": {
+          "document:400:22023:within-15-minute-workload": 25,
+          "state:400:P0001:after-completed-workload": 1
+        },
+        "stateHttp400WithinCompletedWorkload": 0,
+        "auditDecision": "passed-within-recorded-sustained-and-finish-scope"
+      },
+      {
+        "name": "s5-sustained-presence-review-3-players",
+        "jobId": 141328510816,
+        "artifactId": 15308858428,
+        "zipSha256": "11fdc96b2b66cf90e02501da0bd50a028857d0a3e4193729a12d4211d50646ed",
+        "zipMatchesProviderDigest": true,
+        "artifactHeadMatchesApprovedSource": true,
+        "jsonSha256": "4d7b4f96ed74f146350a37038042879f503314966eb88f4cb675ecc0d4de475b",
+        "extractedJsonMatchesZip": true,
+        "artifactJson": "s5-sustained-presence-review-3-players/s5-v4-sustained-3/s5-3-sustained-play.json",
+        "jobStatusArtifact": "success",
+        "outcome": "passed",
+        "completedDurationMs": 900290,
+        "recordedDurationMs": 919883,
+        "sourceRevision": {
+          "commit": "83c76f664c52d9bc185c6f6b973c28fbd2b4f6ed",
+          "tree": "7b6c998b392bbe2917194c6d8729c6dc4125e54a",
+          "uncommitted": false,
+          "trackedChanges": [],
+          "untrackedPaths": []
+        },
+        "sourceMatchesApprovedTree": true,
+        "recordedServerSnapshots": 16,
+        "recordedServerInvariantIssues": [],
+        "allSnapshotVariantFingerprintsVerified": true,
+        "finishAndRematch": true,
+        "itemUseObserved": true,
+        "failure": null,
+        "finalServerBeforeGoalFinish": {
+          "members": [
+            {
+              "player": 1,
+              "pageId": "90114",
+              "status": "playing",
+              "moveCount": 110,
+              "normalMoves": 110,
+              "engineStatus": "playing",
+              "naturalGrants": 2,
+              "consumedGrants": 0,
+              "progressVersion": 110,
+              "snapshotMatches": true,
+              "productProgressVersion": 110
+            },
+            {
+              "player": 2,
+              "pageId": "90113",
+              "status": "playing",
+              "moveCount": 111,
+              "normalMoves": 111,
+              "engineStatus": "playing",
+              "naturalGrants": 5,
+              "consumedGrants": 3,
+              "progressVersion": 111,
+              "snapshotMatches": true,
+              "productProgressVersion": 111
+            },
+            {
+              "player": 3,
+              "pageId": "90114",
+              "status": "playing",
+              "moveCount": 108,
+              "normalMoves": 108,
+              "engineStatus": "playing",
+              "naturalGrants": 4,
+              "consumedGrants": 2,
+              "progressVersion": 108,
+              "snapshotMatches": true,
+              "productProgressVersion": 108
+            }
+          ],
+          "environment": {
+            "variant": "presence-review",
+            "phase2Enabled": true,
+            "migrationCount": 75,
+            "functionDigests": {
+              "grantReader": "f6fe6cc48ff09294bee9ca394dbc0f14509e6a15b914f10b66cc13501ea8d707",
+              "legacyReader": "8226a4b277e89e51b31416103858c43fb79bf3004fd12025fd126b1426f5af39",
+              "presenceHelper": "ddf5f97b1b7a2046b39346fe72fdc965763030fb9b4b8dac162012688b06eec1"
+            },
+            "presenceHelperExists": true
+          },
+          "engineReceiptCount": 1552,
+          "productReceiptCount": 396,
+          "duplicateMovementSteps": 0,
+          "duplicateEngineRequests": 0,
+          "duplicateProductRequests": 0
+        },
+        "movementComparison": [
+          {
+            "player": 1,
+            "controlNormalMoves": 110,
+            "recordedUniqueMovedWithinWorkload": 110,
+            "serverNormalMoves": 110,
+            "exactMatch": true,
+            "everyWorkloadMinuteHasMove": true,
+            "naturalGrants": 2,
+            "consumedGrants": 0,
+            "invalidScopes": 0,
+            "conflictingReceiptResponses": 0,
+            "progressRegressions": [],
+            "stateMaxConcurrent": 1,
+            "roomMaxConcurrent": 1,
+            "startDetourMoves": 0,
+            "observedSupplyRoundRange": [
+              0,
+              36
+            ]
+          },
+          {
+            "player": 2,
+            "controlNormalMoves": 111,
+            "recordedUniqueMovedWithinWorkload": 111,
+            "serverNormalMoves": 111,
+            "exactMatch": true,
+            "everyWorkloadMinuteHasMove": true,
+            "naturalGrants": 5,
+            "consumedGrants": 3,
+            "invalidScopes": 0,
+            "conflictingReceiptResponses": 0,
+            "progressRegressions": [],
+            "stateMaxConcurrent": 1,
+            "roomMaxConcurrent": 1,
+            "startDetourMoves": 0,
+            "observedSupplyRoundRange": [
+              0,
+              36
+            ]
+          },
+          {
+            "player": 3,
+            "controlNormalMoves": 108,
+            "recordedUniqueMovedWithinWorkload": 108,
+            "serverNormalMoves": 108,
+            "exactMatch": true,
+            "everyWorkloadMinuteHasMove": true,
+            "naturalGrants": 4,
+            "consumedGrants": 2,
+            "invalidScopes": 0,
+            "conflictingReceiptResponses": 0,
+            "progressRegressions": [],
+            "stateMaxConcurrent": 1,
+            "roomMaxConcurrent": 1,
+            "startDetourMoves": 0,
+            "observedSupplyRoundRange": [
+              0,
+              36
+            ]
+          }
+        ],
+        "finalTotals": {
+          "normalMoves": 329,
+          "naturalGrants": 11,
+          "consumedGrants": 5
+        },
+        "observedHttpErrors": [
+          {
+            "player": 3,
+            "kind": "state",
+            "status": 503,
+            "code": "PGRST003",
+            "atMs": 204213,
+            "endMs": 204467,
+            "durationMs": 254,
+            "phase": "within-15-minute-workload",
+            "injected": true
+          },
+          {
+            "player": 3,
+            "kind": "state",
+            "status": 503,
+            "code": "PGRST003",
+            "atMs": 205644,
+            "endMs": 205896,
+            "durationMs": 252,
+            "phase": "within-15-minute-workload",
+            "injected": true
+          },
+          {
+            "player": 3,
+            "kind": "state",
+            "status": 503,
+            "code": "PGRST003",
+            "atMs": 208713,
+            "endMs": 208966,
+            "durationMs": 253,
+            "phase": "within-15-minute-workload",
+            "injected": true
+          },
+          {
+            "player": 3,
+            "kind": "state",
+            "status": 503,
+            "code": "PGRST003",
+            "atMs": 213107,
+            "endMs": 213360,
+            "durationMs": 253,
+            "phase": "within-15-minute-workload",
+            "injected": true
+          }
+        ],
+        "injectedStateErrorCount": 4,
+        "nonInjectedErrorCounts": {},
+        "stateHttp400WithinCompletedWorkload": 0,
+        "auditDecision": "passed-within-recorded-sustained-and-finish-scope"
+      },
+      {
+        "name": "s5-sustained-presence-review-8-players",
+        "jobId": 141328510746,
+        "artifactId": 15308892294,
+        "zipSha256": "6c9d5dac730eb99da7d1398dff5a495b8cf93713153dfd2e4c185f76e64c0284",
+        "zipMatchesProviderDigest": true,
+        "artifactHeadMatchesApprovedSource": true,
+        "jsonSha256": "09e5a2a6ac534710917b5aa6b1c42ae788a53d3223891dde225adb2c102eeb3f",
+        "extractedJsonMatchesZip": true,
+        "artifactJson": "s5-sustained-presence-review-8-players/s5-v4-sustained-8/s5-8-sustained-play.json",
+        "jobStatusArtifact": "success",
+        "outcome": "passed",
+        "completedDurationMs": 900316,
+        "recordedDurationMs": 928357,
+        "sourceRevision": {
+          "commit": "83c76f664c52d9bc185c6f6b973c28fbd2b4f6ed",
+          "tree": "7b6c998b392bbe2917194c6d8729c6dc4125e54a",
+          "uncommitted": false,
+          "trackedChanges": [],
+          "untrackedPaths": []
+        },
+        "sourceMatchesApprovedTree": true,
+        "recordedServerSnapshots": 16,
+        "recordedServerInvariantIssues": [],
+        "allSnapshotVariantFingerprintsVerified": true,
+        "finishAndRematch": true,
+        "itemUseObserved": true,
+        "failure": null,
+        "finalServerBeforeGoalFinish": {
+          "members": [
+            {
+              "player": 1,
+              "pageId": "90113",
+              "status": "playing",
+              "moveCount": 109,
+              "normalMoves": 109,
+              "engineStatus": "playing",
+              "naturalGrants": 11,
+              "consumedGrants": 9,
+              "progressVersion": 109,
+              "snapshotMatches": true,
+              "productProgressVersion": 109
+            },
+            {
+              "player": 2,
+              "pageId": "90113",
+              "status": "playing",
+              "moveCount": 109,
+              "normalMoves": 109,
+              "engineStatus": "playing",
+              "naturalGrants": 5,
+              "consumedGrants": 3,
+              "progressVersion": 109,
+              "snapshotMatches": true,
+              "productProgressVersion": 109
+            },
+            {
+              "player": 3,
+              "pageId": "90114",
+              "status": "playing",
+              "moveCount": 110,
+              "normalMoves": 110,
+              "engineStatus": "playing",
+              "naturalGrants": 2,
+              "consumedGrants": 0,
+              "progressVersion": 110,
+              "snapshotMatches": true,
+              "productProgressVersion": 110
+            },
+            {
+              "player": 4,
+              "pageId": "90113",
+              "status": "playing",
+              "moveCount": 111,
+              "normalMoves": 111,
+              "engineStatus": "playing",
+              "naturalGrants": 8,
+              "consumedGrants": 9,
+              "progressVersion": 111,
+              "snapshotMatches": true,
+              "productProgressVersion": 111
+            },
+            {
+              "player": 5,
+              "pageId": "90114",
+              "status": "playing",
+              "moveCount": 110,
+              "normalMoves": 110,
+              "engineStatus": "playing",
+              "naturalGrants": 9,
+              "consumedGrants": 7,
+              "progressVersion": 110,
+              "snapshotMatches": true,
+              "productProgressVersion": 110
+            },
+            {
+              "player": 6,
+              "pageId": "90113",
+              "status": "playing",
+              "moveCount": 109,
+              "normalMoves": 109,
+              "engineStatus": "playing",
+              "naturalGrants": 2,
+              "consumedGrants": 0,
+              "progressVersion": 109,
+              "snapshotMatches": true,
+              "productProgressVersion": 109
+            },
+            {
+              "player": 7,
+              "pageId": "90113",
+              "status": "playing",
+              "moveCount": 111,
+              "normalMoves": 111,
+              "engineStatus": "playing",
+              "naturalGrants": 2,
+              "consumedGrants": 0,
+              "progressVersion": 111,
+              "snapshotMatches": true,
+              "productProgressVersion": 111
+            },
+            {
+              "player": 8,
+              "pageId": "90114",
+              "status": "playing",
+              "moveCount": 108,
+              "normalMoves": 108,
+              "engineStatus": "playing",
+              "naturalGrants": 5,
+              "consumedGrants": 3,
+              "progressVersion": 108,
+              "snapshotMatches": true,
+              "productProgressVersion": 108
+            }
+          ],
+          "environment": {
+            "variant": "presence-review",
+            "phase2Enabled": true,
+            "migrationCount": 75,
+            "functionDigests": {
+              "grantReader": "f6fe6cc48ff09294bee9ca394dbc0f14509e6a15b914f10b66cc13501ea8d707",
+              "legacyReader": "8226a4b277e89e51b31416103858c43fb79bf3004fd12025fd126b1426f5af39",
+              "presenceHelper": "ddf5f97b1b7a2046b39346fe72fdc965763030fb9b4b8dac162012688b06eec1"
+            },
+            "presenceHelperExists": true
+          },
+          "engineReceiptCount": 4269,
+          "productReceiptCount": 1108,
+          "duplicateMovementSteps": 0,
+          "duplicateEngineRequests": 0,
+          "duplicateProductRequests": 0
+        },
+        "movementComparison": [
+          {
+            "player": 1,
+            "controlNormalMoves": 109,
+            "recordedUniqueMovedWithinWorkload": 109,
+            "serverNormalMoves": 109,
+            "exactMatch": true,
+            "everyWorkloadMinuteHasMove": true,
+            "naturalGrants": 11,
+            "consumedGrants": 9,
+            "invalidScopes": 0,
+            "conflictingReceiptResponses": 0,
+            "progressRegressions": [],
+            "stateMaxConcurrent": 1,
+            "roomMaxConcurrent": 1,
+            "startDetourMoves": 0,
+            "observedSupplyRoundRange": [
+              0,
+              37
+            ]
+          },
+          {
+            "player": 2,
+            "controlNormalMoves": 109,
+            "recordedUniqueMovedWithinWorkload": 109,
+            "serverNormalMoves": 109,
+            "exactMatch": true,
+            "everyWorkloadMinuteHasMove": true,
+            "naturalGrants": 5,
+            "consumedGrants": 3,
+            "invalidScopes": 0,
+            "conflictingReceiptResponses": 0,
+            "progressRegressions": [],
+            "stateMaxConcurrent": 1,
+            "roomMaxConcurrent": 1,
+            "startDetourMoves": 0,
+            "observedSupplyRoundRange": [
+              1,
+              37
+            ]
+          },
+          {
+            "player": 3,
+            "controlNormalMoves": 110,
+            "recordedUniqueMovedWithinWorkload": 110,
+            "serverNormalMoves": 110,
+            "exactMatch": true,
+            "everyWorkloadMinuteHasMove": true,
+            "naturalGrants": 2,
+            "consumedGrants": 0,
+            "invalidScopes": 0,
+            "conflictingReceiptResponses": 0,
+            "progressRegressions": [],
+            "stateMaxConcurrent": 1,
+            "roomMaxConcurrent": 1,
+            "startDetourMoves": 0,
+            "observedSupplyRoundRange": [
+              1,
+              37
+            ]
+          },
+          {
+            "player": 4,
+            "controlNormalMoves": 111,
+            "recordedUniqueMovedWithinWorkload": 111,
+            "serverNormalMoves": 111,
+            "exactMatch": true,
+            "everyWorkloadMinuteHasMove": true,
+            "naturalGrants": 8,
+            "consumedGrants": 9,
+            "invalidScopes": 0,
+            "conflictingReceiptResponses": 0,
+            "progressRegressions": [],
+            "stateMaxConcurrent": 1,
+            "roomMaxConcurrent": 1,
+            "startDetourMoves": 0,
+            "observedSupplyRoundRange": [
+              1,
+              37
+            ]
+          },
+          {
+            "player": 5,
+            "controlNormalMoves": 110,
+            "recordedUniqueMovedWithinWorkload": 110,
+            "serverNormalMoves": 110,
+            "exactMatch": true,
+            "everyWorkloadMinuteHasMove": true,
+            "naturalGrants": 9,
+            "consumedGrants": 7,
+            "invalidScopes": 0,
+            "conflictingReceiptResponses": 0,
+            "progressRegressions": [],
+            "stateMaxConcurrent": 1,
+            "roomMaxConcurrent": 1,
+            "startDetourMoves": 0,
+            "observedSupplyRoundRange": [
+              1,
+              37
+            ]
+          },
+          {
+            "player": 6,
+            "controlNormalMoves": 109,
+            "recordedUniqueMovedWithinWorkload": 109,
+            "serverNormalMoves": 109,
+            "exactMatch": true,
+            "everyWorkloadMinuteHasMove": true,
+            "naturalGrants": 2,
+            "consumedGrants": 0,
+            "invalidScopes": 0,
+            "conflictingReceiptResponses": 0,
+            "progressRegressions": [],
+            "stateMaxConcurrent": 1,
+            "roomMaxConcurrent": 1,
+            "startDetourMoves": 0,
+            "observedSupplyRoundRange": [
+              1,
+              37
+            ]
+          },
+          {
+            "player": 7,
+            "controlNormalMoves": 111,
+            "recordedUniqueMovedWithinWorkload": 111,
+            "serverNormalMoves": 111,
+            "exactMatch": true,
+            "everyWorkloadMinuteHasMove": true,
+            "naturalGrants": 2,
+            "consumedGrants": 0,
+            "invalidScopes": 0,
+            "conflictingReceiptResponses": 0,
+            "progressRegressions": [],
+            "stateMaxConcurrent": 1,
+            "roomMaxConcurrent": 1,
+            "startDetourMoves": 0,
+            "observedSupplyRoundRange": [
+              0,
+              37
+            ]
+          },
+          {
+            "player": 8,
+            "controlNormalMoves": 108,
+            "recordedUniqueMovedWithinWorkload": 108,
+            "serverNormalMoves": 108,
+            "exactMatch": true,
+            "everyWorkloadMinuteHasMove": true,
+            "naturalGrants": 5,
+            "consumedGrants": 3,
+            "invalidScopes": 0,
+            "conflictingReceiptResponses": 0,
+            "progressRegressions": [],
+            "stateMaxConcurrent": 1,
+            "roomMaxConcurrent": 1,
+            "startDetourMoves": 0,
+            "observedSupplyRoundRange": [
+              0,
+              37
+            ]
+          }
+        ],
+        "finalTotals": {
+          "normalMoves": 877,
+          "naturalGrants": 44,
+          "consumedGrants": 31
+        },
+        "observedHttpErrors": [
+          {
+            "player": 8,
+            "kind": "state",
+            "status": 503,
+            "code": "PGRST003",
+            "atMs": 201276,
+            "endMs": 201529,
+            "durationMs": 253,
+            "phase": "within-15-minute-workload",
+            "injected": true
+          },
+          {
+            "player": 8,
+            "kind": "state",
+            "status": 503,
+            "code": "PGRST003",
+            "atMs": 202380,
+            "endMs": 202634,
+            "durationMs": 254,
+            "phase": "within-15-minute-workload",
+            "injected": true
+          },
+          {
+            "player": 8,
+            "kind": "state",
+            "status": 503,
+            "code": "PGRST003",
+            "atMs": 204705,
+            "endMs": 204959,
+            "durationMs": 254,
+            "phase": "within-15-minute-workload",
+            "injected": true
+          },
+          {
+            "player": 8,
+            "kind": "state",
+            "status": 503,
+            "code": "PGRST003",
+            "atMs": 208249,
+            "endMs": 208503,
+            "durationMs": 254,
+            "phase": "within-15-minute-workload",
+            "injected": true
+          },
+          {
+            "player": 8,
+            "kind": "state",
+            "status": 503,
+            "code": "PGRST003",
+            "atMs": 215088,
+            "endMs": 215343,
+            "durationMs": 255,
+            "phase": "within-15-minute-workload",
+            "injected": true
+          }
+        ],
+        "injectedStateErrorCount": 5,
+        "nonInjectedErrorCounts": {},
+        "stateHttp400WithinCompletedWorkload": 0,
+        "auditDecision": "passed-within-recorded-sustained-and-finish-scope"
+      }
+    ],
+    "fullSustainedMatrixPassed": true,
+    "sustainedPassedArms": 4,
+    "totalRecordedServerSnapshots": 64,
+    "terminalStateError": {
+      "arm": "baseline-8",
+      "player": 4,
+      "completedWorkloadMs": 900613,
+      "lastHealthyState": {
+        "atMs": 903442,
+        "endMs": 903546,
+        "progressVersion": 111,
+        "playerStatus": "playing"
+      },
+      "concurrentGoalMove": {
+        "atMs": 904031,
+        "endMs": 904101,
+        "code": "MOVED"
+      },
+      "stateFailure": {
+        "atMs": 904051,
+        "endMs": 904113,
+        "status": 400,
+        "code": "P0001"
+      },
+      "firstLaterRoomFinished": {
+        "atMs": 906975,
+        "endMs": 907044
+      },
+      "laterHealthyStateInOriginalScope": false,
+      "assessment": "Observed during goal completion after the 15-minute workload. A state/terminal-transition race is consistent with the source guard; exact database exception message was not retained, so this is not a confirmed root-cause diagnosis."
+    },
+    "limits": [
+      "finalServer is recorded before the explicit goal/finish sequence. finishAndRematch=true separately certifies the runner returned from asserted real goal moves, finished members/room, result/projection/XP rows and ranking, F5 and the next room/rematch without changing old results; no post-rematch full ledger dump is stored.",
+      "Grant counts have different predicates: naturalGrants requires source_round IS NOT NULL; consumedGrants counts all consumed grants, including rewards/theft with source_round NULL. Their difference is not held inventory, and consumed > natural does not by itself violate the contract.",
+      "Recorded sustained diagnostics verify aggregate grant progression, receipts and participant heads; they do not retain per-grant/per-round rows sufficient to prove every supply FK. The separate public-contention rehearsal verifies its controlled due-round and receipt-reference cases.",
+      "Not every participant consumed an item. Review3 player1 and review8 players3,6,7 have zero consumedGrants in the final snapshot. itemUseObserved is an arm-level observation.",
+      "All startDetourMoves counts are zero. CI7 did not dynamically exercise the newly allowed start-document detour; the earlier CI6 trap dead-end remains a recorded earlier failure.",
+      "The completed-arm artifacts contain no PostgreSQL exception message for document 22023 or the terminal P0001. Document 22023 calls all have subsequent document 200 and MOVED responses. The terminal P0001 has no later healthy STATE in the old scope; finished-room/rematch completion is separate evidence.",
+      "This is isolated local Docker and synthetic linked-document browser workload, not production deployment, production load or proof of the initial production incident trigger."
+    ]
+  },
+  "publicRpcMigrationRecovery": {
+    "recordType": "isolated-public-rpc-migration-recovery-result",
+    "status": "passed",
+    "validationScope": "Public RPC contention, populated migration and recovery job only; no sustained-play or entire-workflow PASS claim.",
+    "productionApplied": false,
+    "approvedSourceCommit": "07b307b8e1392281c40a90455eae69731614cff1",
+    "checkedOutPrMergeCommit": "83c76f664c52d9bc185c6f6b973c28fbd2b4f6ed",
+    "identicalSourceTree": "7b6c998b392bbe2917194c6d8729c6dc4125e54a",
+    "completedAt": "2026-11-29T11:27:53.478Z",
+    "runId": 46257226827,
+    "jobId": 141328510536,
+    "jobConclusion": "success",
+    "jobUrl": "https://github.com/Yu-HsH/wiki/actions/runs/46257226827/job/141328510536",
+    "artifact": {
+      "id": 15308670724,
+      "name": "s5-public-contention-and-migration",
+      "files": 13,
+      "url": "https://github.com/Yu-HsH/wiki/actions/runs/46257226827/artifacts/15308670724",
+      "zipSha256": "63607d19fd1ae29bae2e5c69c204f8fadf35295fc42b9d27658ccec13dcc24a5",
+      "downloadedZipHashVerified": true,
+      "summarySha256": "3dab96f9ac455661f69fcc101066b1f8a7800c43b7ae9c24690e21572a2ca3a9"
+    },
+    "cliVersion": "2.114.0",
+    "runtime": {
+      "configImage": "public.ecr.aws/supabase/postgres:17.6.1.158",
+      "imageId": "sha256:99b1729aeb0bac314445024fc149fbd39306170b61dd50800ccf180327ab3459",
+      "state": "running",
+      "health": "healthy",
+      "expectedRepositoryDigest": "sha256:99b1729aeb0bac314445024fc149fbd39306170b61dd50800ccf180327ab3459",
+      "repoDigests": [
+        "public.ecr.aws/supabase/postgres@sha256:99b1729aeb0bac314445024fc149fbd39306170b61dd50800ccf180327ab3459"
+      ],
+      "serverVersion": {
+        "version": "PostgreSQL 17.6 on x86_64-pc-linux-gnu, compiled by gcc (GCC) 15.2.0, 64-bit",
+        "serverVersion": "17.6"
+      }
+    },
+    "migrationFile": {
+      "file": "20261129092556_s5_phase2_presence_contention.sql",
+      "sha256": "8d6c2e2dcde78225a3c9efcdd0050f9ae16906ff29104c0d791b3556720a79f6"
+    },
+    "checks": {
+      "existingData": {
+        "accounts": 3,
+        "playingRooms": 1,
+        "committedMoves": 1,
+        "committedProductReceipts": 1
+      },
+      "migration": {
+        "before": 75,
+        "after": 76,
+        "unchangedDataTables": 83,
+        "baselineFilesUnchanged": true,
+        "changedFunctions": [
+          "ink_product.read_match_state_v1_grant(p_room uuid, p_actor uuid)",
+          "ink_product.touch_match_presence_v1(p_session uuid, p_participant uuid, p_epoch bigint)"
+        ],
+        "originalGrantSha256": "5351e53a6b5c3e350767093fbb36bbf0aadbdf9841d6465cd079d6df448eea4e",
+        "candidateGrantSha256": "f6fe6cc48ff09294bee9ca394dbc0f14509e6a15b914f10b66cc13501ea8d707",
+        "originalGrantSha256Lf": "e9ebaedfbe130f74378e0b774c8590bb736e0138dd39344287b0b1077fdafbc8",
+        "candidateGrantSha256Lf": "a2e8575f8c574d02b81a1244aea356ff6a9c1ee8aef69732db6735763397551a",
+        "helperSha256": "ddf5f97b1b7a2046b39346fe72fdc965763030fb9b4b8dac162012688b06eec1",
+        "publicWrappersAndLegacyUnchanged": true,
+        "privilegesUnchanged": true
+      },
+      "baselinePublicStateActuallyWaitedUntilRelease": true,
+      "candidateStateReturnedWithPresenceLockHeld": {
+        "returnedWithPresenceLockHeld": true,
+        "elapsedMs": 29.148566999999275
+      },
+      "stateWithActionAndDuplicateWaitingMs": 20.582432999999583,
+      "pendingReceiptHidden": true,
+      "concurrentDuplicateResponsesEqual": true,
+      "laterReplayAddedReceipts": 0,
+      "progressDelta": 1,
+      "oneAcceptedRequest": {
+        "moves": 1,
+        "productReceipts": 1,
+        "engineReceipts": 1
+      },
+      "dueRounds": [
+        {
+          "round": 0,
+          "players": 3
+        },
+        {
+          "round": 1,
+          "players": 3
+        },
+        {
+          "round": 2,
+          "players": 3
+        },
+        {
+          "round": 3,
+          "players": 3
+        },
+        {
+          "round": 4,
+          "players": 3
+        }
+      ],
+      "consistency": {
+        "maxHeld": 2,
+        "alignedHeads": 3,
+        "supplyReceiptOrphans": 0
+      },
+      "conflictingPayloadDenied": true,
+      "recovery": {
+        "originalFunctionsRestoredInsideTransaction": true,
+        "dataPreserved": true,
+        "originalSecurityRestored": true,
+        "drillRolledBack": true,
+        "candidateAnd76HistoryRetained": true
+      },
+      "cleanup": {
+        "blockerClosed": true,
+        "ownerMembershipRestored": true,
+        "baselineFilesUnchanged": true
+      },
+      "dockerStackRemovalStep": "success",
+      "independentBeforeAfterDataAndSecurityArtifactComparison": "equal"
+    },
+    "productionFingerprintComparison": {
+      "observedAt": "2026-11-29T09:35:12Z",
+      "source": "parent read-only metadata capture",
+      "grant": "5351e53a6b5c3e350767093fbb36bbf0aadbdf9841d6465cd079d6df448eea4e",
+      "legacy": "8226a4b277e89e51b31416103858c43fb79bf3004fd12025fd126b1426f5af39",
+      "grantExactMatches": true,
+      "grantLfMatchesObservedExact": false,
+      "legacyExactMatches": true,
+      "legacyLfMatchesObservedExact": false,
+      "caveat": "A mismatch requires investigation; LF equality alone is not production approval."
+    },
+    "limits": [
+      "This record covers the named public rehearsal job, not the separate 15-minute sustained-play arms or the entire expanded workflow.",
+      "Disposable isolated DB only; no production migration or deployment.",
+      "Due supply uses backdating of the owned synthetic fixture; natural-time sustained play is separate.",
+      "Elapsed times are single observations of controlled lock schedules, not throughput or production latency benchmarks.",
+      "The initial production latency trigger remains unconfirmed."
+    ]
+  },
+  "rootVerifiedCore": [
+    {
+      "variant": "baseline",
+      "players": 3,
+      "workloadMs": 900261,
+      "normalMoves": [
+        109,
+        111,
+        109
+      ],
+      "totalMoves": 329,
+      "naturalGrants": 22,
+      "consumedGrants": 16,
+      "minPerPlayerConsumed": 3,
+      "all15MinuteBinsTrue": true,
+      "detourMoves": 0,
+      "httpInjectedRequests": 4,
+      "httpRecoveryMs": 2255,
+      "wsRecoveryMs": 8008,
+      "nativeFreezeMs": 12007.7,
+      "nativeRecoveryMs": 251,
+      "stateConcurrency": 1,
+      "roomConcurrency": 1,
+      "invalidScopes": 0,
+      "errors": [
+        {
+          "kind": "document",
+          "status": 400,
+          "code": "22023",
+          "phase": "active",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "variant": "baseline",
+      "players": 8,
+      "workloadMs": 900613,
+      "normalMoves": [
+        109,
+        111,
+        111,
+        111,
+        111,
+        110,
+        111,
+        107
+      ],
+      "totalMoves": 881,
+      "naturalGrants": 35,
+      "consumedGrants": 20,
+      "minPerPlayerConsumed": 1,
+      "all15MinuteBinsTrue": true,
+      "detourMoves": 0,
+      "httpInjectedRequests": 5,
+      "httpRecoveryMs": 6301,
+      "wsRecoveryMs": 8015,
+      "nativeFreezeMs": 12035.3,
+      "nativeRecoveryMs": 506,
+      "stateConcurrency": 1,
+      "roomConcurrency": 1,
+      "invalidScopes": 0,
+      "errors": [
+        {
+          "kind": "document",
+          "status": 400,
+          "code": "22023",
+          "phase": "active",
+          "count": 25
+        },
+        {
+          "kind": "state",
+          "status": 400,
+          "code": "P0001",
+          "phase": "after-workload",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "variant": "presence-review",
+      "players": 3,
+      "workloadMs": 900290,
+      "normalMoves": [
+        110,
+        111,
+        108
+      ],
+      "totalMoves": 329,
+      "naturalGrants": 11,
+      "consumedGrants": 5,
+      "minPerPlayerConsumed": 0,
+      "all15MinuteBinsTrue": true,
+      "detourMoves": 0,
+      "httpInjectedRequests": 4,
+      "httpRecoveryMs": 2003,
+      "wsRecoveryMs": 8011,
+      "nativeFreezeMs": 12007.5,
+      "nativeRecoveryMs": 502,
+      "stateConcurrency": 1,
+      "roomConcurrency": 1,
+      "invalidScopes": 0,
+      "errors": []
+    },
+    {
+      "variant": "presence-review",
+      "players": 8,
+      "workloadMs": 900316,
+      "normalMoves": [
+        109,
+        109,
+        110,
+        111,
+        110,
+        109,
+        111,
+        108
+      ],
+      "totalMoves": 877,
+      "naturalGrants": 44,
+      "consumedGrants": 31,
+      "minPerPlayerConsumed": 0,
+      "all15MinuteBinsTrue": true,
+      "detourMoves": 0,
+      "httpInjectedRequests": 5,
+      "httpRecoveryMs": 3504,
+      "wsRecoveryMs": 7769,
+      "nativeFreezeMs": 12057.2,
+      "nativeRecoveryMs": 255,
+      "stateConcurrency": 1,
+      "roomConcurrency": 1,
+      "invalidScopes": 0,
+      "errors": []
+    }
+  ],
+  "rootVisualReview": [
+    "baseline8 sustained-ready-to-finish: actual 109 moves, 8-player roster, article and fixed Kion control visible at mobile width",
+    "review3 finished-rematch: actual new-game START surface visible"
+  ],
+  "productionReadOnlyGuard": {
+    "observedAt": "2026-11-29T11:41:06Z",
+    "pr": {
+      "number": 71,
+      "state": "open",
+      "draft": true,
+      "merged": false,
+      "mergeable": true,
+      "head": "codex/wiki-race-playtest-followup-20261129",
+      "base": "main"
+    },
+    "reviewDeployments": 0,
+    "production": {
+      "id": "dpl_EZfFVEe8Y9GqHXoeZwCMSknvdyeT",
+      "status": "READY",
+      "commit": "58705c8561caf0a7859651125f1ef235b2372271",
+      "branch": "main",
+      "aliases": [
+        "wiki-dusky-one.vercel.app",
+        "wiki-yu-hshs-projects.vercel.app",
+        "wiki-git-main-yu-hshs-projects.vercel.app"
+      ]
+    },
+    "main": "58705c8561caf0a7859651125f1ef235b2372271",
+    "reviewHead": "07b307b8e1392281c40a90455eae69731614cff1",
+    "gitRefsIndependentlyRead": true
+  },
+  "remainingItems": [
+    "The initial production DB latency trigger and production recurrence have not been resolved or validated.",
+    "Parry plus correction can occupy both slots; no discard/reroll/replacement rule was implemented.",
+    "All four new harness start-detour counts were zero; static review passed but runtime branch coverage was not observed.",
+    "The exact message for one baseline8 terminal-transition STATE P0001 was not captured; an end-of-match race remains a hypothesis.",
+    "Local Auth/RPC/DB/React and fixed wiki documents, not hosted WSS, real OS/mobile background behavior, or hosted font availability.",
+    "This file records completed runtime source checks, not a later documentation-only HEAD CI conclusion."
+  ]
+}

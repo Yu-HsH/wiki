@@ -1,6 +1,20 @@
 # PR #71 기존 DB·지속 플레이·서버 수정안 확장 검증
 
-2026-11-29 KST. [Draft PR #71](https://github.com/Yu-HsH/wiki/pull/71). 준비 기준 `3f42d768482b760071883f5d9b198477dcf589cc` 위 작업 트리. 아래는 실행 계획과 판정 기준이며, 실제 실행 결과는 마지막 절에 SHA와 함께 추가한다.
+2026-11-29 KST. [Draft PR #71](https://github.com/Yu-HsH/wiki/pull/71). 최종 실행 기준은 `07b307b8e1392281c40a90455eae69731614cff1`이며 앱 코드는 `3f42d768482b760071883f5d9b198477dcf589cc`와 동일하다. 계획·이전 실패·보정과 최종 CI7 증거를 아래에 함께 보존한다. 이 기록을 담는 이후 문서 전용 HEAD와 실제 검증 소스는 구분한다.
+
+## 최종 판정
+
+**승인된 격리 검증을 완료했다. CI7의 6개 workflow가 모두 success이며, 원본 DB·서버 검토안 각각의 3인/8인 실제 15분 검사 네 조합이 모두 통과했다.** 프런트 수정은 기존 75개 migration과 호환되는 근거를 확보했다. main 병합·Production·운영 DB·Edge·환경 설정 변경은 하지 않았다.
+
+| 최종 검증 범위 | 실제 결과 |
+| --- | --- |
+| 프런트·UI | Node 963/963·build, 목표 설명 390px, Kion 20/20·OFF/ON build, 아이템 9화면·실제 패링 클릭9회·가로 넘침0 |
+| 원본 DB 회귀 | 후보 SQL 없이 migration75, pgTAP41파일/1,728단언, 일반·v4·S5 3/4/8인 완주/XP/F5/재경기 |
+| 원본75 및 검토SQL × 3/8인 | 네 경기 각각 900초 이상, 22명 모두 매분 실제 이동, 총 정상 이동2,416회·전체 소비 grant72개, 최종 DB 및 완주/재경기 통과 |
+| 연결 복구 | 별도 HTTP503·실제 로컬 WebSocket 차단·Chromium native freeze/resume 뒤 본문/경로 보존과 실제 이동 확인 |
+| 데이터·권한·복구 | populated75→76, 83개 테이블 보존, public RPC 경합/같은 요청1회 처리, 원본 함수·권한 복구와 정리 통과 |
+
+**남은 경계:** 운영 장애의 최초 DB 지연 원인과 운영에서의 재발 여부는 미확정이다. 패링+정정의 두 슬롯 점유는 실제 재현됐으며 새 버리기/교체 정책은 구현하지 않았다. 일부 문서 전환 오류와 종료 구간 오류를 숨기지 않고 아래에 별도 기록한다. 실제 OS/모바일 백그라운드, 운영 WSS/외부 폰트 CDN 및 자연 추첨의 모든 분기를 이 격리 결과로 대신하지 않는다. [기계 판독 가능한 최종 증거](WIKI-RACE-PR71-CI7-VALIDATION-2026-11-29.json) · [프런트 배포·복구 준비](../ops/PR71-FRONTEND-RELEASE-PLAN-2026-11-29.md)
 
 ## 목적과 이전 검증의 한계
 
@@ -236,3 +250,61 @@ baseline8 참가자1의 패링+정정 조합은107.392~899.583초의56개 연속
 | 원본75 / 8 | [15307899753](https://github.com/Yu-HsH/wiki/actions/runs/46255185701/artifacts/15307899753) | `d7a1ac745c995527d17a069262d866c4a14f5138ea83564aaa40ef9e658af206` |
 | 검토SQL / 3 | [15308281013](https://github.com/Yu-HsH/wiki/actions/runs/46255185701/artifacts/15308281013) | `4c2fa6fc01616dbaf42e44cbd9700337d28e28b295978aeff7621cfa8f470686` |
 | 검토SQL / 8 | [15307994580](https://github.com/Yu-HsH/wiki/actions/runs/46255185701/artifacts/15307994580) | `18b2507c7ea195cf6417c803d6818a889ada791ac697f57aa1e8922d56cc0ce3` |
+
+### 확장 CI 7 — `07b307b`
+
+2026-11-29 KST, source `07b307b8e1392281c40a90455eae69731614cff1`, 실제 Actions checkout `83c76f664c52d9bc185c6f6b973c28fbd2b4f6ed`, 동일 tree `7b6c998b392bbe2917194c6d8729c6dc4125e54a`. CI6 이후 검사기에 실제 활성 출발 문서를 이용하는 우회만 추가했다. 앱·패키지·기존 migration/Edge·SQL 후보는 그대로다. 아래 결과의 검증 기준은 이 소스이며, 이후 증거를 보존하는 문서 전용 커밋의 새 CI가 통과했다는 의미로 확대하지 않는다.
+
+#### UI 및 원본 75 migration 종합 회귀
+
+Frontend [46257226856](https://github.com/Yu-HsH/wiki/actions/runs/46257226856), Goal [46257226820](https://github.com/Yu-HsH/wiki/actions/runs/46257226820), Kion responsive [46257226826](https://github.com/Yu-HsH/wiki/actions/runs/46257226826), Integrated [46257226791](https://github.com/Yu-HsH/wiki/actions/runs/46257226791)은 모두 최종 success다. Node 963/963·build, Kion 20/20·OFF/ON build, 목표 설명 390px, 아이템 fixture 9화면·실제 패링 클릭 9회·가로 넘침 0을 확인했다. 아이템 결과 JSON은 CI6와 같아 이미지를 다시 다운로드하거나 같은 수동 UI 검사를 반복하지 않았다.
+
+[순수 75 종합 job 141328510436](https://github.com/Yu-HsH/wiki/actions/runs/46257226792/job/141328510436)도 최종 success다. 후보 SQL apply·verify·contention 세 단계는 실제 skipped다. pgTAP 41파일/1,728단언, 일반·v4·S5 3/4/8인 실제 완주·XP·F5·재경기와 Docker 볼륨 cleanup을 통과했다. [artifact 15309530083](https://github.com/Yu-HsH/wiki/actions/runs/46257226792/artifacts/15309530083)의 다운로드 ZIP SHA256은 `d8c8ff86c2c2af8f4713d85482cead9d54048be83a60ba20d13f38d222593a93`로 일치했다.
+
+고정 문서 hold는 **240.516초**다. 참가자2에게 45.000~60.000초에 HTTP 503/PGRST003 4회를 주입했으며, 해제 **3.523초** 후 정상 STATE와 조작 복구를 확인했다. 본문 유실/변경 0, 동시 STATE 최대1, invalid scope 0, 복구 뒤 보급 round3~10, 각 참가자의 실제 목표 클릭1회와 완주/재경기를 확인했다. hold 이후 종료 전환 참가자3의 STATE 요청 242.270~242.721초 한 건은 실패했고 HTTP status는 `null`, unreadableResponses는 0이다. CI6의 HTTP200 뒤 unreadable1과 구분하며, 전체 수명에서 요청 오류가 0이었다고 표시하지 않는다.
+
+#### Public RPC·기존 데이터 migration·복구 리허설
+
+[public job 141328510536](https://github.com/Yu-HsH/wiki/actions/runs/46257226827/job/141328510536)은 **20:27:53 KST**에 최종 success다. 실제 경기·이동·receipt가 있는 DB에 CLI migration 75→76을 적용하고 83개 테이블 데이터와 ACL/RLS·public wrapper·legacy 함수 보존을 확인했다. 잠금을 유지한 동안 후보 STATE는 29.149ms, 실제 action과 동일 요청이 대기하는 경합 동안 STATE는 20.582ms에 반환했다. 이는 격리된 단일 관찰이며 운영 성능 보장이 아니다.
+
+허용된 같은 요청은 이동1회·product receipt1개·engine receipt1개·progress+1이며 이후 재전송의 추가 receipt는0, 다른 payload는 거부됐다. synthetic fixture의 due round0~4·3명에 대한 보급 결정15개와 orphan0을 확인했다. 자연 시간 보급은 아래 지속 검사와 구분한다. 원본 함수·권한·데이터 복구를 트랜잭션 안에서 확인하고 ROLLBACK 뒤 후보와 이력76이 유지됨을 확인했다. blocker·role membership·Docker 정리와 원본 root75 불변도 통과했다.
+
+[artifact 15308670724](https://github.com/Yu-HsH/wiki/actions/runs/46257226827/artifacts/15308670724)의 ZIP SHA256은 `63607d19fd1ae29bae2e5c69c204f8fadf35295fc42b9d27658ccec13dcc24a5`, summary SHA256은 `3dab96f9ac455661f69fcc101066b1f8a7800c43b7ae9c24690e21572a2ca3a9`다. 데이터·보안 before/after JSON을 별도로 대조했다. 상세는 [CI7 public 검증 JSON](../../server-proposals/s5-presence-contention-20261129/ci7-validation.json)에 보존한다.
+
+
+#### CI7 네 조합 — 실제 15분·장애 복구·완주/재경기 모두 통과
+
+[확장 run 46257226827](https://github.com/Yu-HsH/wiki/actions/runs/46257226827)의 public 및 sustained 네 job은 모두 최종 success이며 Docker 정리까지 완료됐다. 원본 JSON의 `outcome=passed`, `itemUseObserved=true`, `finalServer`, `finishAndRematch=true`와 실제 checkout/tree 및 실행 중 변경0을 확인했다. **아래 시간은 실제 경기의12초 native 사전 검사와 이후 완주/재경기를 제외한 독립900,000ms workload**다.
+
+| DB / 인원 | 실제 workload | 참가자별 정상 이동 | 자연 지급 / 전체 소비 grant | HTTP 해제→정상복구 | WS 해제→정상복구 |
+| --- | ---: | --- | ---: | ---: | ---: |
+| 원본75 / 3 | 900.261초 | 109 / 111 / 109, 합329 | 22 / 16 | 2.255초 | 8.008초 |
+| 원본75 / 8 | 900.613초 | 109 / 111 / 111 / 111 / 111 / 110 / 111 / 107, 합881 | 35 / 20 | 6.301초 | 8.015초 |
+| 검토SQL / 3 | 900.290초 | 110 / 111 / 108, 합329 | 11 / 5 | 2.003초 | 8.011초 |
+| 검토SQL / 8 | 900.316초 | 109 / 109 / 110 / 111 / 110 / 109 / 111 / 108, 합877 | 44 / 31 | 3.504초 | 7.769초 |
+
+네 경기 총 정상 이동은2,416회, 전체 소비 grant는72개다. 22명 모두15개 분 구간마다 실제 링크 이동을 했다. 자연 지급은 source_round가 있는 grant, 전체 소비는 그 외 보상/도둑 grant도 포함하므로 차액을 보유 수로 계산하지 않는다. 아이템 사용 검증은 경기 조합 단위이며 review3의 참가자1, review8의 참가자3·6·7은 소비0이었다. 모든 참가자가 아이템을 사용했다고 표시하지 않는다.
+
+HTTP STATE에20초503/PGRST003을 각각4/5/4/5회 주입했고 동시 주입 최대1, 본문·경로 보존과 해제 뒤 실제 이동을 확인했다. 실제 로컬 WebSocket40초 차단 동안에도 HTTP fallback으로 이동했고 재연결 뒤 새 서버 프레임 및 상대에게 새 키온 전달을 확인했다. 참가자별 STATE·ROOM_STATE 동시 요청 최대1, invalid scope 및 충돌 receipt0이었다.
+
+10분 시점 Chromium native 정지는 각각12.0077/12.0353/12.0075/12.0572초였다. trusted hidden/freeze/resume/visible, 정지 중 타이머 증가0, 동일 loader/timeOrigin·문서·본문·경로를 확인했으며 복귀251/506/502/255ms 후 정상 상태와 후속 실제 이동을 확인했다. 합성 이벤트가 아니지만 실제 OS 절전·모바일 백그라운드 또는 운영WSS 시험도 아니다. 정확한 두 외부 font stylesheet만 격리 fixture로 제공한 조건은 유지한다.
+
+초기·중간·최종의 **64개 서버 스냅샷**을 별도 검토했다. 모든 snapshot의 DB variant·migration history75·원본/후보 grant reader·helper 유무·legacy 지문이 맞았다. 중복 product/engine request·movement step0, product/engine 진행 head 일치, receipt·진행·grant 집계 역행0이다. 22명의 실제 고유 `normal_link:MOVED` 수가 control 및 finalServer normalMoves와 각각 일치했다. **finalServer는 목표 완주 전** 스냅샷이며, 그 뒤 실제 목표 클릭→member/room 종료→결과/순위/XP→F5→새 방 전원 재입장/준비/시작과 기존 결과·XP 개수 불변을 별도 검증했다.
+
+#### CI7 오류·자연 슬롯·우회 coverage의 경계
+
+- 본15분 중 비주입 document400/22023은 원본75의3인1건·8인25건이었다. 26건 모두 실패 응답 종료12~113ms 뒤 정상 document200이 이어졌고 이후 실제 MOVED도 확인했다. 이전 CI2의 실제 `STALE_DOCUMENT` 로그와 현재 원본 코드의 frame guard는 해석 근거지만, CI7에서 수집하지 않은 정확한 PostgreSQL 예외 메시지를 관측한 것으로 대신하지 않는다.
+- 원본75·8인의 참가자4 STATE400/P0001은904.051~904.113초로900.613초 workload가 끝난 뒤 목표 완주 전환 구간이다. 목표 MOVED는904.031~904.101초, 이후 ROOM_STATE finished는907.044초였다. 종료 경합은 가설이며 원 오류 메시지·동일 scope 후속 정상STATE는 미수집이다. 네 조합의 본15분 중 STATE400은0, 전체 timeout은0이다. 이외 원본8인 문서 요청 취소1건과 종료 구간 취소도 JSON에 보존했다. 전체 수명에서 오류0이었다고 표시하지 않는다.
+- 원본8인 참가자3의 패링+정정은64.272~78.332초의 두 표본에서 다시 관측됐다. 앞선 CI6에서는 원본8인 참가자1의56개 연속 표본, 양끝 간격13분12.191초 동안 관측됐다. 표본 사이의 연속 상태를 입증하지는 않으며 새 버리기·교체 정책은 여전히 구현하지 않았다.
+- 새 검사기의 `startDetourMoves`는 네 조합의 모든 참가자에서0이었다. 목표를 제외한 기존 두 루프 문서만 선택했다. **CI7의 전체15분 성공은 확인했지만, CI6의 봉쇄 상황을 새 우회 분기로 통과하는 실행은 이번 자연 추첨에서 관측되지 않았다.** 우회 선택·비목표 검증·실제 DOM 클릭 경로는 정적 독립 리뷰 범위로 남긴다. 무작위 실행을 반복하여 미관측 분기의 검증으로 과장하지 않는다.
+
+네 ZIP의 다운로드 바이트와 GitHub 게시 SHA, ZIP 내부/추출 JSON 일치를 확인했다. root는 원본 JSON으로 실제 시간·매분 이동·최종 이동 수·fault 후 이동·동시성·source/tree를 재대조했으며 원본8인 종료 전 화면과 검토3인 재경기 시작 화면도 열어 확인했다.
+
+| DB / 인원 | artifact | ZIP SHA256 |
+| --- | --- | --- |
+| 원본75 / 3 | [15308563943](https://github.com/Yu-HsH/wiki/actions/runs/46257226827/artifacts/15308563943) | `44736c98ac3ce2dd554dd3634afac21f585bf98db4491b0eb96390f8aa7a2f2a` |
+| 원본75 / 8 | [15309282417](https://github.com/Yu-HsH/wiki/actions/runs/46257226827/artifacts/15309282417) | `dfd503d414c5c3cba7130f9f06b9599849b2df23e761f0afd284867c37e4a94d` |
+| 검토SQL / 3 | [15308858428](https://github.com/Yu-HsH/wiki/actions/runs/46257226827/artifacts/15308858428) | `11fdc96b2b66cf90e02501da0bd50a028857d0a3e4193729a12d4211d50646ed` |
+| 검토SQL / 8 | [15308892294](https://github.com/Yu-HsH/wiki/actions/runs/46257226827/artifacts/15308892294) | `6c9d5dac730eb99da7d1398dff5a495b8cf93713153dfd2e4c185f76e64c0284` |
+
+최종 [CI7 검증 JSON](WIKI-RACE-PR71-CI7-VALIDATION-2026-11-29.json)에 기본/UI·4개 지속 경기·독립DB 검토·public 리허설·읽기 전용 운영 확인을 함께 보존했다. 원본 CI artifact는7일 보존이며 핵심 판정·개별 이동·오류 시각·지문은 이 Git 기록으로 남긴다. 운영 적용은 별도 승인 범위다.
