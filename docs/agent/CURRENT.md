@@ -1,6 +1,6 @@
 # 현재 상태 — PR #71 기존 DB 호환성과 지속 플레이 검증
 
-갱신 2026-11-29 KST. 기준 커밋 `4f010b342de136cd249520ff2dfd25d3ee7f4bde`은 첫 확장 CI를 실행한 소스이며 이번 검증 도구 보정 변경의 부모다. 앱 소스는 앞서 검증한 `3f42d76`과 동일하다. 원격 검토 브랜치는 `codex/wiki-race-playtest-followup-20261129`, 운영 main 기준은 `58705c8561caf0a7859651125f1ef235b2372271` (PR #70)이다. 최초 조사 때 이 문서가 `d79eeef` 이후 24커밋을 반영하지 않은 차이를 보고하고 실제 원격·운영 소스로 대조했다.
+갱신 2026-11-29 KST. 기준 커밋 `e0c5fb63fc7fd999d9a1287ed7f06e9fad508c93`은 두 번째 확장 CI를 실행한 소스이며 이번 복구 검사 구문 보정의 부모다. 앱 소스는 앞서 검증한 `3f42d76`과 동일하다. 원격 검토 브랜치는 `codex/wiki-race-playtest-followup-20261129`, 운영 main 기준은 `58705c8561caf0a7859651125f1ef235b2372271` (PR #70)이다. 최초 조사 때 이 문서가 `d79eeef` 이후 24커밋을 반영하지 않은 차이를 보고하고 실제 원격·운영 소스로 대조했다.
 
 - [산출물] 2026-11-29 읽기 전용 조회에서 GitHub main과 READY Vercel Production이 `58705c8`임을 확인했다. 아래 2026-11-26 기록의 PR #64 Production 기준은 역사적 기록이다.
 - [사용자 보고·산출물] 그룹 아이템전이 점차 연결을 잃고 플레이 불가 상태가 됐다. 해당 경기 시각의 프로젝트 로그에서 DB statement timeout 54건, PostgREST 연결 풀 대기 실패 7건, Realtime DB timeout 압력과 구독 실패를 확인했다. 최초 DB 지연 원인은 미확정이다. [조사 보고서](../ops/S5-DISCONNECT-INVESTIGATION-2026-11-29.md)
@@ -11,6 +11,8 @@
 - [산출물] `3f42d76`의 4차 CI도 5개 workflow 전체 성공이다. [S5 실행 46224516045](https://github.com/Yu-HsH/wiki/actions/runs/46224516045)의 실제 checkout은 `5d91f99474d1f4f095bef6ad0af284af15d995bc`, tree는 PR source와 같은 `17d59bbf1df2c5f8b4eaa59a39578f58ee2db351`, tracked 변경은 0이었다. 3인 240.518초·15초 503/PGRST003 4건·해제 후 3.524초 정상 복구를 확인했다. 이 실행까지 DB 조건은 기존 75개 migration **및 검토 SQL**이며, 순수 75개 환경의 통과로 기록하지 않는다.
 - [코드] 사용자 요청에 따라 기존 S5 PR 회귀를 순수 75개 migration 환경으로 바꾸고, 별도 `baseline/presence-review × 3/8인` 15분 지속 플레이와 populated 75→76 migration/public RPC 경합·복구 리허설을 추가했다. 프런트 단독 배포 준비와 정확한 복구 대상 확인 절차는 [배포 준비 문서](../ops/PR71-FRONTEND-RELEASE-PLAN-2026-11-29.md)에 정리했다.
 - [산출물·후속 보정] `4f010b3`의 UI/Frontend 네 workflow는 성공했다. 새 지속 검사 네 arm은 실제 경기 진입 후 첫 진단에서 private 함수 EXECUTE 권한 부족으로 멈췄으며 이동·장애 주입은 시작하지 못했다. public 리허설은 같은 고정 이미지의 공식 GHCR mirror 이름을 거부하여 SQL/fixture 실행 전에 멈췄다. 원본과 같은 읽기 전용 EXISTS 조회 및 공식 두 registry+동일 immutable digest 검사로 보정한다. 검증 기준을 낮추거나 운영 권한을 추가하지 않는다. [실패 근거와 재실행 기록](../qa/WIKI-RACE-PR71-EXPANDED-VALIDATION-2026-11-29.md)
+- [산출물·기존 DB] `4f010b3`의 순수 75개 DB 종합 회귀가 최종 성공했다. 후보 SQL apply/verify/helper 경합은 실제 skipped, pgTAP 41파일/1,728단언, v4 공격·모바일 패링·완주/F5/재경기 및 S5 3·4·8인 완주/재경기 통과. 3인 hold 240.514초·15초 오류 4건·해제 후 4.023초 자동 복구, 본문 소실 0·동시 STATE 최대 1. 종료 전환 중 한 요청 실패는 별도 기록했다. [정확한 소스·artifact](../qa/WIKI-RACE-PR71-EXPANDED-VALIDATION-2026-11-29.md)
+- [산출물·CI2 public] `e0c5fb6`에서 populated 75→76 적용, 83개 테이블 데이터·ACL/RLS/legacy 보존, 실제 public STATE 잠금 우회, action·동일 요청 동시/재전송의 이동 1회·receipt 1개, 15개 공급 결정 보존을 확인했다. 원본 grant/legacy 함수 exact SHA가 운영 읽기 관측과 일치했다. 마지막 복구 SQL의 문장 구분자 누락은 하니스에서 수정했으며 실제 복구 재실행 통과는 아직 미확정이다. 15분 비교 네 arm은 진행 중이다. [부분 성공·실패 경계](../qa/WIKI-RACE-PR71-EXPANDED-VALIDATION-2026-11-29.md)
 - [범위·미확인] 운영 최초 DB 지연과 운영 복구는 미확정이다. 4분 검사는 고정 문서 대기 중 상태 응답 오류 주입이며 지속 이동·공격 부하나 운영 장애 원인 재현이 아니다. presence SQL은 `docs/ops/sql/s5_presence_contention.review.sql` 검토안이며 migration·운영에 적용하지 않았다. 패링+정정 슬롯 문제의 새 버리기 정책도 아직 구현하지 않았다.
 - [사용자 승인] 2026-11-29 검토 브랜치 commit·push, Draft PR 생성 및 격리 CI 검증에 이어 “검증 시작해줘. 가능한 범위까지 다 해봐”를 승인받았다. 기존 DB 호환성·지속 플레이·수정안 및 복구 절차 준비를 진행한다. main 병합·운영 DB·운영 Edge·운영 환경 설정 변경은 승인 범위가 아니다. `vercel.json`에는 이 검토 브랜치의 Git 자동 배포를 끄는 설정을 유지한다. 운영 장애 해결 완료나 배포 완료로 표시하지 않는다.
 

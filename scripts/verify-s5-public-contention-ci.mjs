@@ -328,6 +328,9 @@ try {
 
   const functionsBefore = json(functionsSql), securityBefore = json(securitySql), dataBefore = dataWitness();
   const originalDefinition = sql("SELECT pg_get_functiondef('ink_product.read_match_state_v1_grant(uuid,uuid)'::regprocedure);");
+  // pg_get_functiondef returns CREATE DDL without a SQL-command delimiter.
+  // Terminate outside its dollar-quoted body before appending the next DDL.
+  const originalStatement = originalDefinition.endsWith(";") ? originalDefinition : originalDefinition + ";";
   save("before-functions.json", functionsBefore); save("before-security.json", securityBefore);
   save("before-data.json", dataBefore); save("baseline-files.json", filesBefore);
   rehearsal = fs.mkdtempSync(path.join(fs.realpathSync(process.env.RUNNER_TEMP), "s5-presence-migration-"));
@@ -477,7 +480,7 @@ CREATE TEMP TABLE _s5_recovery_owner_grant ON COMMIT DROP AS
   WHERE roleid='ink_product_owner'::regrole AND member='postgres'::regrole AND grantor='postgres'::regrole;
 GRANT ink_product_owner TO postgres WITH INHERIT TRUE, SET TRUE;
 SET LOCAL ROLE ink_product_owner;
-${originalDefinition}
+${originalStatement}
 DROP FUNCTION ink_product.touch_match_presence_v1(uuid,uuid,bigint);
 RESET ROLE;
 DO $restored$ BEGIN
@@ -524,6 +527,7 @@ END $restore_membership$;
       assert.deepEqual(json(membershipSql), originalMembership, "Restore the original migration-role membership");
     }
     assert.deepEqual(baselineFiles(), filesBefore);
+    report.checks.cleanup = { blockerClosed: true, ownerMembershipRestored: true, baselineFilesUnchanged: true };
   } catch (error) {
     report.status = "failed"; report.cleanupErrors = [...(report.cleanupErrors || []), error.message];
     if (!report.error) { report.error = error.message; throw error; }

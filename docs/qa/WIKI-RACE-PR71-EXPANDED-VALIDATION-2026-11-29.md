@@ -54,7 +54,7 @@
 | 모바일 목표 설명 | 성공 | [46248941457](https://github.com/Yu-HsH/wiki/actions/runs/46248941457) |
 | 키온 반응형 | 성공, 아이템 fixture 9화면·패링 클릭 9회·overflow 없음 | [46248941410](https://github.com/Yu-HsH/wiki/actions/runs/46248941410) |
 | 키온 통합 | 전체 job 성공 | [46248941391](https://github.com/Yu-HsH/wiki/actions/runs/46248941391) |
-| 순수 75개 종합 회귀 | 후보 apply/verify 실제 skipped, pgTAP 및 기본 완주/재경기 성공 후 S5/v4 브라우저 단계 관찰 중 | [46248941449](https://github.com/Yu-HsH/wiki/actions/runs/46248941449) |
+| 순수 75개 종합 회귀 | 최종 성공. 후보 apply/verify/helper 경합 실제 skipped. pgTAP 41파일/1,728단언, 기본 완주/재경기, v4 공격·모바일 패링·완주/F5/재경기, S5 3·4·8인 완주/재경기 통과 | [46248941449](https://github.com/Yu-HsH/wiki/actions/runs/46248941449) |
 | 새 지속 비교 네 arm | 경기 진입 후 첫 진단 조회 실패, 지속 workload 미시작 | [46248941452](https://github.com/Yu-HsH/wiki/actions/runs/46248941452) |
 | 새 public 경합/migration | runtime image guard 실패, fixture·SQL 미실행 | 위 실행의 job `141302458594` |
 
@@ -63,3 +63,38 @@
 public job에서는 pinned CLI가 ECR 재시도 뒤 공식 `ghcr.io/supabase/postgres:17.6.1.158`을 사용했다. 받은 repository digest는 기존 pin `sha256:99b1729aeb0bac314445024fc149fbd39306170b61dd50800ccf180327ab3459`와 같았다. 이름만 ECR로 제한한 새 하니스가 거부했으므로, 정확한 ECR/GHCR 두 repository+고정 tag와 immutable digest를 함께 검증하도록 보정한다. 지정 Unix socket/container, running/healthy 상태, PostgreSQL 17.6 검사는 유지한다. [공식 fallback 근거와 SQL 후보](../../server-proposals/s5-presence-contention-20261129/README.md)
 
 네 지속 artifact와 public artifact ZIP의 SHA256을 확인했고 실제 source tree 및 tracked 변경 0도 대조했다. 보정한 두 runner의 Node 구문·diff 검사는 통과했다. 실제 재실행은 다음 결과로 별도 기록한다.
+
+#### 순수 75개 환경의 4분 복구 산출물
+
+위 source `4f010b3`, checkout `c779f7f`, tree `56095062` 기준 실제 hold **240.514초**다. 시작 후 45.002~60.002초에 HTTP 503/PGRST003을 4회 주입했으며 해제 후 **4.023초**에 세 참가자의 정상 STATE와 조작 복구를 관찰했다. 본문 소실·임의 변경·scope 불일치는 0, 참가자별 동시 STATE 최대 1, 복구 후 보급 처리 회차는 3→10이었다. 이후 실제 목표 링크 클릭은 각 1회이며 완주·재경기도 통과했다.
+
+종료 전환 구간 player 3의 STATE 한 건은 242.173초에 시작해 200 응답 뒤 requestfailed로 기록됐고, 읽지 못한 응답도 1건이다. 따라서 모든 구간의 요청 오류가 0이었다고 표현하지 않는다. `trackedChanges=[]`이며 untracked 경로는 생성된 PNG 19개다. [artifact 15305620632](https://github.com/Yu-HsH/wiki/actions/runs/46248941449/artifacts/15305620632)의 ZIP SHA256 `c9a52053727d622c4a32b25dab607fdc4225de6e2f304ec836d290731854d769`를 대조하고 JSON과 화면을 확인했다. 이 검사는 여전히 고정 문서 대기 중 HTTP 오류 주입이며 아래 15분 지속 이동 검사와 구분한다.
+
+### 확장 CI 2 — `e0c5fb6`
+
+source `e0c5fb63fc7fd999d9a1287ed7f06e9fad508c93`, Actions checkout `e30018f004c6021fb71981b1a172cb61ff3c93ff`, 동일 tree `f4cf1555dfe0bbb2a231e658e22e93a59808540c`. CI1 하니스 준비 오류만 수정했다. 앱·기존 migration·Edge·패키지는 `3f42d76`과 같으며 2026-11-29 KST 실행 결과를 아래에 이어 기록한다.
+
+- [새 지속 비교·public RPC 리허설](https://github.com/Yu-HsH/wiki/actions/runs/46249754000)
+- [순수 75개 종합 회귀](https://github.com/Yu-HsH/wiki/actions/runs/46249753987)
+- Frontend, 목표 설명, 키온 반응형, 키온 통합 workflow는 성공했다. 지속 검사 네 arm과 순수 75개 종합 회귀는 실행 중이다.
+
+#### Public RPC·populated migration의 실제 부분 결과
+
+job `141305062081`은 runtime/핵심 검사를 통과한 뒤 마지막 복구 SQL 조립에서 실패했다. [artifact 15305531941](https://github.com/Yu-HsH/wiki/actions/runs/46249754000/artifacts/15305531941), ZIP SHA256 `e4a49e73e66732305dcf72154bddafbaa40e67f83ade78c9d0298aa0189c8122`를 확인했다.
+
+| 확인 | 실제 관찰 |
+| --- | --- |
+| Runtime | CLI 2.114.0, PostgreSQL 17.6, 고정 ECR image ID/RepoDigest 일치 |
+| 적용 전 fixture | 실제 인증 3인 방·이동 1회·receipt를 먼저 커밋 |
+| Baseline | public STATE가 실제 transactionid 잠금을 기다리며 명시적 해제 후 반환 |
+| 후보 STATE | 같은 stale presence 잠금을 유지한 동안 28.254ms에 반환 |
+| Action·동일 요청 경합 중 STATE | 두 action이 실제 잠금 체인에서 대기하는 동안 19.735ms에 반환 |
+| CLI 적용 | 이력 75→76, 83개 S5 테이블의 모든 행 지문과 schema/table ACL·RLS·정책 보존 |
+| 함수 호환성 | grant reader와 새 private helper만 변경, public wrapper와 legacy 불변. 격리 baseline의 grant/legacy exact SHA는 18:35:12 KST 운영 읽기 관측과 모두 일치 |
+| 중복·재전송 | 실제 이동 1회·product receipt 1개·engine receipt 1개·progress +1. 동시 응답 동일, 이후 replay 추가 receipt 0, 같은 request의 다른 payload 거부 |
+| 보급 | 0~4회차 각각 3명, 총 15개 결정. 세 참가자 진행 일치, 보유 최대 2, orphan receipt 0 |
+| 복구 | 캡처한 `CREATE FUNCTION` 문장 뒤 구분자 누락으로 `DROP FUNCTION` 앞 syntax error. 최종 복구 assertions는 미실행 |
+
+83개 테이블과 security 전후 JSON을 별도로 대조했다. baseline 약 82ms는 하니스의 잠금 해제 시점을 포함하므로 속도 개선율의 근거로 사용하지 않는다. 후보 응답 수치도 이 격리 표본의 관찰이며 전체 RPC 시간 상한이 아니다.
+
+실패 artifact에 `END $function$` 직후 `DROP FUNCTION`이 이어지는 것을 확인했고, 원본 함수 본문 밖에 문장 구분자만 추가했다. 후보 SQL·manifest SHA는 동일하다. 마지막 cleanup assertions를 summary에 명시하는 보정도 포함했다. Node 구문·diff 검사 및 복구 이후 assertions/cleanup 정적 검토를 통과했으며 실제 복구 결과는 다음 실행으로 확인한다.

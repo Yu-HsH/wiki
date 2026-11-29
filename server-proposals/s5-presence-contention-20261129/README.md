@@ -55,6 +55,8 @@ Artifacts are under `test-results/s5-public-contention/`, including `summary.jso
 
 At preparation time, only syntax/static review has run locally because Docker/PostgreSQL is unavailable in the editing environment. The remote CI result, commit, run URL and artifact summary must be recorded before claiming the rehearsal passed.
 
+Expanded CI2 (`46249754000`, job `141305062081`, approved source `e0c5fb63fc7fd999d9a1287ed7f06e9fad508c93`) passed runtime identity, committed-data migration 75→76, unchanged fingerprints for 83 S5 tables, public/legacy/ACL/RLS preservation, baseline-versus-candidate public lock behavior, actual concurrent action/request replay and all 15 due supply decisions. Its exact baseline grant/legacy function hashes matched the time-stamped production observation below. The job then failed in generated recovery SQL because `pg_get_functiondef` DDL lacked a terminating semicolon before the appended `DROP FUNCTION`; the candidate migration itself was unchanged and had succeeded. The harness now appends that command delimiter outside the captured function body. **Full recovery and final cleanup assertions require the subsequent CI run; CI2 is not a complete rehearsal pass.**
+
 ## Production preflight and approval boundary
 
 The parent investigation recorded a read-only production observation at **2026-11-29 09:35:12 UTC**: PostgreSQL 17.6, 75 migrations, helper absent. The observed exact `pg_get_functiondef` SHA-256 values were:

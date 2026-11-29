@@ -4,14 +4,15 @@
 
 ## 1. 판단과 소스 기준
 
-**정적 검토상 프런트 단독 배포가 가능한 형태다.** 신규 RPC·응답 필드·DB migration·Edge 배포를 요구하지 않는다. 다만 기존 실제 DB 통과 기록에는 presence 검토 SQL이 포함되어 있으므로, 순수 75개 migration 환경에서의 후속 검증이 끝나기 전에는 해당 환경의 런타임 호환성까지 통과했다고 표시하지 않는다.
+**정적 검토상 프런트 단독 배포가 가능한 형태이며, CI1에서 순수 75개 migration 환경의 종합 회귀도 통과했다.** 신규 RPC·응답 필드·DB migration·Edge 배포를 요구하지 않는다. 아래 CI1은 presence 검토 SQL 없이 실제 v4/S5 완주·재경기와 3인 4분 응답 오류 복구를 확인한 결과다. 별도 15분 지속 플레이와 운영 장애의 원인 재현까지 통과했다는 의미는 아니다. 최신 CI2의 검사 결과와 최종 배포 대상 SHA는 별도로 확인한다.
 
 | 구분 | 정확한 기준과 의미 |
 | --- | --- |
 | 운영 기준 | `58705c8561caf0a7859651125f1ef235b2372271` (PR #70). 2026-11-29 읽기 전용 재조회에서 원격 main과 READY Production이 이 SHA였다. 프로젝트 `wiki` / `prj_bmRdtuQ8meNKkKiYNJjqnGYg8eQS`, 배포 `dpl_EZfFVEe8Y9GqHXoeZwCMSknvdyeT`, [고유 URL](https://wiki-3ht8hoak0-yu-hshs-projects.vercel.app/). 운영 도메인 `wiki-dusky-one.vercel.app`을 포함한 alias 3개가 연결됐다. 배포 직전 다시 확인한다. |
 | 기존 CI 통과 소스 | `37c67219484d7ced423b3bf854a7a43a63c3e282`, tree `dd289bd6dd1441b9448bbb3e8dc72fd51b2f8889`. 5개 workflow 성공의 역사적 기준이다. |
 | 이 독립 검토의 입력 | `3f42d768482b760071883f5d9b198477dcf589cc`, tree `17d59bbf1df2c5f8b4eaa59a39578f58ee2db351`. 위 CI 소스에서 결과 문서와 복구 하니스의 소스 계측만 바뀌었고 앱 코드는 동일하다. |
-| 후속 검증·배포 후보 | 후속 CI 완료 시 **실제 PR head SHA, Actions checkout SHA/tree, 결과 URL**을 추가한다. 이 문서의 `3f42d76`을 자동으로 최신 배포 후보로 간주하지 않는다. |
+| 순수 75개 CI1 통과 소스 | PR head `4f010b342de136cd249520ff2dfd25d3ee7f4bde`, Actions checkout `c779f7fb21dfb1e95b55b9214ffc42537c8aac47`. 두 tree는 `56095062f2ba05277a2691aa7fe0b1db078cda94`로 동일하다. [baseline run 46248941449](https://github.com/Yu-HsH/wiki/actions/runs/46248941449) success. |
+| 후속 CI2·배포 후보 | CI2 PR head `e0c5fb63fc7fd999d9a1287ed7f06e9fad508c93`의 자동 검사 결과를 추가 확인 중이다. CI1 이후 변경은 하니스·서버 후보 설명·검증 문서이며 앱 코드는 동일하다. 최종 PR head·Actions checkout SHA/tree·결과 URL을 고정하고, 앞선 검토 SHA를 자동으로 최신 배포 후보로 간주하지 않는다. |
 | main 반영 후 | 실제 merge/squash SHA와 그 tree를 기록한다. PR head·Actions의 임시 merge SHA·실제 main SHA는 서로 다를 수 있다. Vercel의 Git source가 실제 main SHA인지 별도로 확인한다. |
 
 ## 2. 기존 서버와의 호환성 검토
@@ -54,13 +55,24 @@
 ## 4. main 반영 전 완료할 확인
 
 1. **최종 소스 고정.** PR head·기준 main·tree를 기록하고, 이후 앱/서버/빌드 설정 변경이 추가되었는지 확인한다. CI의 PR source SHA와 실제 checkout SHA/tree도 함께 보관한다. 검사 중 생성된 untracked 산출물은 tracked 소스 변경과 구분한다.
-2. **순수 75개 기준 검사.** 후속 기본 S5 workflow에서 presence 후보 자동 적용 없이 기존 75개 migration, pgTAP, 실제 v4/S5 완주·재경기를 확인한다. 별도 `baseline/presence-review × 3/8인` 15분 지속 플레이 4개 job은 각각의 SQL 조건·실행 SHA·이동/아이템·오류/복구 결과를 기록한다. 작성 시 이 후속 실행 결과는 미확정이다. review-SQL 통과를 baseline 통과로 대신하지 않는다.
+2. **순수 75개 기준 검사.** CI1 기본 S5 workflow에서 presence 후보 적용 없이 75개 migration, pgTAP, 실제 v4/S5 완주·재경기를 확인했다. 수치와 범위는 아래 CI1 기록을 사용한다. 최신 CI2 기본 회귀와 별도 `baseline/presence-review × 3/8인` 15분 지속 플레이 4개 job은 각각의 SQL 조건·실행 SHA·이동/아이템·오류/복구 결과를 추가 기록한다. 작성 시 이 후속 실행 결과는 미확정이며, review-SQL 통과를 baseline 통과로 대신하지 않는다.
 3. **검증 증거 연결.** 기존 Node 963/963·build, Chromium 키온/힌트/로비 9화면과 fixture 패링 9회, 별도 실제 모바일 패링, 검색·링크·시작 DOM 11/11의 SHA별 기록을 재사용한다. 새 변경이 이 범위에 영향을 주면 해당 검사를 다시 연결한다. 기존 3인 240.515초 검사는 고정 문서 대기와 15초 응답 오류 복구이며 지속 플레이·운영 DB 원인 재현으로 확대 해석하지 않는다. [PR CI 기록](../qa/WIKI-RACE-PR71-CI-2026-11-29.md)
 4. **현재 운영 기준 재확인.** 연결된 Vercel 팀/프로젝트 `wiki`, 연결 저장소 `Yu-HsH/wiki`, Production branch `main`, 활성 alias와 READY deployment ID·Git SHA·빌드 시각을 기록한다. 실제 Production 플래그와 기존 Supabase 연결 대상도 값 노출 없이 대조한다. `58705c8` 이후 운영 기준이 바뀌었으면 최신 기준에 대한 호환성을 다시 검토한다.
 5. **복구 대상 고정.** 현재 확보한 후보는 `dpl_EZfFVEe8Y9GqHXoeZwCMSknvdyeT` / `58705c8`이다. 배포 직전에도 같은 READY Production이 정상 서비스를 제공하는지, 이력·RPC·빌드 설정과 호환되는지 다시 확인한다. 단순히 과거 문서의 deployment ID를 복사하지 않는다.
 6. **검토 브랜치 Preview 차단 유지.** [vercel.json](../../vercel.json)의 `codex/wiki-race-playtest-followup-20261129: false`를 유지한다. 2026-11-29 재조회에서 해당 브랜치 배포는 0건이었고, 새로운 검토 push 뒤에도 확인한다. 이 설정은 해당 Git branch의 자동 배포 차단이다. 기존 Preview 삭제나 수동/CLI 배포 금지를 대신하지 않으므로 검토를 위해 별도 Vercel 배포를 만들지 않는다. 지정하지 않은 branch는 기본 배포 대상이므로, `main` 병합은 실제 Production 노출 단계다. [Vercel Git 설정](https://vercel.com/docs/project-configuration/git-configuration)
 
-기존 실DB 성공은 **75 migrations + 당시 review SQL**이었다. 41개 pgTAP 파일/1,728개 단언 및 3·4·8인 브라우저 성공은 이 조건의 결과다. 순수 75 환경과 후보 적용 환경의 수치·아티팩트·판정을 별도 행으로 남긴다. 현재 패링+정정 슬롯 조합/버리기 정책은 미해결이며, 프런트 배포가 이 정책이나 운영 장애의 최초 DB 지연을 해결한다고 안내하지 않는다.
+### 순수 75개 CI1 실제 결과
+
+| 확인 항목 | 관찰 결과 |
+| --- | --- |
+| 실행 기준 | [run 46248941449](https://github.com/Yu-HsH/wiki/actions/runs/46248941449), job `141302458248`, PR source `4f010b342de136cd249520ff2dfd25d3ee7f4bde`, checkout `c779f7fb21dfb1e95b55b9214ffc42537c8aac47`, tree `56095062f2ba05277a2691aa7fe0b1db078cda94`. 최종 success. |
+| DB 조건 | 초기 migration 적용 로그 75개. presence SQL apply·verify·helper 경합의 세 단계는 모두 실제 `skipped`. 로컬 테스트 계정·문서·입장 fixture는 사용하며, 운영 DB는 사용하지 않았다. |
+| 종합 회귀 | pgTAP **41파일·1,728검사** 통과. 일반 1:1·3인 완주/재경기, v4 실제 공격·모바일 패링·완주·F5·재경기, S5 3·4·8인 완주·순위/XP·F5·재경기 통과. 명령은 인자 없는 기본 `verify-s5-duel-v4-browser-ci.mjs`이며 15분 sustained 모드가 아니다. |
+| 3인 4분 회복 | 실제 hold **240.514초**. player 2에 45.002~60.002초 동안 503/PGRST003 응답 **4회** 주입. 해제 후 **4.023초**에 자동 복구. 세 참가자 문서 missing/changed **0**, 최대 동시 STATE **각 1**, invalidScopes **0**, 복구 후 보급 round **3~10**, 목표 클릭 **각 1회**, 완주·재경기 true. |
+| 기록의 한계 | 고정 문서를 유지한 응답 오류 복구 검사다. 실제 DB 경합·15분 연속 이동/아이템 사용·운영 WSS 장애 재현을 입증하지 않는다. hold 이후 종료 구간의 player 3 STATE 한 건은 242.173초에 시작해 200 응답 후 requestfailed로 끝났고 unreadableResponses도 1이다. 따라서 전체 수명을 통틀어 요청 오류가 0이었다고 표시하지 않는다. |
+| 산출물 | [artifact `15305620632`](https://github.com/Yu-HsH/wiki/actions/runs/46248941449/artifacts/15305620632), `s5-v4-isolated-docker-browser-evidence`. ZIP SHA-256 `c9a52053727d622c4a32b25dab607fdc4225de6e2f304ec836d290731854d769`. JSON `s5-v4-browser/s5-3-live-recovery.json`은 위 checkout/tree와 `trackedChanges: []`를 기록한다. `uncommitted: true`는 검사 중 생성한 untracked 캡처 때문이며 추적 소스 수정은 없다. |
+
+역사적 `37c6721` 실DB 성공은 **75 migrations + 당시 review SQL**이었다. 위 `4f010b3` CI1은 **75개만 적용한 별도 성공**이다. 순수 75 환경과 후보 적용 환경의 수치·아티팩트·판정을 섞지 않는다. 현재 패링+정정 슬롯 조합/버리기 정책은 미해결이며, 프런트 배포가 이 정책이나 운영 장애의 최초 DB 지연을 해결한다고 안내하지 않는다.
 
 ## 5. 승인된 배포 창에서 실행할 절차
 
@@ -89,4 +101,4 @@ Git production branch의 변경은 기본적으로 Production 배포/승격으�
 - Production deployment ID/URL·READY·alias·Git SHA·확인 시각, 보존한 빌드 플래그의 비밀이 아닌 값.
 - 정적 검증과 승인된 실제 경기 검증의 구분, 미실행 항목, 직전 정상 복구 deployment ID/SHA.
 
-독립 검토 범위: 소스 diff·기존 CI 증거·공식 배포 문서의 읽기 검토와 이 runbook 작성. 위 운영 배포/환경 메타데이터는 통합 담당의 읽기 전용 재조회 결과다. 이 문서 작업으로 앱/CURRENT 수정, 운영 경기 RPC 실행, 비밀 값 조회, commit/push, 배포·DB 변경은 수행하지 않았다.
+독립 검토 범위: 소스 diff·기존 및 자동 실행 CI 로그/산출물·공식 배포 문서의 읽기 검토와 이 runbook 작성. 위 운영 배포/환경 메타데이터는 통합 담당의 읽기 전용 재조회 결과다. 이 문서 작업으로 앱/CURRENT 수정, 운영 경기 RPC 실행, 비밀 값 조회, commit/push, 배포·DB 변경은 수행하지 않았다.
