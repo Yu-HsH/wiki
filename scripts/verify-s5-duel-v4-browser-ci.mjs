@@ -3,8 +3,10 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
+import os from "node:os";
 import { randomUUID } from "node:crypto";
 import { spawn } from "node:child_process";
+import { stripVTControlCharacters } from "node:util";
 import { chromium } from "@playwright/test";
 import { parse, serialize } from "parse5";
 import { createClient } from "@supabase/supabase-js";
@@ -16,7 +18,7 @@ import { checkClockInRace, checkItemReadFailure, instrumentGroupAudio, recordSta
   skipGroupIntro, verifyGroupAudio } from "./item-race-review-checks.mjs";
 import { verifyS5LiveRecovery } from "./verify-s5-live-recovery-check.mjs";
 import { createS5SustainedLifecycleHost, installS5SustainedTransport, summarizeS5SustainedFailure,
-  verifyS5SustainedPlay } from "./verify-s5-sustained-play-check.mjs";
+  verifyS5GameLifecyclePreflight, verifyS5SustainedPlay } from "./verify-s5-sustained-play-check.mjs";
 
 const args = process.argv.slice(2);
 const localReview = args[0] === "--review-local";
@@ -84,7 +86,38 @@ async function waitFor(check, label, attempts = 75, interval = 450) {
   throw Error(label + " timed out" + (last ? ": " + last.message : ""));
 }
 const users = [], contexts = [], lifecycleHosts = [];
-let browser, server;
+let browser, server, frontendBuildChild, sustainedBuildDirectory;
+async function stopLocalProcess(child) {
+  if(!child||child.exitCode!==null||child.signalCode!==null)return;
+  child.kill("SIGTERM");
+  const deadline=Date.now()+3000;
+  while(child.exitCode===null&&child.signalCode===null&&Date.now()<deadline)await delay(50);
+  if(child.exitCode===null&&child.signalCode===null){
+    child.kill("SIGKILL");
+    const killDeadline=Date.now()+1000;
+    while(child.exitCode===null&&child.signalCode===null&&Date.now()<killDeadline)await delay(50);
+  }
+  assert.ok(child.exitCode!==null||child.signalCode!==null,"Disposable frontend process exited before removing its files");
+}
+async function buildSustainedFrontend(vite, browserEnv) {
+  sustainedBuildDirectory=fs.mkdtempSync(path.join(os.tmpdir(),"wiki-s5-built-preview-"));
+  await new Promise((resolve,reject)=>{
+    const child=frontendBuildChild=spawn(process.execPath,[vite,"build","--mode","s4-product-candidate","--outDir",sustainedBuildDirectory,
+      "--emptyOutDir"],{cwd:repoRoot,env:browserEnv,stdio:["ignore","pipe","pipe"]});
+    let output="",settled=false,timedOut=false;
+    const finish=error=>{if(settled)return;settled=true;clearTimeout(timer);error?reject(error):resolve();};
+    const timer=setTimeout(()=>{timedOut=true;void stopLocalProcess(child)
+      .then(()=>finish(Error("SUSTAINED_FRONTEND_BUILD_TIMEOUT")),finish);},120_000);
+    const append=chunk=>{output=(output+chunk).slice(-6000);};
+    child.stdout.on("data",append);child.stderr.on("data",append);
+    child.on("error",error=>finish(Error("SUSTAINED_FRONTEND_BUILD_FAILED: "+summarizeS5SustainedFailure(error).detail)));
+    child.on("close",code=>finish(timedOut?Error("SUSTAINED_FRONTEND_BUILD_TIMEOUT"):code===0?null:Error("SUSTAINED_FRONTEND_BUILD_FAILED: "+
+      summarizeS5SustainedFailure(Error(output)).detail)));
+  });
+  assert.ok(fs.existsSync(path.join(sustainedBuildDirectory,"index.html")));
+  assert.ok(!fs.readFileSync(path.join(sustainedBuildDirectory,"index.html"),"utf8").includes("/@vite/client"),
+    "Sustained gameplay uses built assets without the Vite development reload client");
+}
 async function createUser(index) {
   const username = `s5v4_${token}_${index}`, email = username + "@local.test";
   const password = `S5v4QA-${token}-${index}!`;
@@ -715,6 +748,7 @@ async function groupRound(count) {
     log("S5 actual 320/360/390/430px mobile viewport + F5 layout");
   }
   if (sustained) {
+    await verifyS5GameLifecyclePreflight({agent:agents[0],room,session,apiUrl:env.API_URL});
     await verifyS5SustainedPlay({ agents, room, session, apiUrl:env.API_URL, directory, localReview,
       loopDocuments:s5Loops.map(({title,pageId})=>({title,pageId})),
       readRoom:()=>rpc(members[0],"get_group_items_product_room_v1",{p_room:room,p_binding:binding}),
@@ -881,10 +915,35 @@ async function duelRound() {
 try {
   seedWiki(); seedS5();
   for(let i=0;i<(sustained ?? (focused?3:8));i++) await createUser(i+1);
-  server=spawn(process.execPath,[path.join(repoRoot,"node_modules","vite","bin","vite.js"),"--host","127.0.0.1","--port",browserPort,"--strictPort","--mode","s4-product-candidate"],{
-    cwd:repoRoot,env:{...process.env,VITE_SUPABASE_URL:env.API_URL,VITE_SUPABASE_ANON_KEY:env.ANON_KEY,
-      VITE_DUEL_ITEMS_V4_ENTRY:"1",VITE_GROUP_ITEMS_S5_ENTRY:"1",VITE_ENABLE_MODE_SERVER_FOLLOWUP:"1",VITE_MAINTENANCE:""},stdio:"ignore"});
-  await waitFor(async()=>{try{return(await fetch(url+"/login")).status<500}catch{return false}},"Vite QA host",100,300);
+  const vite=path.join(repoRoot,"node_modules","vite","bin","vite.js");
+  const browserEnv={...process.env,VITE_SUPABASE_URL:env.API_URL,VITE_SUPABASE_ANON_KEY:env.ANON_KEY,
+    VITE_DUEL_ITEMS_V4_ENTRY:"1",VITE_GROUP_ITEMS_S5_ENTRY:"1",VITE_ENABLE_MODE_SERVER_FOLLOWUP:"1",VITE_MAINTENANCE:""};
+  if(sustained)await buildSustainedFrontend(vite,browserEnv);
+  server=spawn(process.execPath,[vite,...(sustained?["preview","--outDir",sustainedBuildDirectory]:[]),
+    "--host","127.0.0.1","--port",browserPort,"--strictPort","--mode","s4-product-candidate"],{
+    cwd:repoRoot,env:browserEnv,stdio:sustained?["ignore","pipe","pipe"]:"ignore"});
+  if(sustained){
+    let serverOutput="",serverError=null,ready=false;
+    const append=chunk=>{serverOutput=(serverOutput+stripVTControlCharacters(String(chunk))).slice(-4000);};
+    server.stdout.on("data",append);server.stderr.on("data",append);server.on("error",error=>{serverError=error;});
+    const expectedHtml=fs.readFileSync(path.join(sustainedBuildDirectory,"index.html"),"utf8"),deadline=Date.now()+30_000;
+    while(Date.now()<deadline&&!ready){
+      if(serverError||server.exitCode!==null||server.signalCode!==null)
+        throw Error("SUSTAINED_PREVIEW_EXITED: "+summarizeS5SustainedFailure(serverError??Error(serverOutput)).detail);
+      if(serverOutput.includes(url)){
+        try{
+          const response=await fetch(url+"/login");
+          if(response.ok){
+            const html=await response.text();
+            assert.ok(html===expectedHtml,"The owned preview serves the exact built index");
+            assert.ok(!html.includes("/@vite/client"));ready=true;
+          }
+        } catch(error){if(error.name==="AssertionError")throw error;}
+      }
+      if(!ready)await delay(100);
+    }
+    assert.ok(ready,"The owned loopback preview is ready with the exact built assets");
+  } else await waitFor(async()=>{try{return(await fetch(url+"/login")).status<500}catch{return false}},"Vite QA host",100,300);
   browser=await chromium.launch({headless:true});
   const failures=[];
   async function caseRun(name,work){
@@ -931,6 +990,8 @@ try {
 } finally {
   await Promise.all(lifecycleHosts.map(host=>host.close()));
   await browser?.close().catch(()=>{});
-  server?.kill("SIGTERM");
+  if(sustained)await Promise.all([stopLocalProcess(server),stopLocalProcess(frontendBuildChild)]);
+  else server?.kill("SIGTERM");
+  if(sustainedBuildDirectory)fs.rmSync(sustainedBuildDirectory,{recursive:true,force:true,maxRetries:3,retryDelay:100});
   // Never manipulate hosted users/data; workflow disposes the local DB volume.
 }

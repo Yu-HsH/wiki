@@ -121,8 +121,34 @@ export async function createS5SustainedLifecycleHost(chromium) {
         assert.equal(page.context(),context);assert.equal(cdp,null);
         cdp=await context.newCDPSession(page);
         await cdp.send("Page.enable");
+        await cdp.send("Runtime.enable");
         await cdp.send("Emulation.setFocusEmulationEnabled",{enabled:true});
         await Promise.all(startupPages.filter(startup=>startup!==page).map(startup=>startup.close()));
+        const binding="__s5NativeLifecycleRecord",navigations=[],consoleSignals=[];
+        let activeProbe=null,cycleNumber=0,lastProbe=null;
+        await cdp.send("Runtime.addBinding",{name:binding});
+        cdp.on("Runtime.bindingCalled",message=>{
+          if(message.name!==binding||!activeProbe)return;
+          try {
+            const value=JSON.parse(message.payload);
+            if(value.cycle!==activeProbe.cycle||!["visibilitychange","freeze","resume"].includes(value.type))return;
+            activeProbe.events.push({type:value.type,trusted:value.trusted===true,hidden:value.hidden===true,
+              visibility:["visible","hidden"].includes(value.visibility)?value.visibility:null,
+              at:Number(value.at),ticks:Number(value.ticks),timeOrigin:Number(value.timeOrigin)});
+          } catch { /* Only the probe's known scalar fields are evidence. */ }
+        });
+        cdp.on("Page.frameNavigated",({frame,type})=>{
+          if(frame.parentId)return;
+          navigations.push({atMs:Date.now(),loaderKey:digest(frame.loaderId),urlKey:digest(frame.url),
+            type:type??null});
+        });
+        page.on("console",message=>{
+          const text=message.text();
+          const signal=text.includes("[vite] server connection lost")?"vite-server-connection-lost":
+            text.includes("[vite] connecting")?"vite-client-connecting":
+              text.includes("[vite] connected")?"vite-client-connected":null;
+          if(signal)consoleSignals.push({atMs:Date.now(),signal});
+        });
         const restore=async()=>{
           if(frozen){await cdp.send("Page.setWebLifecycleState",{state:"active"});frozen=false;}
           await cdp.send("Page.bringToFront");
@@ -131,10 +157,18 @@ export async function createS5SustainedLifecycleHost(chromium) {
         const cycle=async({holdMs,wait=delay})=>{
           assert.ok([1000,12_000].includes(holdMs),"Only the preflight and scheduled lifecycle holds are allowed");
           const key="__s5NativeLifecycleProbe";
-          await page.evaluate(key=>{
+          const cycle=++cycleNumber,startedAtMs=Date.now(),navigationCount=navigations.length;
+          const frameBefore=(await cdp.send("Page.getFrameTree")).frameTree.frame;
+          const identityBefore=await page.evaluate(()=>({timeOrigin:performance.timeOrigin,url:location.href,
+            navigationType:performance.getEntriesByType("navigation")[0]?.type??null,wasDiscarded:document.wasDiscarded===true}));
+          activeProbe={cycle,events:[]};
+          await page.evaluate(({key,binding,cycle})=>{
             const events=[],probe={events,ticks:0,lastTick:performance.now(),maxTickGapMs:0};
-            const record=event=>events.push({type:event.type,trusted:event.isTrusted,
-              hidden:document.hidden,visibility:document.visibilityState,at:performance.now(),ticks:probe.ticks});
+            const record=event=>{
+              const value={cycle,type:event.type,trusted:event.isTrusted,hidden:document.hidden,
+                visibility:document.visibilityState,at:performance.now(),ticks:probe.ticks,timeOrigin:performance.timeOrigin};
+              events.push(value);window[binding](JSON.stringify(value));
+            };
             for(const name of ["visibilitychange","freeze","resume"])document.addEventListener(name,record);
             const timer=setInterval(()=>{
               const now=performance.now();probe.maxTickGapMs=Math.max(probe.maxTickGapMs,now-probe.lastTick);
@@ -142,7 +176,7 @@ export async function createS5SustainedLifecycleHost(chromium) {
             },50);
             window[key]={probe,stop(){clearInterval(timer);
               for(const name of ["visibilitychange","freeze","resume"])document.removeEventListener(name,record);}};
-          },key);
+          },{key,binding,cycle});
           let sample=null,cycleError=null;
           try {
             await delay(150);
@@ -155,8 +189,8 @@ export async function createS5SustainedLifecycleHost(chromium) {
               return events?.some(event=>event.type==="resume")&&document.visibilityState==="visible";
             },key,{timeout:3000,polling:50});
             await delay(100);
-            sample=await page.evaluate(key=>({...window[key].probe,visibility:document.visibilityState,
-              hidden:document.hidden}),key);
+            sample=await page.evaluate(key=>window[key]?({...window[key].probe,visibility:document.visibilityState,
+              hidden:document.hidden}):null,key);
           } catch(error) { cycleError=error; }
           finally {
             await restore().catch(()=>{});
@@ -164,17 +198,31 @@ export async function createS5SustainedLifecycleHost(chromium) {
               visibility:document.visibilityState,hidden:document.hidden}):null,key).catch(()=>null);
             await page.evaluate(key=>{window[key]?.stop();delete window[key];},key).catch(()=>{});
           }
-          const events=(sample?.events??[]).map(({type,trusted,hidden,visibility,at,ticks})=>
-            ({type,trusted,hidden,visibility,at,ticks}));
+          const events=activeProbe.events;activeProbe=null;
+          const frameAfter=await cdp.send("Page.getFrameTree").then(value=>value.frameTree.frame).catch(()=>null);
+          const identityAfter=await page.evaluate(()=>({timeOrigin:performance.timeOrigin,url:location.href,
+            navigationType:performance.getEntriesByType("navigation")[0]?.type??null,wasDiscarded:document.wasDiscarded===true})).catch(()=>null);
+          const frameNavigations=navigations.slice(navigationCount);
+          const sameDocument=Boolean(frameAfter&&identityAfter&&frameBefore.id===frameAfter.id&&
+            frameBefore.loaderId===frameAfter.loaderId&&identityBefore.timeOrigin===identityAfter.timeOrigin&&
+            identityBefore.url===identityAfter.url&&frameNavigations.length===0);
           const freeze=events.find(event=>event.type==="freeze"&&event.trusted);
           const resume=events.find(event=>event.type==="resume"&&event.trusted);
-          const reviewEvidence={holdMs,events,freezeDurationMs:freeze&&resume?resume.at-freeze.at:null,
+          const reviewEvidence={cycle,startedAtMs,holdMs,events,freezeDurationMs:freeze&&resume?resume.at-freeze.at:null,
             timerTicksDuringFreeze:freeze&&resume?resume.ticks-freeze.ticks:null,
             maxTickGapMs:sample?.maxTickGapMs??null,nativeVisibility:sample?.visibility??null,
             nativeHidden:sample?.hidden??null,nativeVisibleAfter:sample?.visibility==="visible"&&sample?.hidden===false,
+            sameDocument,frameNavigations,consoleSignals:consoleSignals.filter(value=>value.atMs>=startedAtMs),
+            documentBefore:{loaderKey:digest(frameBefore.loaderId),urlKey:digest(identityBefore.url),timeOrigin:identityBefore.timeOrigin,
+              navigationType:identityBefore.navigationType,wasDiscarded:identityBefore.wasDiscarded},
+            documentAfter:identityAfter&&frameAfter?{loaderKey:digest(frameAfter.loaderId),urlKey:digest(identityAfter.url),timeOrigin:identityAfter.timeOrigin,
+              navigationType:identityAfter.navigationType,wasDiscarded:identityAfter.wasDiscarded}:null,
             focusOverrideOwner:"single public CDP session; disabled for freeze, restored afterward"};
+          lastProbe=reviewEvidence;
           try {
+            assert.ok(sameDocument,"UNEXPECTED_MAIN_FRAME_NAVIGATION_DURING_LIFECYCLE");
             if(cycleError)throw cycleError;
+            assert.ok(sample,"NATIVE_LIFECYCLE_PROBE_MISSING_WITHOUT_A_NAVIGATION");
             assert.ok(freeze&&resume,"Chromium emitted actual trusted freeze and resume events");
             assert.ok(events.some(event=>event.type==="visibilitychange"&&event.trusted&&event.hidden),
               "Chromium emitted a native hidden visibility transition");
@@ -184,7 +232,7 @@ export async function createS5SustainedLifecycleHost(chromium) {
             return reviewEvidence;
           } catch(error) { error.reviewEvidence=reviewEvidence;throw error; }
         };
-        return {cycle,restore,browserVersion:browser.version(),preflight:null};
+        return {cycle,restore,get lastProbe(){return lastProbe;},browserVersion:browser.version(),preflight:null};
       },
     };
   } catch(error){await close();throw error;}
@@ -247,7 +295,7 @@ export async function installS5SustainedTransport(context,{apiUrl}) {
 
 function observeRequests(agent,player,{apiUrl,room,session,elapsed}) {
   const records=[], pending=new WeakMap(), active=new Set(), activeRoom=new Set(), parseTasks=new Set(), receipts=new Map();
-  const rounds=new Set(), progressRegressions=[];
+  const rounds=new Set(), progressRegressions=[],frameNavigations=[];
   let latest=null, latestAt=-1, sequence=0, lastProgress=-1;
   const stats={player,maxConcurrentStateRequests:0,maxConcurrentRoomRequests:0,invalidScopes:0,unreadableResponses:0,
     conflictingReceiptResponses:0,successfulStates:0};
@@ -326,10 +374,14 @@ function observeRequests(agent,player,{apiUrl,room,session,elapsed}) {
     })().catch(()=>{stats.unreadableResponses++;});
     parseTasks.add(task);void task.finally(()=>parseTasks.delete(task));
   }
+  function navigated(frame) {
+    if(frame===agent.page.mainFrame())frameNavigations.push({atMs:elapsed(),urlKey:digest(frame.url())});
+  }
   agent.page.on("request",request);agent.page.on("requestfinished",finished);
   agent.page.on("requestfailed",failed);agent.page.on("response",response);
+  agent.page.on("framenavigated",navigated);
   return {
-    records,stats,get latest(){return latest;},get latestAt(){return latestAt;},
+    records,stats,frameNavigations,get latest(){return latest;},get latestAt(){return latestAt;},
     get sequence(){return sequence;},
     actionAfter(after,operation){return records.find(r=>r.sequence>after&&r.kind==="action"&&r.operation===operation);},
     movedAfter(at){return records.some(r=>r.kind==="action"&&r.operation==="normal_link"&&r.code==="MOVED"&&r.atMs>at);},
@@ -339,7 +391,7 @@ function observeRequests(agent,player,{apiUrl,room,session,elapsed}) {
       const completed=states.filter(r=>Number.isFinite(r.durationMs));
       const roomRequests=records.filter(r=>r.kind==="room");
       return {...stats,stateRequests:states.length,supplyRounds:[...rounds].sort((a,b)=>a-b),
-        progressRegressions,latestProgressVersion:latest?.self?.progressVersion??null,
+        progressRegressions,frameNavigations,latestProgressVersion:latest?.self?.progressVersion??null,
         stateConcurrencyScope:"one participant, same room/session; room metadata reads are separate",
         stateRequestGaps:distribution(states.slice(1).map((r,i)=>r.atMs-states[i].atMs)),
         roomRequests:roomRequests.length,
@@ -355,7 +407,7 @@ function observeRequests(agent,player,{apiUrl,room,session,elapsed}) {
         })),records};
     },
     stop(){agent.page.off("request",request);agent.page.off("requestfinished",finished);
-      agent.page.off("requestfailed",failed);agent.page.off("response",response);},
+      agent.page.off("requestfailed",failed);agent.page.off("response",response);agent.page.off("framenavigated",navigated);},
   };
 }
 
@@ -397,6 +449,59 @@ async function documentSample(page) {
     pathDigest:digest(JSON.stringify(route)),pathLength:route.length,pathHead:route.at(-1)??null};
 }
 
+/** Run on the real game document before the independent 15-minute clock starts. */
+export async function verifyS5GameLifecyclePreflight({agent,room,session,apiUrl}) {
+  localApi(apiUrl);
+  const {page,lifecycle,sustainedTransport}=agent;
+  assert.ok(lifecycle?.preflight,"The blank-document native capability probe must already pass");
+  const evidence={holdMs:12_000,startedAtMs:Date.now(),before:null,after:null,nativeProbe:null,
+    frontend:{serving:"built-assets-via-loopback-vite-preview",mode:"s4-product-candidate"}};
+  const freshState=async()=>{
+    const response=await page.waitForResponse(async reply=>{
+      if(reply.url()!==apiUrl+STATE||!reply.ok())return false;
+      try {
+        const value=await reply.json();
+        return value?.scope?.sessionId===session&&value.scope.actorId===agent.user.id&&
+          value.body?.code==="STATE"&&value.body.self?.status==="playing"&&value.body.readOnly===false;
+      } catch { return false; }
+    },{timeout:30_000});
+    const {body}=await response.json();
+    return {code:body.code,status:body.self.status,progressVersion:body.self.progressVersion,
+      moveCount:body.self.moveCount,observedAtMs:Date.now()};
+  };
+  try {
+    await installDocumentObserver(page);
+    evidence.frontend.hmrClientResources=await page.evaluate(()=>performance.getEntriesByType("resource")
+      .filter(entry=>new URL(entry.name,location.href).pathname==="/@vite/client").length);
+    assert.equal(evidence.frontend.hmrClientResources,0,"The actual game page has no Vite development reload client");
+    evidence.stateBefore=await freshState();
+    const deadline=Date.now()+30_000;
+    while(Date.now()<deadline&&!(sustainedTransport.snapshot().accepted>0&&sustainedTransport.snapshot().serverMessages>0))
+      await delay(100);
+    assert.ok(sustainedTransport.snapshot().accepted>0&&sustainedTransport.snapshot().serverMessages>0,
+      "Actual game realtime delivered server frames before the lifecycle preflight");
+    evidence.transportBefore=sustainedTransport.snapshot();
+    evidence.before=await documentSample(page);
+    evidence.nativeProbe=await lifecycle.cycle({holdMs:12_000});
+    evidence.stateAfter=await freshState();
+    evidence.after=await documentSample(page);
+    assert.equal(evidence.before.articleDigest,evidence.after.articleDigest,"Game preflight preserves the current article");
+    assert.equal(evidence.before.pathDigest,evidence.after.pathDigest,"Game preflight preserves the existing route");
+    assert.equal(evidence.after.readOnly,false);assert.equal(evidence.after.reconnecting,false);
+    assert.equal(evidence.stateAfter.progressVersion,evidence.stateBefore.progressVersion);
+    assert.equal(evidence.stateAfter.moveCount,evidence.stateBefore.moveCount);
+    evidence.completedAtMs=Date.now();lifecycle.gamePreflight=evidence;
+    console.log("PASS actual game native lifecycle preflight (12s, same document/article/path, automatic healthy STATE)");
+    return evidence;
+  } catch(error) {
+    error.reviewCheck="GAME_LIFECYCLE_PREFLIGHT_FAILED";
+    error.reviewEvidence={...evidence,nativeProbe:error.reviewEvidence??evidence.nativeProbe};
+    throw error;
+  } finally {
+    await page.evaluate(key=>{window[key]?.stop();delete window[key];},TRACKER).catch(()=>{});
+  }
+}
+
 async function closeTools(page) {
   for(const selector of [".item-tool-close",'[aria-label="도구 선택 닫기"]']) {
     const button=page.locator(selector).first();
@@ -414,6 +519,7 @@ export async function verifyS5SustainedPlay({agents,room,session,apiUrl,director
   assert.equal(new Set(agents.map(a=>a.context)).size,count);
   assert.equal(loopDocuments.length,2);
   assert.ok(agents[0].lifecycle?.preflight,"Native Chromium lifecycle preflight must pass before gameplay");
+  assert.ok(agents[0].lifecycle?.gamePreflight,"The actual-game lifecycle preflight must pass before the 15-minute clock");
   for(const agent of agents) {
     assert.equal(new URL(agent.page.url()).origin,localReview?"http://127.0.0.1:59317":"http://127.0.0.1:5187");
     assert.ok(agent.sustainedTransport,"WebSocket interception must be installed before page navigation");
@@ -432,7 +538,9 @@ export async function verifyS5SustainedPlay({agents,room,session,apiUrl,director
       "Latency is observed under the stated workload; no arbitrary healthy request-rate or percentile threshold is imposed.",
     ],lifecycleCapability:{browserVersion:agents[0].lifecycle.browserVersion,
       browserContext:"isolated Chromium process, default context, Playwright connectOverCDP(noDefaults:true)",
-      preflight:agents[0].lifecycle.preflight},faults:{},checkpoints:[],players:[],finishAndRematch:false};
+      preflight:agents[0].lifecycle.preflight,gamePreflight:agents[0].lifecycle.gamePreflight},
+    frontendRuntime:agents[0].lifecycle.gamePreflight.frontend,
+    faults:{},checkpoints:[],players:[],finishAndRematch:false};
   const watches=agents.map((a,i)=>observeRequests(a,i+1,{apiUrl,room,session,elapsed}));
   const controls=agents.map((_,i)=>({player:i+1,busy:false,paused:null,nextMoveAt:i*450,nextItemAt:6000+i*700,
     normalMoves:0,moveMinutes:new Set(),itemAttempts:0,settledItemCommands:0,acceptedItemCommands:0,
@@ -444,7 +552,15 @@ export async function verifyS5SustainedPlay({agents,room,session,apiUrl,director
     const key=`${itemId}:${reason}`;control.skipReasons[key]=(control.skipReasons[key]??0)+1;
   };
   function fail(check) {const error=Error(check);error.reviewCheck=check;throw error;}
-  function rethrowFatal(){if(fatal)throw fatal;}
+  function rethrowFatal(){
+    const navigated=watches.find(watch=>watch.frameNavigations.length);
+    if(!fatal&&navigated){
+      fatal=Error(`UNEXPECTED_MAIN_FRAME_NAVIGATION_PLAYER_${navigated.stats.player}`);
+      fatal.reviewCheck="UNEXPECTED_MAIN_FRAME_NAVIGATION";
+      fatal.reviewEvidence={player:navigated.stats.player,frameNavigations:navigated.frameNavigations};
+    }
+    if(fatal)throw fatal;
+  }
   async function until(check,label,timeout=30_000) {
     const end=Date.now()+timeout;
     while(Date.now()<end) {rethrowFatal();if(await check())return;await delay(250);}
@@ -821,6 +937,7 @@ export async function verifyS5SustainedPlay({agents,room,session,apiUrl,director
       return true;
     },"NATURAL_EFFECTS_OR_GOAL_LINK_DID_NOT_CLEAR_FOR_FINISH",45_000);
     evidence.naturalEffectDrain.clearedAtMs=elapsed();
+    evidence.frameNavigationsBeforeFinish=watches.map(watch=>({player:watch.stats.player,events:[...watch.frameNavigations]}));
     await agents[0].page.screenshot({path:path.join(directory,"sustained-ready-to-finish.png"),animations:"disabled"});
     stage="real-goal-finish-and-rematch";
     await finishAndRematch();evidence.finishAndRematch=true;
@@ -839,6 +956,7 @@ export async function verifyS5SustainedPlay({agents,room,session,apiUrl,director
     // End every scheduled continuation before cleaning up its page/route.
     // Failure in a SELECT diagnostic must not leave a future fault timer alive.
     await Promise.allSettled([...workers,...(scenarioTask?[scenarioTask]:[])]);
+    if(evidence.faults.visibilityResume)evidence.faults.visibilityResume.lastNativeProbe=agents[0].lifecycle.lastProbe;
     await Promise.all(agents.map(agent=>agent.sustainedTransport.setBlocked(false).catch(()=>{})));
     await Promise.all(agents.map(({page})=>page.evaluate(key=>{
       const tracker=window[key];if(!tracker)return;

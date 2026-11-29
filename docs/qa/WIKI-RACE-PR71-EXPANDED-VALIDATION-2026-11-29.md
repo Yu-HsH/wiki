@@ -97,6 +97,14 @@ source `e0c5fb63fc7fd999d9a1287ed7f06e9fad508c93`, Actions checkout `e30018f004c
 
 후속 하니스는 lifecycle 대상만 독립 pinned Chromium의 default context로 연결하고, 정상 동작/정지 중 focus override를 같은 공개 CDP session이 소유하도록 한다. 짧은 실제 lifecycle 사전 확인 뒤 10분 시점의 실제 정지/복귀 검사를 유지한다. 합성 getter/이벤트를 실제 정지 증거로 사용하지 않는다. 이 변경의 실제 결과는 후속 실행에서 확인한다.
 
+#### CI2 문서 오류와 자연 슬롯 관찰
+
+baseline 8인 실행에서 완료된 document HTTP 400/SQLSTATE 22023 응답은 7건이다. bounded PostgreSQL 로그의 실제 오류는 `STALE_DOCUMENT` 9행이며 context는 `public.get_group_items_product_document_v1(uuid,uuid,jsonb,jsonb) line 9 at RAISE`다. 브라우저 완료 응답 수와 서버 로그 행 수를 같은 수치로 취급하지 않는다.
+
+원본 [20261120024414 migration](../../supabase/migrations/20261120024414_group_items_s5.sql)의 해당 함수는 요청 frame의 pageId·revisionId·snapshotId·progressVersion이 현재 descriptor와 다르면 이 오류를 반환한다. 후속 [20261127013759 migration](../../supabase/migrations/20261127013759_s5_free_wiki_navigation.sql)도 이 guard를 유지한다. 7건 모두 오류 응답 뒤 **40~295ms 안에 document 200**이 이어졌고, 6건은 이후 실제 MOVED가 기록됐다. 마지막 건도 document 200과 성공 STATE 23건이 이어진 뒤 별개의 lifecycle assertion으로 끝났다. 요청 payload를 보관하지 않아 어느 필드가 달랐는지와 정확한 경합 순서는 확정하지 못했다. 현재 근거는 frame 불일치에 대한 계약상 거절을 가리키며, 이를 DB timeout이나 presence 후보 실패로 분류하지 않는다.
+
+자연 보급에서는 review 8인의 player 7에게 **패링+정정 조합**이 43개 표본 중 40개 연속 표본에서 관측됐다. 첫 양성 52.727초, 마지막 609.567초로 관측 간격은 556.840초다. baseline 3인의 player 2는 패링 두 개가 41개 연속 표본에 있었다. 약 14초 간격으로 수집한 값이므로 전체 구간의 연속 사용 불가를 입증하지는 않는다. `noSelectableHeldSlot=0`도 UI에서 슬롯 선택이 가능했다는 의미이며 즉시 효과를 사용할 조건이 있었다는 의미가 아니다. **조합의 실제 발생은 재현됐지만, 버리기·재추첨·보급 제외 중 새 게임 규칙은 선택하거나 구현하지 않았다.**
+
 #### Public RPC·populated migration의 실제 부분 결과
 
 job `141305062081`은 runtime/핵심 검사를 통과한 뒤 마지막 복구 SQL 조립에서 실패했다. [artifact 15305531941](https://github.com/Yu-HsH/wiki/actions/runs/46249754000/artifacts/15305531941), ZIP SHA256 `e4a49e73e66732305dcf72154bddafbaa40e67f83ade78c9d0298aa0189c8122`를 확인했다.
@@ -134,3 +142,37 @@ job `141305062081`은 runtime/핵심 검사를 통과한 뒤 마지막 복구 SQ
 **순수 75개 종합 회귀와 UI/Frontend도 성공했다.** [baseline run 46250248271](https://github.com/Yu-HsH/wiki/actions/runs/46250248271)은 pgTAP 41파일/1,728단언과 일반 경기·v4·S5 3/4/8인 완주·F5·재경기를 통과했으며 후보 SQL 3단계는 실제 skipped였다. hold 240.522초, 15초 HTTP 오류 4회, 해제 후 5.532초 자동 복구, 본문 소실/변경 0, 동시 STATE 최대 1, scope 오류 0, 보급 3→10이다. 종료 전환 요청 1건의 failed/unreadable은 별도 기록했다. [artifact 15305494388](https://github.com/Yu-HsH/wiki/actions/runs/46250248271/artifacts/15305494388), ZIP SHA256 `08b2b357eb85e597968cf27d7ecffee7ef387d4c4e87872bdaa2f1e628190663`.
 
 Frontend `46250248285`의 963/963·build, Goal `46250248292`, Kion responsive `46250248376`, Kion integrated `46250248338`도 최종 성공했다. 지속 검사 하니스는 CI2와 동일하므로 lifecycle 보정 소스의 다음 실행으로 최종 판정한다. 후속 PR revision이 도착하면 오래된 진행 중 비교를 취소하고 최신 revision의 네 arm 전체를 실행하도록 concurrency를 조정했다. 수동 실행의 취소 정책은 유지하며, 취소된 arm을 성공으로 표시하지 않는다.
+
+CI4 게시 후 CI3의 네 지속 job `141308536132`, `141308536309`, `141308536319`, `141308536394`는 실제 `cancelled`로 종료됐다. public job의 성공과 이 취소된 비교를 구분한다.
+
+### 확장 CI 4 — `d141927`
+
+2026-11-29 KST, source `d141927d28b9f5b3681304020d13b6c1e44550a1`, checkout `c2a919ff7bb0f84f1c648bec6caf69bcfdb16297`, 동일 tree `1afd1cfecd65ecaa18a4683f3432e6253df7bbb2`. 이번 변경은 실제 native lifecycle을 관측하기 위한 검사기와 기록이며 앱·기존 75개 migration·Edge·패키지 및 후보 SQL은 동일하다.
+
+**Public RPC·populated migration·복구는 다시 전체 성공했다.** [run 46251661747 / job 141311151046](https://github.com/Yu-HsH/wiki/actions/runs/46251661747/job/141311151046), 완료 19:20:37 KST. [artifact 15305808254](https://github.com/Yu-HsH/wiki/actions/runs/46251661747/artifacts/15305808254)의 13개 파일과 ZIP SHA256 `a53d33eaab499a2b74dd9f356f707af84fd346c2536680d95d6e2bd8097dcf87`를 확인했다.
+
+- 고정 PostgreSQL 17.6.1.158 image/digest·실제 server 17.6에서 75→76 CLI 적용과 기존 83개 테이블 내용 보존을 확인했다. root 75개 파일, public wrapper·legacy·권한·RLS/정책은 그대로다.
+- presence 잠금 유지 중 후보 STATE **29.887ms**, 실제 action·동일 요청 잠금 체인 유지 중 STATE **18.498ms** 반환을 관측했다. 단일 결정적 잠금 시나리오의 시간이며 성능 상한·운영 최초 장애 원인 해소를 뜻하지 않는다.
+- 실제 이동 1회·product/engine receipt 각 1개·progress +1, 동일 요청 replay 추가 receipt 0, 다른 payload 거절, 보급 15개 결정·3명 head 일치·orphan 0을 확인했다.
+- 원본 함수·소유자·ACL·설정 복구와 데이터 보존, drill ROLLBACK 뒤 후보/이력76 유지, blocker·membership·root75·Docker cleanup을 모두 통과했다. 원본 grant/legacy exact SHA는 운영 읽기 관측과 일치한다.
+
+Frontend `46251661744`, Goal `46251661755`, Kion responsive `46251661772`, Kion integrated `46251661761`은 모두 success다. Node 963/963·build, 목표 설명, 아이템 fixture 9화면·패링 클릭 9회·가로 넘침 없음 및 일반 키온 통합 회귀를 확인했다.
+
+**순수 75개 종합도 성공했다.** [run 46251661784 / job 141311023871](https://github.com/Yu-HsH/wiki/actions/runs/46251661784/job/141311023871)은 pgTAP 41파일/1,728단언, 일반 경기·v4·S5 3/4/8인 완주·F5·재경기를 통과했고 후보 SQL 3단계는 실제 skipped였다. hold 240.518초, 45.000~60.001초에 503/PGRST003 4회, 해제 후 **4.528초** 자동 복구, 본문 소실/변경 0, 참가자별 동시 STATE 최대 1, scope 오류 0과 보급 3→10을 확인했다. 종료 구간 player 3의 failed/unreadable 각각 1은 유지했다. [artifact 15306347786](https://github.com/Yu-HsH/wiki/actions/runs/46251661784/artifacts/15306347786)의 ZIP SHA256은 `d3acc7b212ee31fe8ecaf261104bbaf6d04454ac8f377bb53fdbb81288cb0e6a`다.
+
+#### 지속 비교 — 실제 lifecycle 사전 검사와 앱 문서 교체
+
+네 arm의 **빈 페이지 1초 native 사전 검사는 모두 통과**했다. trusted hidden/freeze/resume/visible 이벤트, 실제 정지 1001.2~1002.1ms와 정지 중 timer tick 0을 확인했다. 그러나 실제 경기 10분 시점의 12초 정지/복귀에서는 세 arm의 관측 전역 객체가 사라졌고, baseline 8인은 `Execution context was destroyed, most likely because of a navigation`으로 중단됐다. 실패 캡처에도 앱 초기 준비 화면이 관측됐다. 본게임의 실제 정지/복구·15분 완료·최종 서버 검사·완주/재경기는 **통과가 아니다**.
+
+| DB / 인원 | 종료까지 기록 | 마지막 약 600초 DB: 정상 이동 / 자연 보급 / 소비 grant 합계 | artifact |
+| --- | ---: | --- | --- |
+| baseline / 3 | 613.024초 | 218 / 33 / 28 | [15306483649](https://github.com/Yu-HsH/wiki/actions/runs/46251661747/artifacts/15306483649) |
+| baseline / 8 | 614.969초 | 581 / 44 / 29 | [15306787236](https://github.com/Yu-HsH/wiki/actions/runs/46251661747/artifacts/15306787236) |
+| review / 3 | 613.450초 | 218 / 21 / 15 | [15306961103](https://github.com/Yu-HsH/wiki/actions/runs/46251661747/artifacts/15306961103) |
+| review / 8 | 614.837초 | 580 / 54 / 42 | [15307115191](https://github.com/Yu-HsH/wiki/actions/runs/46251661747/artifacts/15307115191) |
+
+총 40개 DB checkpoint에서 중복 product/engine request·movement step과 product-engine 문서/진행 head 불일치·계수 역행은 0이었다. source/checkout tree와 작업 트리 불변, baseline/helper 부재 및 review/helper 존재·관련 함수 지문도 확인했다. `naturalGrants`는 source_round가 있는 보급만, `consumedGrants`는 보상·전달을 포함한 모든 소비를 센다. 두 값의 차이를 보유량으로 간주하지 않으며 개별 grant/receipt FK 전체를 이 표만으로 검증했다고 주장하지 않는다.
+
+이 runner는 Vite 개발 서버를 사용했다. 고정 Vite 8.3.8의 `dist/client/client.mjs`는 열린 HMR socket의 close를 `vite:ws:disconnect`로 바꾸고 서버 ping 성공 뒤 `location.reload()`한다. 빈 페이지 preflight에는 이 client가 없었다. 실제 경기에서의 문서 교체와 일치하는 경로지만 CI4에는 해당 HMR console/frame navigation 원인 계측이 없어 직접 원인 확정은 보류한다.
+
+후속 검사는 sustained 모드만 같은 소스·모드·공개 플래그의 Vite build를 로컬 preview로 제공하고, 실제 경기 문서에서 먼저 native 정지/복귀를 확인한다. 10분 시점의 12초 정지와 전체 15분·최종 정합성·완주 조건은 유지한다. 문서 identity 변경·main-frame navigation을 명시적으로 실패시키고 lifecycle 증거를 브라우저 밖에도 보존하여 페이지 교체를 숨기지 않는다. 후속 실행의 실제 판정은 별도로 기록한다.
