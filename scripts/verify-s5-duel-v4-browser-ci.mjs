@@ -801,6 +801,7 @@ async function groupRound(count) {
     await verifyS5GameLifecyclePreflight({agent:agents[0],room,session,apiUrl:env.API_URL});
     await verifyS5SustainedPlay({ agents, room, session, apiUrl:env.API_URL, directory, localReview,
       loopDocuments:s5Loops.map(({title,pageId})=>({title,pageId})),
+      startCandidates:s5Candidates.map(({title,pageId})=>({title,pageId})),
       readRoom:()=>rpc(members[0],"get_group_items_product_room_v1",{p_room:room,p_binding:binding}),
       inspectDatabase:()=>inspectSustainedDatabase(room,session),
       finishAndRematch:()=>verifyS5FinishAndRematch(count,room,members,agents) });

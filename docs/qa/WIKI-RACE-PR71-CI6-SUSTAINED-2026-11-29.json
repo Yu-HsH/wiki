@@ -1,0 +1,1178 @@
+{
+  "sourceHead": "f9eb92f7d70bf9c9ea4c7fde49ffb33ad788949d",
+  "expectedTree": "a7dff24aa0b5b33e8184bbea654382b7e0769c55",
+  "runId": 46255185701,
+  "interpretation": "Three full sustained arms passed. Review 3 failed before 15 minutes because only the sealed loop exit was selected; no full-matrix pass. Natural draws differ across arms; these measurements do not establish a causal SQL performance benefit.",
+  "arms": [
+    {
+      "variant": "baseline",
+      "players": 3,
+      "jobId": 141322084389,
+      "artifactId": 15308213153,
+      "zipSha256": "d3bf001ebdd3efaf6061cf50d285077ca4bb8bb58a1fe690fbff649a115ababe",
+      "outcome": "passed",
+      "sourceRevision": {
+        "commit": "e6ab016bd80af8eb2cd1d551164a975b8d6841d5",
+        "tree": "a7dff24aa0b5b33e8184bbea654382b7e0769c55",
+        "uncommitted": false,
+        "trackedChanges": [],
+        "untrackedPaths": []
+      },
+      "completedDurationMs": 900155,
+      "recordedAtDurationMs": 922496,
+      "failure": null,
+      "normalMoves": 327,
+      "movesByPlayer": [
+        110,
+        108,
+        109
+      ],
+      "allPlayersMovedInAll15Minutes": true,
+      "movesPerMinute": [
+        [
+          7,
+          8,
+          7,
+          7,
+          8,
+          7,
+          7,
+          8,
+          7,
+          8,
+          6,
+          8,
+          7,
+          7,
+          8
+        ],
+        [
+          7,
+          6,
+          7,
+          7,
+          8,
+          7,
+          8,
+          7,
+          7,
+          8,
+          7,
+          7,
+          8,
+          7,
+          7
+        ],
+        [
+          7,
+          8,
+          7,
+          6,
+          7,
+          7,
+          8,
+          7,
+          7,
+          8,
+          7,
+          8,
+          7,
+          7,
+          8
+        ]
+      ],
+      "itemUseObserved": true,
+      "acceptedItemCommands": 19,
+      "finalServerPresent": true,
+      "lastServerStage": "finalServer",
+      "naturalGrants": 21,
+      "consumedGrants": 15,
+      "duplicateProductRequests": 0,
+      "duplicateEngineRequests": 0,
+      "duplicateMovementSteps": 0,
+      "snapshotAndProgressMatch": true,
+      "progressRegressions": 0,
+      "maxConcurrentState": 1,
+      "maxConcurrentRoom": 1,
+      "invalidScopes": 0,
+      "conflictingReceiptResponses": 0,
+      "environment": {
+        "variant": "baseline",
+        "phase2Enabled": true,
+        "migrationCount": 75,
+        "functionDigests": {
+          "grantReader": "5351e53a6b5c3e350767093fbb36bbf0aadbdf9841d6465cd079d6df448eea4e",
+          "legacyReader": "8226a4b277e89e51b31416103858c43fb79bf3004fd12025fd126b1426f5af39",
+          "presenceHelper": null
+        },
+        "presenceHelperExists": false
+      },
+      "blankPreflight": {
+        "freezeDurationMs": 1001.2000000000116,
+        "timerTicksDuringFreeze": 0,
+        "sameDocument": true,
+        "frameNavigations": [],
+        "nativeVisibleAfter": true,
+        "trustedFreeze": 1,
+        "trustedResume": 1
+      },
+      "gamePreflight": {
+        "freezeDurationMs": 12003.600000000006,
+        "timerTicksDuringFreeze": 0,
+        "sameDocument": true,
+        "frameNavigations": [],
+        "nativeVisibleAfter": true,
+        "trustedFreeze": 1,
+        "trustedResume": 1
+      },
+      "finishAndRematch": true,
+      "unexpectedMainframeNavigationsBeforeFinish": 0,
+      "httpStatusErrors": [
+        {
+          "kind": "document",
+          "status": 400,
+          "code": "22023",
+          "count": 2
+        },
+        {
+          "kind": "state",
+          "status": 503,
+          "code": "PGRST003",
+          "count": 5
+        }
+      ],
+      "networkFailures": [
+        {
+          "kind": "state",
+          "failure": "aborted",
+          "count": 2
+        }
+      ],
+      "timeouts": 0,
+      "inventory": [
+        {
+          "player": 1,
+          "sampleCount": 63,
+          "twoReactiveSamples": 50,
+          "parryCorrectionSamples": 0,
+          "twoReactiveRuns": [
+            {
+              "samples": 50,
+              "firstAtMs": 191057,
+              "lastAtMs": 899550,
+              "sampleSpanMs": 708493
+            }
+          ],
+          "parryCorrectionRuns": [],
+          "noSelectableHeldSlotSamples": 0
+        },
+        {
+          "player": 2,
+          "sampleCount": 63,
+          "twoReactiveSamples": 53,
+          "parryCorrectionSamples": 0,
+          "twoReactiveRuns": [
+            {
+              "samples": 3,
+              "firstAtMs": 120753,
+              "lastAtMs": 149770,
+              "sampleSpanMs": 29017
+            },
+            {
+              "samples": 50,
+              "firstAtMs": 192728,
+              "lastAtMs": 890798,
+              "sampleSpanMs": 698070
+            }
+          ],
+          "parryCorrectionRuns": [],
+          "noSelectableHeldSlotSamples": 0
+        },
+        {
+          "player": 3,
+          "sampleCount": 62,
+          "twoReactiveSamples": 0,
+          "parryCorrectionSamples": 0,
+          "twoReactiveRuns": [],
+          "parryCorrectionRuns": [],
+          "noSelectableHeldSlotSamples": 0
+        }
+      ],
+      "fontFixtureTotalRequests": 10,
+      "fontFixtureLimitation": "System fallback fonts; hosted font loading and final font metrics are not validated.",
+      "screenshots": [
+        "state-outage.png",
+        "websocket-fallback.png",
+        "s5-3-finished-rematch.png",
+        "sustained-ready-to-finish.png"
+      ],
+      "http503": {
+        "injectedRequests": 5,
+        "maxConcurrent": 1,
+        "recoveryAfterReleaseMs": 2756,
+        "articleAndPathRetained": true,
+        "missingDuringOutage": 0,
+        "followupMove": true
+      },
+      "websocket": {
+        "recoveryAfterReleaseMs": 8010,
+        "followupMoveWhileBlocked": true,
+        "blockedReconnectAttempts": 6,
+        "acceptedBefore": 1,
+        "acceptedAfter": 2,
+        "recoveredEmoteFrames": 1,
+        "recoveredPlayerToPlayerDelivery": true
+      },
+      "lifecycle": {
+        "native": {
+          "freezeDurationMs": 12013.5,
+          "timerTicksDuringFreeze": 0,
+          "sameDocument": true,
+          "frameNavigations": [],
+          "nativeVisibleAfter": true,
+          "trustedFreeze": 1,
+          "trustedResume": 1
+        },
+        "recoveryAfterResumeMs": 752,
+        "articleAndPathRetained": true,
+        "followupMove": true
+      },
+      "artifactUrl": "https://github.com/Yu-HsH/wiki/actions/runs/46255185701/artifacts/15308213153",
+      "jobUrl": "https://github.com/Yu-HsH/wiki/actions/runs/46255185701/job/141322084389"
+    },
+    {
+      "variant": "baseline",
+      "players": 8,
+      "jobId": 141322084394,
+      "artifactId": 15307899753,
+      "zipSha256": "d7a1ac745c995527d17a069262d866c4a14f5138ea83564aaa40ef9e658af206",
+      "outcome": "passed",
+      "sourceRevision": {
+        "commit": "e6ab016bd80af8eb2cd1d551164a975b8d6841d5",
+        "tree": "a7dff24aa0b5b33e8184bbea654382b7e0769c55",
+        "uncommitted": false,
+        "trackedChanges": [],
+        "untrackedPaths": []
+      },
+      "completedDurationMs": 900757,
+      "recordedAtDurationMs": 927431,
+      "failure": null,
+      "normalMoves": 875,
+      "movesByPlayer": [
+        108,
+        109,
+        110,
+        110,
+        111,
+        110,
+        109,
+        108
+      ],
+      "allPlayersMovedInAll15Minutes": true,
+      "movesPerMinute": [
+        [
+          6,
+          7,
+          7,
+          7,
+          8,
+          7,
+          8,
+          7,
+          7,
+          8,
+          6,
+          8,
+          7,
+          7,
+          8
+        ],
+        [
+          7,
+          6,
+          7,
+          8,
+          7,
+          7,
+          8,
+          7,
+          8,
+          7,
+          7,
+          8,
+          7,
+          7,
+          8
+        ],
+        [
+          8,
+          7,
+          6,
+          8,
+          7,
+          7,
+          8,
+          7,
+          8,
+          7,
+          7,
+          8,
+          7,
+          7,
+          8
+        ],
+        [
+          8,
+          6,
+          7,
+          8,
+          7,
+          7,
+          8,
+          7,
+          8,
+          7,
+          7,
+          8,
+          7,
+          7,
+          8
+        ],
+        [
+          8,
+          7,
+          7,
+          8,
+          7,
+          7,
+          8,
+          7,
+          8,
+          7,
+          7,
+          8,
+          7,
+          8,
+          7
+        ],
+        [
+          7,
+          7,
+          7,
+          8,
+          7,
+          7,
+          8,
+          7,
+          7,
+          8,
+          7,
+          7,
+          8,
+          7,
+          8
+        ],
+        [
+          7,
+          7,
+          7,
+          7,
+          8,
+          7,
+          8,
+          7,
+          7,
+          8,
+          7,
+          7,
+          8,
+          7,
+          7
+        ],
+        [
+          7,
+          8,
+          7,
+          6,
+          7,
+          7,
+          8,
+          7,
+          7,
+          8,
+          7,
+          7,
+          8,
+          7,
+          7
+        ]
+      ],
+      "itemUseObserved": true,
+      "acceptedItemCommands": 65,
+      "finalServerPresent": true,
+      "lastServerStage": "finalServer",
+      "naturalGrants": 68,
+      "consumedGrants": 52,
+      "duplicateProductRequests": 0,
+      "duplicateEngineRequests": 0,
+      "duplicateMovementSteps": 0,
+      "snapshotAndProgressMatch": true,
+      "progressRegressions": 0,
+      "maxConcurrentState": 1,
+      "maxConcurrentRoom": 1,
+      "invalidScopes": 0,
+      "conflictingReceiptResponses": 0,
+      "environment": {
+        "variant": "baseline",
+        "phase2Enabled": true,
+        "migrationCount": 75,
+        "functionDigests": {
+          "grantReader": "5351e53a6b5c3e350767093fbb36bbf0aadbdf9841d6465cd079d6df448eea4e",
+          "legacyReader": "8226a4b277e89e51b31416103858c43fb79bf3004fd12025fd126b1426f5af39",
+          "presenceHelper": null
+        },
+        "presenceHelperExists": false
+      },
+      "blankPreflight": {
+        "freezeDurationMs": 1002.7000000000116,
+        "timerTicksDuringFreeze": 0,
+        "sameDocument": true,
+        "frameNavigations": [],
+        "nativeVisibleAfter": true,
+        "trustedFreeze": 1,
+        "trustedResume": 1
+      },
+      "gamePreflight": {
+        "freezeDurationMs": 12001.900000000023,
+        "timerTicksDuringFreeze": 0,
+        "sameDocument": true,
+        "frameNavigations": [],
+        "nativeVisibleAfter": true,
+        "trustedFreeze": 1,
+        "trustedResume": 1
+      },
+      "finishAndRematch": true,
+      "unexpectedMainframeNavigationsBeforeFinish": 0,
+      "httpStatusErrors": [
+        {
+          "kind": "document",
+          "status": 400,
+          "code": "22023",
+          "count": 6
+        },
+        {
+          "kind": "state",
+          "status": 400,
+          "code": "P0001",
+          "count": 1
+        },
+        {
+          "kind": "state",
+          "status": 503,
+          "code": "PGRST003",
+          "count": 5
+        }
+      ],
+      "networkFailures": [
+        {
+          "kind": "document",
+          "failure": "aborted",
+          "count": 1
+        },
+        {
+          "kind": "state",
+          "failure": "aborted",
+          "count": 1
+        }
+      ],
+      "timeouts": 0,
+      "inventory": [
+        {
+          "player": 1,
+          "sampleCount": 63,
+          "twoReactiveSamples": 56,
+          "parryCorrectionSamples": 56,
+          "twoReactiveRuns": [
+            {
+              "samples": 56,
+              "firstAtMs": 107392,
+              "lastAtMs": 899583,
+              "sampleSpanMs": 792191
+            }
+          ],
+          "parryCorrectionRuns": [
+            {
+              "samples": 56,
+              "firstAtMs": 107392,
+              "lastAtMs": 899583,
+              "sampleSpanMs": 792191
+            }
+          ],
+          "noSelectableHeldSlotSamples": 1
+        },
+        {
+          "player": 2,
+          "sampleCount": 63,
+          "twoReactiveSamples": 0,
+          "parryCorrectionSamples": 0,
+          "twoReactiveRuns": [],
+          "parryCorrectionRuns": [],
+          "noSelectableHeldSlotSamples": 0
+        },
+        {
+          "player": 3,
+          "sampleCount": 63,
+          "twoReactiveSamples": 0,
+          "parryCorrectionSamples": 0,
+          "twoReactiveRuns": [],
+          "parryCorrectionRuns": [],
+          "noSelectableHeldSlotSamples": 0
+        },
+        {
+          "player": 4,
+          "sampleCount": 63,
+          "twoReactiveSamples": 0,
+          "parryCorrectionSamples": 0,
+          "twoReactiveRuns": [],
+          "parryCorrectionRuns": [],
+          "noSelectableHeldSlotSamples": 0
+        },
+        {
+          "player": 5,
+          "sampleCount": 63,
+          "twoReactiveSamples": 45,
+          "parryCorrectionSamples": 0,
+          "twoReactiveRuns": [
+            {
+              "samples": 45,
+              "firstAtMs": 265219,
+              "lastAtMs": 891240,
+              "sampleSpanMs": 626021
+            }
+          ],
+          "parryCorrectionRuns": [],
+          "noSelectableHeldSlotSamples": 0
+        },
+        {
+          "player": 6,
+          "sampleCount": 63,
+          "twoReactiveSamples": 0,
+          "parryCorrectionSamples": 0,
+          "twoReactiveRuns": [],
+          "parryCorrectionRuns": [],
+          "noSelectableHeldSlotSamples": 0
+        },
+        {
+          "player": 7,
+          "sampleCount": 63,
+          "twoReactiveSamples": 61,
+          "parryCorrectionSamples": 0,
+          "twoReactiveRuns": [
+            {
+              "samples": 61,
+              "firstAtMs": 38445,
+              "lastAtMs": 892991,
+              "sampleSpanMs": 854546
+            }
+          ],
+          "parryCorrectionRuns": [],
+          "noSelectableHeldSlotSamples": 0
+        },
+        {
+          "player": 8,
+          "sampleCount": 62,
+          "twoReactiveSamples": 0,
+          "parryCorrectionSamples": 0,
+          "twoReactiveRuns": [],
+          "parryCorrectionRuns": [],
+          "noSelectableHeldSlotSamples": 0
+        }
+      ],
+      "fontFixtureTotalRequests": 20,
+      "fontFixtureLimitation": "System fallback fonts; hosted font loading and final font metrics are not validated.",
+      "screenshots": [
+        "state-outage.png",
+        "s5-8-finished-rematch.png",
+        "websocket-fallback.png",
+        "sustained-ready-to-finish.png"
+      ],
+      "http503": {
+        "injectedRequests": 5,
+        "maxConcurrent": 1,
+        "recoveryAfterReleaseMs": 2263,
+        "articleAndPathRetained": true,
+        "missingDuringOutage": 0,
+        "followupMove": true
+      },
+      "websocket": {
+        "recoveryAfterReleaseMs": 8020,
+        "followupMoveWhileBlocked": true,
+        "blockedReconnectAttempts": 6,
+        "acceptedBefore": 1,
+        "acceptedAfter": 2,
+        "recoveredEmoteFrames": 1,
+        "recoveredPlayerToPlayerDelivery": true
+      },
+      "lifecycle": {
+        "native": {
+          "freezeDurationMs": 12013.5,
+          "timerTicksDuringFreeze": 0,
+          "sameDocument": true,
+          "frameNavigations": [],
+          "nativeVisibleAfter": true,
+          "trustedFreeze": 1,
+          "trustedResume": 1
+        },
+        "recoveryAfterResumeMs": 252,
+        "articleAndPathRetained": true,
+        "followupMove": true
+      },
+      "artifactUrl": "https://github.com/Yu-HsH/wiki/actions/runs/46255185701/artifacts/15307899753",
+      "jobUrl": "https://github.com/Yu-HsH/wiki/actions/runs/46255185701/job/141322084394"
+    },
+    {
+      "variant": "presence-review",
+      "players": 3,
+      "jobId": 141322084393,
+      "artifactId": 15308281013,
+      "zipSha256": "4c2fa6fc01616dbaf42e44cbd9700337d28e28b295978aeff7621cfa8f470686",
+      "outcome": "failed",
+      "sourceRevision": {
+        "commit": "e6ab016bd80af8eb2cd1d551164a975b8d6841d5",
+        "tree": "a7dff24aa0b5b33e8184bbea654382b7e0769c55",
+        "uncommitted": false,
+        "trackedChanges": [],
+        "untrackedPaths": []
+      },
+      "completedDurationMs": null,
+      "recordedAtDurationMs": 267578,
+      "failure": {
+        "stage": "state-response-outage",
+        "check": "NO_REAL_MOVE_AFTER_STATE_RECOVERY",
+        "name": "Error",
+        "workloadStep": null,
+        "detail": "NO_REAL_MOVE_AFTER_STATE_RECOVERY",
+        "evidence": null
+      },
+      "normalMoves": 67,
+      "movesByPlayer": [
+        31,
+        33,
+        3
+      ],
+      "allPlayersMovedInAll15Minutes": false,
+      "movesPerMinute": [
+        [
+          6,
+          7,
+          7,
+          8,
+          3,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          8,
+          7,
+          7,
+          8,
+          3,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          3,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "itemUseObserved": null,
+      "acceptedItemCommands": 18,
+      "finalServerPresent": false,
+      "lastServerStage": "checkpoint at 240091ms",
+      "naturalGrants": 20,
+      "consumedGrants": 15,
+      "duplicateProductRequests": 0,
+      "duplicateEngineRequests": 0,
+      "duplicateMovementSteps": 0,
+      "snapshotAndProgressMatch": true,
+      "progressRegressions": 0,
+      "maxConcurrentState": 1,
+      "maxConcurrentRoom": 1,
+      "invalidScopes": 0,
+      "conflictingReceiptResponses": 0,
+      "environment": {
+        "variant": "presence-review",
+        "phase2Enabled": true,
+        "migrationCount": 75,
+        "functionDigests": {
+          "grantReader": "f6fe6cc48ff09294bee9ca394dbc0f14509e6a15b914f10b66cc13501ea8d707",
+          "legacyReader": "8226a4b277e89e51b31416103858c43fb79bf3004fd12025fd126b1426f5af39",
+          "presenceHelper": "ddf5f97b1b7a2046b39346fe72fdc965763030fb9b4b8dac162012688b06eec1"
+        },
+        "presenceHelperExists": true
+      },
+      "blankPreflight": {
+        "freezeDurationMs": 1002,
+        "timerTicksDuringFreeze": 0,
+        "sameDocument": true,
+        "frameNavigations": [],
+        "nativeVisibleAfter": true,
+        "trustedFreeze": 1,
+        "trustedResume": 1
+      },
+      "gamePreflight": {
+        "freezeDurationMs": 12003.799999999988,
+        "timerTicksDuringFreeze": 0,
+        "sameDocument": true,
+        "frameNavigations": [],
+        "nativeVisibleAfter": true,
+        "trustedFreeze": 1,
+        "trustedResume": 1
+      },
+      "finishAndRematch": false,
+      "unexpectedMainframeNavigationsBeforeFinish": 0,
+      "httpStatusErrors": [
+        {
+          "kind": "state",
+          "status": 503,
+          "code": "PGRST003",
+          "count": 4
+        }
+      ],
+      "networkFailures": [],
+      "timeouts": 0,
+      "inventory": [
+        {
+          "player": 1,
+          "sampleCount": 19,
+          "twoReactiveSamples": 0,
+          "parryCorrectionSamples": 0,
+          "twoReactiveRuns": [],
+          "parryCorrectionRuns": [],
+          "noSelectableHeldSlotSamples": 0
+        },
+        {
+          "player": 2,
+          "sampleCount": 19,
+          "twoReactiveSamples": 8,
+          "parryCorrectionSamples": 0,
+          "twoReactiveRuns": [
+            {
+              "samples": 8,
+              "firstAtMs": 163466,
+              "lastAtMs": 263346,
+              "sampleSpanMs": 99880
+            }
+          ],
+          "parryCorrectionRuns": [],
+          "noSelectableHeldSlotSamples": 0
+        },
+        {
+          "player": 3,
+          "sampleCount": 18,
+          "twoReactiveSamples": 0,
+          "parryCorrectionSamples": 0,
+          "twoReactiveRuns": [],
+          "parryCorrectionRuns": [],
+          "noSelectableHeldSlotSamples": 0
+        }
+      ],
+      "fontFixtureTotalRequests": 6,
+      "fontFixtureLimitation": "System fallback fonts; hosted font loading and final font metrics are not validated.",
+      "screenshots": [
+        "state-outage.png",
+        "sustained-failure-player-2.png",
+        "sustained-failure-player-3.png",
+        "sustained-failure-player-1.png"
+      ],
+      "http503": {
+        "injectedRequests": 4,
+        "maxConcurrent": 1,
+        "recoveryAfterReleaseMs": 2006,
+        "articleAndPathRetained": true,
+        "missingDuringOutage": 0,
+        "followupMove": false
+      },
+      "artifactUrl": "https://github.com/Yu-HsH/wiki/actions/runs/46255185701/artifacts/15308281013",
+      "jobUrl": "https://github.com/Yu-HsH/wiki/actions/runs/46255185701/job/141322084393"
+    },
+    {
+      "variant": "presence-review",
+      "players": 8,
+      "jobId": 141322084426,
+      "artifactId": 15307994580,
+      "zipSha256": "18b2507c7ea195cf6417c803d6818a889ada791ac697f57aa1e8922d56cc0ce3",
+      "outcome": "passed",
+      "sourceRevision": {
+        "commit": "e6ab016bd80af8eb2cd1d551164a975b8d6841d5",
+        "tree": "a7dff24aa0b5b33e8184bbea654382b7e0769c55",
+        "uncommitted": false,
+        "trackedChanges": [],
+        "untrackedPaths": []
+      },
+      "completedDurationMs": 900254,
+      "recordedAtDurationMs": 930105,
+      "failure": null,
+      "normalMoves": 876,
+      "movesByPlayer": [
+        110,
+        110,
+        110,
+        110,
+        109,
+        110,
+        110,
+        107
+      ],
+      "allPlayersMovedInAll15Minutes": true,
+      "movesPerMinute": [
+        [
+          7,
+          8,
+          7,
+          7,
+          8,
+          7,
+          7,
+          8,
+          7,
+          7,
+          7,
+          8,
+          7,
+          7,
+          8
+        ],
+        [
+          7,
+          8,
+          7,
+          8,
+          7,
+          7,
+          8,
+          7,
+          7,
+          8,
+          7,
+          7,
+          8,
+          7,
+          7
+        ],
+        [
+          7,
+          8,
+          7,
+          7,
+          8,
+          7,
+          8,
+          7,
+          7,
+          8,
+          7,
+          7,
+          8,
+          7,
+          7
+        ],
+        [
+          7,
+          8,
+          7,
+          7,
+          8,
+          7,
+          7,
+          8,
+          7,
+          7,
+          8,
+          7,
+          8,
+          7,
+          7
+        ],
+        [
+          6,
+          8,
+          7,
+          7,
+          8,
+          7,
+          8,
+          7,
+          7,
+          8,
+          7,
+          7,
+          8,
+          7,
+          7
+        ],
+        [
+          7,
+          8,
+          7,
+          7,
+          8,
+          7,
+          7,
+          8,
+          7,
+          7,
+          8,
+          7,
+          8,
+          7,
+          7
+        ],
+        [
+          7,
+          8,
+          7,
+          7,
+          8,
+          7,
+          8,
+          7,
+          7,
+          8,
+          7,
+          7,
+          8,
+          7,
+          7
+        ],
+        [
+          7,
+          7,
+          7,
+          5,
+          8,
+          7,
+          7,
+          8,
+          7,
+          7,
+          8,
+          7,
+          7,
+          8,
+          7
+        ]
+      ],
+      "itemUseObserved": true,
+      "acceptedItemCommands": 30,
+      "finalServerPresent": true,
+      "lastServerStage": "finalServer",
+      "naturalGrants": 39,
+      "consumedGrants": 27,
+      "duplicateProductRequests": 0,
+      "duplicateEngineRequests": 0,
+      "duplicateMovementSteps": 0,
+      "snapshotAndProgressMatch": true,
+      "progressRegressions": 0,
+      "maxConcurrentState": 1,
+      "maxConcurrentRoom": 1,
+      "invalidScopes": 0,
+      "conflictingReceiptResponses": 0,
+      "environment": {
+        "variant": "presence-review",
+        "phase2Enabled": true,
+        "migrationCount": 75,
+        "functionDigests": {
+          "grantReader": "f6fe6cc48ff09294bee9ca394dbc0f14509e6a15b914f10b66cc13501ea8d707",
+          "legacyReader": "8226a4b277e89e51b31416103858c43fb79bf3004fd12025fd126b1426f5af39",
+          "presenceHelper": "ddf5f97b1b7a2046b39346fe72fdc965763030fb9b4b8dac162012688b06eec1"
+        },
+        "presenceHelperExists": true
+      },
+      "blankPreflight": {
+        "freezeDurationMs": 1002.3000000000175,
+        "timerTicksDuringFreeze": 0,
+        "sameDocument": true,
+        "frameNavigations": [],
+        "nativeVisibleAfter": true,
+        "trustedFreeze": 1,
+        "trustedResume": 1
+      },
+      "gamePreflight": {
+        "freezeDurationMs": 12003.200000000012,
+        "timerTicksDuringFreeze": 0,
+        "sameDocument": true,
+        "frameNavigations": [],
+        "nativeVisibleAfter": true,
+        "trustedFreeze": 1,
+        "trustedResume": 1
+      },
+      "finishAndRematch": true,
+      "unexpectedMainframeNavigationsBeforeFinish": 0,
+      "httpStatusErrors": [
+        {
+          "kind": "state",
+          "status": 503,
+          "code": "PGRST003",
+          "count": 5
+        }
+      ],
+      "networkFailures": [
+        {
+          "kind": "state",
+          "failure": "aborted",
+          "count": 2
+        }
+      ],
+      "timeouts": 0,
+      "inventory": [
+        {
+          "player": 1,
+          "sampleCount": 62,
+          "twoReactiveSamples": 0,
+          "parryCorrectionSamples": 0,
+          "twoReactiveRuns": [],
+          "parryCorrectionRuns": [],
+          "noSelectableHeldSlotSamples": 0
+        },
+        {
+          "player": 2,
+          "sampleCount": 63,
+          "twoReactiveSamples": 0,
+          "parryCorrectionSamples": 0,
+          "twoReactiveRuns": [],
+          "parryCorrectionRuns": [],
+          "noSelectableHeldSlotSamples": 0
+        },
+        {
+          "player": 3,
+          "sampleCount": 63,
+          "twoReactiveSamples": 0,
+          "parryCorrectionSamples": 0,
+          "twoReactiveRuns": [],
+          "parryCorrectionRuns": [],
+          "noSelectableHeldSlotSamples": 0
+        },
+        {
+          "player": 4,
+          "sampleCount": 63,
+          "twoReactiveSamples": 0,
+          "parryCorrectionSamples": 0,
+          "twoReactiveRuns": [],
+          "parryCorrectionRuns": [],
+          "noSelectableHeldSlotSamples": 0
+        },
+        {
+          "player": 5,
+          "sampleCount": 63,
+          "twoReactiveSamples": 0,
+          "parryCorrectionSamples": 0,
+          "twoReactiveRuns": [],
+          "parryCorrectionRuns": [],
+          "noSelectableHeldSlotSamples": 0
+        },
+        {
+          "player": 6,
+          "sampleCount": 63,
+          "twoReactiveSamples": 0,
+          "parryCorrectionSamples": 0,
+          "twoReactiveRuns": [],
+          "parryCorrectionRuns": [],
+          "noSelectableHeldSlotSamples": 0
+        },
+        {
+          "player": 7,
+          "sampleCount": 63,
+          "twoReactiveSamples": 0,
+          "parryCorrectionSamples": 0,
+          "twoReactiveRuns": [],
+          "parryCorrectionRuns": [],
+          "noSelectableHeldSlotSamples": 0
+        },
+        {
+          "player": 8,
+          "sampleCount": 62,
+          "twoReactiveSamples": 0,
+          "parryCorrectionSamples": 0,
+          "twoReactiveRuns": [],
+          "parryCorrectionRuns": [],
+          "noSelectableHeldSlotSamples": 0
+        }
+      ],
+      "fontFixtureTotalRequests": 20,
+      "fontFixtureLimitation": "System fallback fonts; hosted font loading and final font metrics are not validated.",
+      "screenshots": [
+        "state-outage.png",
+        "s5-8-finished-rematch.png",
+        "websocket-fallback.png",
+        "sustained-ready-to-finish.png"
+      ],
+      "http503": {
+        "injectedRequests": 5,
+        "maxConcurrent": 1,
+        "recoveryAfterReleaseMs": 4295,
+        "articleAndPathRetained": true,
+        "missingDuringOutage": 0,
+        "followupMove": true
+      },
+      "websocket": {
+        "recoveryAfterReleaseMs": 8046,
+        "followupMoveWhileBlocked": true,
+        "blockedReconnectAttempts": 6,
+        "acceptedBefore": 1,
+        "acceptedAfter": 2,
+        "recoveredEmoteFrames": 1,
+        "recoveredPlayerToPlayerDelivery": true
+      },
+      "lifecycle": {
+        "native": {
+          "freezeDurationMs": 12017.800000000047,
+          "timerTicksDuringFreeze": 0,
+          "sameDocument": true,
+          "frameNavigations": [],
+          "nativeVisibleAfter": true,
+          "trustedFreeze": 1,
+          "trustedResume": 1
+        },
+        "recoveryAfterResumeMs": 252,
+        "articleAndPathRetained": true,
+        "followupMove": true
+      },
+      "artifactUrl": "https://github.com/Yu-HsH/wiki/actions/runs/46255185701/artifacts/15307994580",
+      "jobUrl": "https://github.com/Yu-HsH/wiki/actions/runs/46255185701/job/141322084426"
+    }
+  ],
+  "recordType": "isolated-sustained-play-matrix-result",
+  "productionApplied": false,
+  "artifactRetentionDays": 7,
+  "httpErrorTimingNote": "Baseline8 STATE400/P0001 at905645ms is after workload900757ms; exact server message was not captured. Eight document400/22023 responses (baseline3:2,baseline8:6) were followed by document20018-60ms after the failed response ended. Injected503,abort and finish-transition records remain reported separately."
+}

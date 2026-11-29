@@ -53,9 +53,31 @@ The harness performs these checks in order:
 
 Artifacts are under `test-results/s5-public-contention/`, including `summary.json`, before/after function/security/data fingerprints, baseline file hashes, CLI output, and a captured `recovery-drill.sql`. Fixtures are committed so separate connections really see them; the dedicated disposable container removes them at job end. No other suite shares this database.
 
-## Latest verified CI4 result — full public rehearsal passed again
+## Latest verified CI6 public result — migration and recovery passed
 
-The complete public-RPC, populated migration, recovery and cleanup rehearsal **passed again in actual isolated PostgreSQL CI on 2026-11-29 at 10:20:37 UTC**. The public runner and SQL candidate were unchanged from the passing CI3 execution below. CI4 is the latest successful execution recorded for this proposal; the earlier CI3 evidence remains available.
+The public-RPC, populated migration, recovery and cleanup job **passed in actual isolated PostgreSQL CI on 2026-11-29 at 11:03:25 UTC**. This is the latest public rehearsal recorded for this proposal. **It is not a PASS for the separate 15-minute sustained-play arms or for the entire expanded workflow.**
+
+| Evidence | Exact identity |
+| --- | --- |
+| Approved source commit | `f9eb92f7d70bf9c9ea4c7fde49ffb33ad788949d` |
+| CI PR merge checkout | `e6ab016bd80af8eb2cd1d551164a975b8d6841d5` |
+| Identical source/checkout tree | `a7dff24aa0b5b33e8184bbea654382b7e0769c55` |
+| Workflow / public job | [Run 46255185701, job 141322084155](https://github.com/Yu-HsH/wiki/actions/runs/46255185701/job/141322084155) |
+| Evidence artifact | [15307467319 — s5-public-contention-and-migration](https://github.com/Yu-HsH/wiki/actions/runs/46255185701/artifacts/15307467319), 13 files |
+| Downloaded ZIP SHA-256 | `f540df1b6b24b3a438fdebb2a880344e264461c88c449bddf9376a2431acc7f8` |
+| Applied proposal SHA-256 | `8d6c2e2dcde78225a3c9efcdd0050f9ae16906ff29104c0d791b3556720a79f6` |
+
+The artifact ZIP digest and passing summary were verified, and before/after data and security JSON were independently compared after download. [ci6-validation.json](ci6-validation.json) records the public job's actual assertions and runtime identity without account, room, token or backend process identifiers. The existing CI3/CI4 records, generated candidate SQL and preparation manifest are preserved.
+
+CI6 used CLI 2.114.0 and the healthy fixed disposable container running **`public.ecr.aws/supabase/postgres:17.6.1.158`**, with PostgreSQL 17.6 and the approved image ID/repository digest `sha256:99b1729aeb0bac314445024fc149fbd39306170b61dd50800ccf180327ab3459`. A committed three-player match and receipt survived migration **75→76**. All **83 S5 table** content fingerprints, original public/legacy definitions, permissions, RLS and policies were preserved; the original **75 migration files** remained unchanged. The original grant and legacy exact hashes matched the time-stamped read-only production observation below.
+
+The baseline public state RPC waited for explicit presence-lock release. With the candidate, `STATE` returned while that lock was held (**27.367 ms**) and while the real action and its duplicate were waiting (**19.752 ms**). These are **single observations of controlled lock schedules**, not production-latency or throughput benchmarks. Concurrent duplicate requests and later replay yielded one move, one product receipt, one engine receipt and one progress increment; replay added zero receipts, and changed-payload reuse was refused. The fixture conserved all 15 supply decisions for rounds 0–4 across three participants, with aligned heads, inventory capacity ≤2 and no orphan supply receipt references.
+
+The guarded recovery transaction restored original functions/security and preserved gameplay data, then rolled back to the candidate catalog with 76 history entries. Blocker closure, original role-membership restoration, unchanged root migration files and disposable Docker removal all passed. Only the owned synthetic fixture's due-supply timing was backdated. **Production remains unchanged, the original incident trigger is unconfirmed, and natural-time sustained play requires its own result.**
+
+## Verified CI4 result — full public rehearsal passed again
+
+The complete public-RPC, populated migration, recovery and cleanup rehearsal **passed again in actual isolated PostgreSQL CI on 2026-11-29 at 10:20:37 UTC**. The public runner and SQL candidate were unchanged from the passing CI3 execution below. The CI4 and earlier CI3 evidence remain available as separate successful public rehearsals.
 
 | Evidence | Exact identity |
 | --- | --- |

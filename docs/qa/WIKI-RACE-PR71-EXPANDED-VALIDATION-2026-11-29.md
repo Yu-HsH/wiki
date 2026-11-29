@@ -191,3 +191,48 @@ Frontend `46251661744`, Goal `46251661755`, Kion responsive `46251661772`, Kion 
 같은 mode와 로컬 dummy env의 별도 build에서 entry/App/GroupRaceParts/appStyles JS와 필수 CSS 4개의 loopback HTTP status·MIME·파일 바이트 및 SPA fallback은 정상으로 확인됐다. 실제 built entry의 Node ESM/JSDOM 초기 평가도 CSS load와 네트워크만 대체한 조건에서 로그인 UI를 렌더했다. 이 진단은 실제 Chromium 통과가 아니다.
 
 후속 검사기는 소스에 명시된 Pretendard·Google Fonts **외부 stylesheet 두 주소만** 빈 `text/css` 200 fixture로 처리한다. 그 외 HTTPS 차단, 실제 로컬 Auth·RPC·아이템/이동·native lifecycle·15분 기준은 유지한다. 실제 font/CDN 가용성이나 실제 글꼴 렌더링 검증으로 해석하지 않는다. pageerror·preload error·script/CSS/font/document 실패와 root 상태를 별도 산출물에 남겨 다음 실패 원인을 보존한다. 운영의 외부 font/CDN 실패 시 부팅 내구성은 이번 격리 경기 검증으로 입증하지 않는다.
+
+### 확장 CI 6 — `f9eb92f`
+
+2026-11-29 KST, source `f9eb92f7d70bf9c9ea4c7fde49ffb33ad788949d`, 실제 checkout `e6ab016bd80af8eb2cd1d551164a975b8d6841d5`, 동일 tree `a7dff24aa0b5b33e8184bbea654382b7e0769c55`. 앱·패키지·기존 migration/Edge·SQL 후보는 동일하며 앞 절의 정확한 두 외부 stylesheet fixture와 실패 진단만 검사기에 추가했다.
+
+- Frontend `46255185648`, Goal `46255185646`, Kion responsive `46255185660`, Integrated `46255185721`은 최종 success다. Node963/963·build, Kion20/20·OFF/ON build, 목표 설명390px, 참가자 로비6/경기4 viewport, 아이템 fixture9화면·실제 패링 클릭9회와 가로 넘침0을 확인했다. 아이템 결과 JSON은 CI5와 같아 추가 수동 UI 재시험은 하지 않았다.
+- [순수75 종합 job141322083621](https://github.com/Yu-HsH/wiki/actions/runs/46255185656/job/141322083621)은 최종 success다. 실제75 migrations, pgTAP41/1,728, 기본·v4·S5 3/4/8인 완주/재경기와 Docker cleanup을 확인했고 후보SQL 세 단계는 실제 skipped다. 4분 hold240.519초·45.000~60.000초503/PGRST003 4회·해제후4.026초 자동복구였다. 문서 유실/변경0·동시STATE1·invalidScope0·보급3~10·각목표클릭1회다. 종료 전환 참가자3의 HTTP200 요청242.236~242.629초는 failed/unreadable 각1로 별도 남긴다. [artifact15307368659](https://github.com/Yu-HsH/wiki/actions/runs/46255185656/artifacts/15307368659) ZIP SHA256 `1e90b98ac2abf115fde5639056e49f5ada4c4afacf5dafc595c28e7a27df19b9`를 다운로드해 확인했다.
+- [public job 141322084155](https://github.com/Yu-HsH/wiki/actions/runs/46255185701/job/141322084155)은 전체 success다. 실제75→76·83개 테이블 데이터/권한·기존 함수·receipt1회/재전송0·보급15·원본복구/ROLLBACK/cleanup을 재통과했다. 잠금 유지 중 STATE27.367ms, action/중복 요청 경합 중19.752ms는 해당 격리 실행의 단일 관찰값이다. [artifact15307467319](https://github.com/Yu-HsH/wiki/actions/runs/46255185701/artifacts/15307467319) ZIP SHA256 `f540df1b6b24b3a438fdebb2a880344e264461c88c449bddf9376a2431acc7f8`와13개 파일을 독립 대조했다.
+
+#### review 3인 — 정상 연결 복구와 자동 이동 경로 제한의 구분
+
+이 arm은 built 앱 부팅 및 **실제 경기의12초 native 정지/복귀 preflight**를 통과했다. 이후 `NO_REAL_MOVE_AFTER_STATE_RECOVERY`로267초 부근에 실패했지만, 실패명만으로 재연결 때문에 이동이 멈췄다고 분류하지 않는다.
+
+참가자3의 마지막 `MOVED`는18.603초였고,26.489~26.546초의 일반 이동은`TRAP_STOPPED`로 거절됐다. 이후 일반 이동 요청 자체가 없었으며, `no-currently-enabled-loop-link`27회와 효과 없는 정정 요청16회가 기록됐다. 화면에서는 다른 순환 문서로 가는 한 링크만 회색/비활성이며 출발·목표 후보 링크는 활성 상태였다. HTTP 장애 주입은200.033초로 정체보다 훨씬 뒤이며,220.119초 해제 뒤222.125초에 readOnly=false/reconnecting=false와 정상 STATE로 회복했다. 본문·경로 digest도 유지됐다.
+
+기존 [S5 migration](../../supabase/migrations/20261120024414_group_items_s5.sql)의 `ink_s4_trap_hit_v1`·`ink_s5_trap_sealed_v1`에서 강화 깜짝상자의 `trap_seal`은 현재 progress/page/revision 방문 프레임 동안 유지되며 다른 문서로 이동하면 끝난다. `ink_s4_attack_defense_v1`의 긴급정정 해제 대상에는 포함되지 않는다. 활성 출구 두 개가 남아 있으므로 출구가 없을 때의 보호 분기도 적용되지 않는다. 이 계약과 관측은 두 순환 문서만 선택하는 자동 플레이가 사용 가능한 비목표 출구를 무시한 경우와 부합한다. 개별 effect DB 행은 산출물에 없으므로 그 행의 ID/내용까지 직접 관측했다고 주장하지 않는다.
+
+후속 하니스는 목표 문서를 제외하고 실제 화면에서 활성인 기존 출발 후보까지 우회 대상으로 사용한다. 봉쇄 링크를 강제로 누르거나 RPC를 직접 호출하지 않으며, 아이템·RNG·봉쇄 규칙·15분·매분 실제 이동·장애 뒤 이동·최종 DB 정합성·완주/재경기 기준을 유지한다. 나머지 CI6 arm과 후속 실행의 실제 판정은 별도로 기록한다.
+
+#### CI6 나머지 세 arm — 실제15분·최종 DB·완주/재경기 통과
+
+세 job의 `outcome=passed`, `itemUseObserved=true`, `finalServer` 및 `finishAndRematch=true`를 원본 JSON으로 확인했다. 아래 시간은 사전12초 native 검사와 이후 완주/재경기를 제외한 독립900,000ms workload다. 모든 참가자가15개 분 구간마다 실제 링크 이동을 수행했다.
+
+| DB / 인원 | 실제 workload | 참가자별 정상 이동 | 자연 지급 / 전체 소비 grant | HTTP 장애 해제→정상복구 | WS 차단 해제→정상복구 |
+| --- | ---: | --- | ---: | ---: | ---: |
+| 원본75 / 3 | 900.155초 | 110 / 108 / 109, 합327 | 21 / 15 | 2.756초 | 8.010초 |
+| 원본75 / 8 | 900.757초 | 108 / 109 / 110 / 110 / 111 / 110 / 109 / 108, 합875 | 68 / 52 | 2.263초 | 8.020초 |
+| 검토SQL / 8 | 900.254초 | 110 / 110 / 110 / 110 / 109 / 110 / 110 / 107, 합876 | 39 / 27 | 4.295초 | 8.046초 |
+
+자연 지급은 source_round가 있는 grant이며 전체 소비는 보상/도둑 등으로 생긴 grant도 포함하므로 두 수를 빼서 남은 가방으로 해석하지 않는다. 20초503 주입 뒤 실제 이동,40초 실제WS 차단 동안 HTTP fallback 이동·재연결 뒤 새로운 키온 전달을 각각 확인했다. 경기10분 시점 native freeze는12.0135/12.0135/12.0178초였고 정지 중 타이머 증가0, 동일 문서/본문/경로 보존, 복귀 뒤 정상STATE와 실제 이동을 확인했다. 실제OS 백그라운드 중단이나 운영WSS 시험은 아니다.
+
+각16개 서버 snapshot(초기1+중간14+최종1)의 중복 product/engine request·중복 이동·진행 head 불일치·계수 역행은0이었다. finalServer는 목표 클릭 전 전원playing 상태이며, 그 뒤 실제 목표 클릭·종료·순위/XP·새 재경기방 전원 재입장/준비/시작과 기존 결과/XP 개수 불변을 별도로 통과했다. 이세성공을 실패한review3의15분 성공으로 대신하지 않는다. 다음 실행은 우회 하니스만 바꾸고 네 조합의 최종 결과를 다시 기록한다.
+
+전체 요청 오류0이라는 뜻은 아니다. baseline3의 문서400/22023 2건과 baseline8의6건은 각각 실패 응답 종료18~60ms 뒤 새 문서200으로 복구했고 이후 실제 이동을 확인했다. baseline8 참가자7의 STATE400/P0001 1건은905.645초에 시작해905.706초에 끝났으며900.757초 workload 이후 완주 전환 구간이다. 정확한 서버 오류 메시지는 저장되지 않아 원인을 단정하지 않는다. 주입한503·종료 중 취소도 별도로 보존했다.
+
+baseline8 참가자1의 패링+정정 조합은107.392~899.583초의56개 연속 표본에서 관측됐다(표본 양끝 간격792.191초). 그 참가자는 정상 이동108회를 완료했지만 두 조건부 아이템을 비우기 어려운 정책 문제는 그대로 남는다. 가방 버리기나 보급 교체 정책을 이번 검증으로 해결했다고 표시하지 않는다.
+
+[지속 검증 결과 JSON](WIKI-RACE-PR71-CI6-SUSTAINED-2026-11-29.json)에 네 arm의 source/checkout/tree·실제 시간·개별 이동·아이템 소비·native/HTTP/WS·DB·실패·artifact 지문을 보존했다. 네 ZIP은 다운로드한 바이트와 게시 지문을 대조했다.
+
+| DB / 인원 | artifact | ZIP SHA256 |
+| --- | --- | --- |
+| 원본75 / 3 | [15308213153](https://github.com/Yu-HsH/wiki/actions/runs/46255185701/artifacts/15308213153) | `d3bf001ebdd3efaf6061cf50d285077ca4bb8bb58a1fe690fbff649a115ababe` |
+| 원본75 / 8 | [15307899753](https://github.com/Yu-HsH/wiki/actions/runs/46255185701/artifacts/15307899753) | `d7a1ac745c995527d17a069262d866c4a14f5138ea83564aaa40ef9e658af206` |
+| 검토SQL / 3 | [15308281013](https://github.com/Yu-HsH/wiki/actions/runs/46255185701/artifacts/15308281013) | `4c2fa6fc01616dbaf42e44cbd9700337d28e28b295978aeff7621cfa8f470686` |
+| 검토SQL / 8 | [15307994580](https://github.com/Yu-HsH/wiki/actions/runs/46255185701/artifacts/15307994580) | `18b2507c7ea195cf6417c803d6818a889ada791ac697f57aa1e8922d56cc0ce3` |

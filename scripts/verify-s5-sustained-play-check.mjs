@@ -510,7 +510,7 @@ async function closeTools(page) {
 }
 
 export async function verifyS5SustainedPlay({agents,room,session,apiUrl,directory,localReview=false,
-  loopDocuments,readRoom,inspectDatabase,finishAndRematch}) {
+  loopDocuments,startCandidates,readRoom,inspectDatabase,finishAndRematch}) {
   const api=localApi(apiUrl),count=agents.length;
   assert.ok([3,8].includes(count));
   assert.equal(api.port,localReview?"59321":"54321");
@@ -518,6 +518,7 @@ export async function verifyS5SustainedPlay({agents,room,session,apiUrl,director
   assert.equal(new Set(agents.map(a=>a.user.id)).size,count);
   assert.equal(new Set(agents.map(a=>a.context)).size,count);
   assert.equal(loopDocuments.length,2);
+  assert.equal(startCandidates.length,2);
   assert.ok(agents[0].lifecycle?.preflight,"Native Chromium lifecycle preflight must pass before gameplay");
   assert.ok(agents[0].lifecycle?.gamePreflight,"The actual-game lifecycle preflight must pass before the 15-minute clock");
   for(const agent of agents) {
@@ -545,7 +546,8 @@ export async function verifyS5SustainedPlay({agents,room,session,apiUrl,director
   const controls=agents.map((_,i)=>({player:i+1,busy:false,paused:null,nextMoveAt:i*450,nextItemAt:6000+i*700,
     normalMoves:0,moveMinutes:new Set(),itemAttempts:0,settledItemCommands:0,acceptedItemCommands:0,
     skipReasons:{},inventorySamples:[],seenWarnings:new Set(),lastBlockedSampleAt:-10000,
-    lastMoveAt:0,actionOutcomes:{},documentSamples:[]}));
+    lastMoveAt:0,actionOutcomes:{},documentSamples:[],startDetourMoves:0,navigationDecisions:[]}));
+  let navigationDocuments=[];
   let running=true,fatal=null,stage="initialization",workers=[],scenarioTask=null,injected=false;
   const victimIndex=count-1,victim=agents[victimIndex];
   const recordSkip=(control,reason,itemId="none")=>{
@@ -602,14 +604,23 @@ export async function verifyS5SustainedPlay({agents,room,session,apiUrl,director
     await closeTools(page);
     const snapshot=await documentSample(page);
     if(snapshot.readOnly||snapshot.reconnecting){recordSkip(control,"connection-paused");return;}
-    const possible=loopDocuments.filter(doc=>doc.title!==snapshot.title);
+    const possible=navigationDocuments.filter(doc=>doc.title!==snapshot.title);
+    const unavailable=[];
     let selected,anchor;
     for(const destination of possible) {
-      const link=page.locator(`.gip-document article.article-content a[data-wiki-title=${JSON.stringify(destination.title)}]:not([aria-disabled="true"])`).first();
-      if(await link.isVisible()){selected=destination;anchor=link;break;}
+      const link=page.locator(`.gip-document article.article-content a[data-wiki-title=${JSON.stringify(destination.title)}]`).first();
+      if(!(await link.isVisible())){unavailable.push({pageId:destination.pageId,reason:"link-not-visible"});continue;}
+      if(await link.getAttribute("aria-disabled")==="true"){
+        unavailable.push({pageId:destination.pageId,reason:"link-disabled"});continue;
+      }
+      selected=destination;anchor=link;break;
     }
-    if(!selected){recordSkip(control,"no-currently-enabled-loop-link");return;}
+    const decision={atMs:elapsed(),fromTitle:snapshot.title,unavailable,
+      destinationPageId:selected?.pageId??null,route:selected?.route??null,code:null};
+    if(control.navigationDecisions.length<180)control.navigationDecisions.push(decision);
+    if(!selected){decision.code="NOT_ATTEMPTED";recordSkip(control,"no-currently-enabled-nongoal-link");return;}
     const result=await clickCommand(index,"normal_link",()=>anchor.click({timeout:2500}));
+    decision.code=result?.code??"NO_SETTLED_ACTION";
     if(result?.code!=="MOVED")return;
     await page.waitForFunction(title=>document.querySelector("#wr-article-title")?.textContent.trim()===title,
       selected.title,{timeout:20_000});
@@ -623,6 +634,7 @@ export async function verifyS5SustainedPlay({agents,room,session,apiUrl,director
     assert.equal(after.title,selected.title,"Actual clicked document rendered");
     if(after.pathLength)assert.equal(after.pathHead,selected.title,"Rendered path head follows the actual move");
     control.normalMoves++;control.moveMinutes.add(Math.floor(result.atMs/60_000));control.lastMoveAt=elapsed();
+    if(selected.route==="actual-start-detour")control.startDetourMoves++;
     if(control.documentSamples.length<180)control.documentSamples.push({atMs:elapsed(),...after});
   }
   async function useItem(index) {
@@ -736,7 +748,7 @@ export async function verifyS5SustainedPlay({agents,room,session,apiUrl,director
         control.step="incoming-warning";
         const reacted=await react(index);
         if(!reacted&&elapsed()>=control.nextMoveAt) {
-          control.step="actual-loop-link";
+          control.step="actual-nongoal-link";
           control.nextMoveAt=elapsed()+8000;await move(index);
         } else if(!reacted&&elapsed()>=control.nextItemAt) {
           control.step="natural-item-ui";
@@ -859,6 +871,17 @@ export async function verifyS5SustainedPlay({agents,room,session,apiUrl,director
     assert.equal(initialRoom.freeWiki,true);
     assert.ok(!loopDocuments.some(doc=>doc.pageId===initialRoom.target?.pageId),"Loop documents are not the actual goal");
     evidence.goalTitle=initialRoom.target.title;
+    const startOptions=startCandidates.filter(doc=>doc.pageId!==initialRoom.target.pageId);
+    assert.equal(startOptions.length,1,"Only the actual non-goal start candidate is available as a detour");
+    assert.ok(first.members.every(member=>member.pageId===startOptions[0].pageId),
+      "The fallback candidate is every participant's actual initial document");
+    // Enhanced traps intentionally seal a destination for the current visit,
+    // not for a short timeout. Follow another real, enabled article link to
+    // leave that frame; never remove the seal or navigate through an RPC here.
+    navigationDocuments=[...loopDocuments.map(doc=>({...doc,route:"preferred-loop"})),
+      {...startOptions[0],route:"actual-start-detour"}];
+    evidence.navigation={policy:"prefer-two-loop-documents-then-actual-start-candidate",
+      goalPageId:initialRoom.target.pageId,allowedNonGoalDocuments:navigationDocuments};
     await Promise.all(agents.map(({page})=>installDocumentObserver(page)));
     await victim.page.route(stateRoute,routeHandler);
     await until(()=>watches.every(watch=>watch.latest),"EVERY_PLAYER_MUST_RECEIVE_REAL_STATE",45_000);
@@ -970,6 +993,7 @@ export async function verifyS5SustainedPlay({agents,room,session,apiUrl,director
     evidence.players=watches.map((watch,index)=>{
       const control=controls[index];
       return {...watch.summary(),normalMoves:control.normalMoves,moveMinutes:[...control.moveMinutes].sort((a,b)=>a-b),
+        startDetourMoves:control.startDetourMoves,navigationDecisions:control.navigationDecisions,
         itemAttempts:control.itemAttempts,settledItemCommands:control.settledItemCommands,
         acceptedItemCommands:control.acceptedItemCommands,
         actionOutcomes:control.actionOutcomes,skipReasons:control.skipReasons,
