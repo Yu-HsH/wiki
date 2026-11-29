@@ -128,6 +128,7 @@ let a, b, granted = false;
 try {
   // This minimal fixture preserves all FK, CHECK and RLS rules. It does not
   // create a playable room or modify the review admission policy.
+  // Product engines require test_only=false; isolation is enforced by Docker.
   granted = true;
   sql(`BEGIN; ${guard}
     GRANT ink_product_owner TO postgres WITH INHERIT FALSE, SET TRUE;
@@ -141,7 +142,7 @@ try {
       (session_id,mode,lifecycle_state,schema_version,rules_version,catalog_version,mode_policy_version,
        policy_digest,started_at,state_revision,next_acceptance_seq,test_only,init_request_id,init_fingerprint,init_canonical_payload)
       VALUES (${q(session)},'group_items','playing','candidate-v3','ink-s5-test-v1','ink-s5-test-v1',
-        'wikipedia-s5-test-v1',decode(repeat('c',64),'hex'),clock_timestamp(),0,1,true,
+        'wikipedia-s5-test-v1',decode(repeat('c',64),'hex'),clock_timestamp(),0,1,false,
         gen_random_uuid(),decode(repeat('c',64),'hex'),'{}');
     INSERT INTO ink_product_engine.ink_s3_sessions_v1
       (session_id,binding_digest,schedule_id,document_graph_id,pool_digest,private_rng_seed)

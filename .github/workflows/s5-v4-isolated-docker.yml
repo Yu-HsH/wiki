@@ -14,6 +14,7 @@ on:
       - 'pages/DuelV4Page.jsx'
       - 'components/group-items-jungle/**'
       - 'scripts/verify-s5-duel-v4-browser-ci.mjs'
+      - 'scripts/verify-s5-live-recovery-check.mjs'
       - 'scripts/verify-s5-presence-concurrency-ci.mjs'
       - 'scripts/open-pr63-ci-admission.psql'
       - 'docs/ops/sql/s5_presence_contention.review.sql'
@@ -93,7 +94,9 @@ jobs:
       - name: Real-browser 1:1 and 3-player base-mode finish/rematch regression
         run: node scripts/verify-integrated-finish-rematch-ci.mjs
       - name: Verify S5 and duel v4 multi-account browser runner syntax
-        run: node --check scripts/verify-s5-duel-v4-browser-ci.mjs
+        run: |
+          node --check scripts/verify-s5-duel-v4-browser-ci.mjs
+          node --check scripts/verify-s5-live-recovery-check.mjs
       - name: Real S5 3/4/8-player and duel v4 browser QA
         run: node scripts/verify-s5-duel-v4-browser-ci.mjs
       # Committed concurrency fixtures run after all ordinary suites. They are
@@ -112,6 +115,7 @@ jobs:
           path: |
             test-results/integrated-finish-rematch/*.png
             test-results/s5-v4-browser/*.png
+            test-results/s5-v4-browser/*.json
           if-no-files-found: ignore
           retention-days: 7
       - name: Stop disposable Docker Supabase and delete its local volumes

@@ -11,6 +11,7 @@ import { repoRoot, runPsql } from "./supabase-runtime-common.mjs";
 import { itemRaceBrowserRuntime } from "./item-race-review-runtime.mjs";
 import { checkClockInRace, checkItemReadFailure, instrumentGroupAudio, recordStart,
   skipGroupIntro, verifyGroupAudio } from "./item-race-review-checks.mjs";
+import { verifyS5LiveRecovery } from "./verify-s5-live-recovery-check.mjs";
 
 const localReview = process.argv[2] === "--review-local";
 const focused = localReview && process.argv[3] === "--focused";
@@ -587,7 +588,13 @@ async function groupRound(count) {
     }
     log("S5 actual 320/360/390/430px mobile viewport + F5 layout");
   }
-  await verifyS5FinishAndRematch(count,room,members,agents);
+  if (count === 3) {
+    await verifyS5LiveRecovery({ agents, room, session, apiUrl:env.API_URL,
+      directory, localReview,
+      finishAndRematch:()=>verifyS5FinishAndRematch(count,room,members,agents) });
+  } else {
+    await verifyS5FinishAndRematch(count,room,members,agents);
+  }
   for(const a of agents) assert.equal(a.errors.length,0,`S5 page error: ${a.errors.join("; ")}`);
   await Promise.all(agents.map(a=>a.context.close()));
   log(`S5 ${count}-player match browser phase completed`);

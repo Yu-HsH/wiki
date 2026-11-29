@@ -143,7 +143,7 @@ slow.
 
 `docs/ops/sql/s5_presence_contention.review.sql` is a review candidate, not an
 applied production migration. The current candidate changes presence work only
-inside the grant reader when `s5_phase2_enabled_v1` is true:
+inside the grant reader when `ink_product_engine.ink_s5_phase2_enabled_v1` is true:
 
 1. If the existing heartbeat is less than two seconds old, return before
    taking a row lock.
@@ -182,10 +182,11 @@ Required checks before deployment:
 - Existing and absent presence rows: first read creates one, immediate reads
   do not change it, and later helper writes advance it. Do not infer global
   timestamp monotonicity across existing action dispatch from helper-only tests.
-- Two connections: a held presence-row lock does not delay a second state
-  read; concurrent first inserts resolve without blocking the state reader
-  past the helper bound. Release the first transaction and confirm subsequent
-  heartbeat recovery.
+- Two connections: while one transaction holds a presence-row lock, a second
+  helper call skips that row. A competing initial insert exercises the helper's
+  per-lock timeout and leaves the caller transaction usable. The harness checks
+  helper return within 500 ms, not an entire public state RPC time limit.
+  Release the first transaction and confirm subsequent heartbeat recovery.
 - Confirm the caller's `lock_timeout` is unchanged after both the success and
   caught-timeout paths; helper execution is denied to browser roles.
 - Preserve outsider, wrong-room, wrong-epoch, terminal member, receipt replay,
@@ -201,8 +202,16 @@ No local PostgreSQL/Docker runtime was available during the initial investigatio
 The user subsequently approved review-branch publication and isolated CI.
 PR #71 at `f1dbf6e` ran PostgreSQL 17.6.1.158: the initial candidate applied,
 its rollback regression passed, and all 41 pgTAP files / 1,728 assertions passed.
-That result belongs to the initial, broader candidate. The phase2-only candidate
-and new two-connection helper harness require their own follow-up CI result.
+That result belongs to the initial, broader candidate. The second run at
+`9642c61e7f1b3fb378dfe9d727ac9a177db46157`, also on 2026-11-29, separately passed
+the phase2-only candidate, rollback probe, all 41 pgTAP files / 1,728 assertions,
+and actual duel plus S5 3/4/8-player finish/rematch browser checks. The new
+two-connection harness stopped at fixture creation: `ink_sessions_v1_test_only_check`
+requires `test_only=false`. Correcting that fixture field does not change the
+product SQL candidate; actual lock checks still require the next CI result.
+The next browser check holds three real clients for four minutes and injects
+15 seconds of client state-response failures. It tests recovery and later supply
+decisions, not the original production DB contention or every reconnect mode.
 End-to-end production recovery remains unverified. Deployment requires the
 separate production approval specified in `AGENTS.md` §1.
 

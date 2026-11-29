@@ -38,8 +38,32 @@
 
 검증 SQL은 실제 candidate-v2 public read가 기존 heartbeat로 동작하고 phase2 read만 helper를 쓰는지를 rollback probe로 검사한다. 별도 두 psql 연결 하니스는 최근 heartbeat의 잠금 미보유, stale 행 경합 중 반환, 최초 INSERT의 잠금 제한과 후속 복구, timeout 복원·권한을 검사한다. helper 검증을 전체 public read/action 일관성이나 운영 RPC 25ms 상한으로 해석하지 않는다.
 
-## 후속 CI 준비
+## 2차 CI 준비 당시 로컬 검증
 
 2026-11-29, `f1dbf6e` 위 후속 작업 트리에서 전체 Node **963/963**, 두 아이템 경로 활성 Vite build, 키온/힌트 DOM **8/8**, 검색/링크/시작 DOM **11/11**, diff 공백 검사가 통과했다. 새 fixture는 실제 390×844를 포함하며, 1:1·그룹 경고 추가/제거, 열린 피커와 도구의 경계, 64px 패링의 실제 hit-test/click을 확인하도록 보강했다.
 
 이 절의 결과는 로컬 코드·DOM 검증이다. 축소 SQL 후보, 새 두 연결 하니스, 수정된 실제 브라우저 검사의 실행 결과는 다음 CI에서 별도로 기록한다.
+
+## 2차 CI — 9642c61
+
+2026-11-29 KST. 원격 HEAD `9642c61e7f1b3fb378dfe9d727ac9a177db46157`과 로컬 검증 커밋 `3c820187ea6586b9cfa7d134b99d0e9e86fbd7ea`의 tree는 `baac51fc31369910fe786e436235b912795c4f77`로 일치했다.
+
+| 검사 | 결과 | 실행 근거 |
+| --- | --- | --- |
+| 전체 Node 및 Vite build | 963/963, build 통과 | [46222656245](https://github.com/Yu-HsH/wiki/actions/runs/46222656245) |
+| 모바일 목표 설명 | 통과 | [46222656144](https://github.com/Yu-HsH/wiki/actions/runs/46222656144) |
+| 키온 통합 | 모든 job 통과 | [46222656157](https://github.com/Yu-HsH/wiki/actions/runs/46222656157) |
+| 키온 반응형 및 새 아이템 fixture | 9/9 화면, fixture 패링 실제 클릭 9회 통과 | [46222656131](https://github.com/Yu-HsH/wiki/actions/runs/46222656131) |
+| S5·v4 Docker | SQL·pgTAP·실제 브라우저 통과; 새 경합 fixture 생성 실패 | [46222656164](https://github.com/Yu-HsH/wiki/actions/runs/46222656164) |
+
+### 실제로 확인한 범위
+
+- Chromium fixture는 1440×1000, 1024×1000, 390×844에서 duel/group/race를 검사했다. 가로 넘침 0, 64px 패링 중심의 실제 hit-test 및 클릭, 대응 바 추가·제거와 열린 도구 패널의 경계를 통과했다. PNG 24개와 JSON을 수집하고 대표 화면을 직접 검토했다. fixture의 패링 9회는 실제 서버 판정과 구분한다.
+- 별도 실제 Auth·Postgres·Chromium 검사에서 **v4 공격과 모바일 패링**, 실제 문서 2회 이동·완주·XP·F5·재경기·새 보급을 통과했다. S5는 **3·4·8인** 완주·모든 순위/XP·F5·재경기·새 시작을 통과했다. 3인에서는 실제 WSS 키온 전달과 20초 자연 보급, 320·360·390·430px 경계도 확인했다.
+- phase2 한정 SQL 후보 적용, candidate-v2 fallback과 임시 helper probe 원복을 포함한 verify, 전체 **pgTAP 41파일·1,728단언** 및 clock 진단 로그를 통과했다.
+
+### 남은 실패와 3차 검증 변경
+
+마지막 두 연결 경합 하니스는 새 fixture의 `test_only=true`가 제품 스키마의 `CHECK(NOT test_only)`와 맞지 않아 생성 단계에서 멈췄다. 잠금 검사에는 진입하지 못했으므로 성공으로 기록하지 않는다. 해당 필드를 `false`로 바로잡고 기존 CHECK·FK를 검토했다. 격리는 로컬 Docker/API 주소·프로젝트·이미지 guard로 보장하며 제품 SQL은 이 후속 수정에서 바꾸지 않았다.
+
+3차 검증은 위 fixture 수정과 `verify-s5-live-recovery-check.mjs`를 추가한다. 기존 3인 세션을 240초 이상 유지하고, 45초 시점부터 한 클라이언트에 15초의 503/PGRST003 응답을 주입한다. 실패 중 본문 유지·읽기 전용 상태, 수동 재시도 없는 복구, 세 참가자의 실제 STATE와 최소 두 차례 후속 보급 회차, 원래 완주/재경기를 확인한다. HTTP 실패 주입은 운영 DB 최초 원인을 재현하지 않는다. 새 모듈은 구문·import 검증만 마쳤으며 실제 결과는 다음 CI의 JSON과 로그로 판정한다.
