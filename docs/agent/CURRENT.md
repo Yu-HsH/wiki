@@ -1,11 +1,12 @@
 # 현재 상태 — 운영 후속 키온 배치·재경기 목표 수정 준비
 
-갱신 2026-11-29 KST. 기준 커밋 `ed472ab6da4089d1928a27dfd839638f9003fce3`은 직전 배포 기록 커밋이며, 실제 운영 main은 `2eb9be429ed267c3555c46bd0838aba84ba25858`이다. 새 사용자 제보에 따라 `codex/wiki-race-postrelease-feedback-20261129`에서 수정 후보를 준비한다. 이번 후보의 main 반영·운영 DB·Edge·환경 변경은 실행하지 않았다.
+갱신 2026-11-29 KST. 기준 커밋 `b433100d68a24d055ae1908bb135f81a9ffe8cc8`은 PR #72 첫 검증 소스이며, 실제 운영 main은 `2eb9be429ed267c3555c46bd0838aba84ba25858`이다. 새 사용자 제보에 따라 `codex/wiki-race-postrelease-feedback-20261129`에서 수정 후보를 준비한다. 이번 후보의 main 반영·운영 DB·Edge·환경 변경은 실행하지 않았다.
 
 - [사용자 보고·코드] 키온 보내기가 문서 목차·맨 위로 버튼과 겹친다. 기존 패링 바 회피 외에 실제 내비게이션 위치를 배치에 반영하고, 두 실제 문서 viewer를 포함한 PC·모바일 fixture로 검증한다.
 - [코드] v4 재경기 서버가 새 방에 이전 목표를 복사한다. 신규 재경기 INSERT 한 곳의 target 복사만 제거하는 서버 검토 후보와 public RPC·실제 UI 회귀를 준비했다. 기존 생성 대기방·원본 결과·XP는 보존한다.
 - [정책 검토] 패링 두 개 또는 패링+정정 문제에는 방어 3종(패링·편집 보호·긴급 정정) 합계 한 개 제한을 권고한다. 룰렛·도둑·대기 보상도 영향을 받으므로 현재는 구체 정책 제안이며 지급 규칙은 변경하지 않았다.
-- [검증] 위 기준 뒤 최종 미커밋 작업 트리에서 Node 963/963·build·React DOM 10/10·문법/diff 검사 통과. 실제 Chromium 16화면·PostgreSQL public RPC 확인은 격리 CI에서 진행하며 이전 PR #71 실행 결과와 구분한다.
+- [검증] 첫 검증 소스에서 Node 963/963·build·React DOM 10/10 통과. 위 기준 뒤 가로 화면 보정 작업 트리에서도 Node 963/963·build 및 React DOM 11/11·문법/diff 검사 통과. 실제 Chromium 16화면·PostgreSQL public RPC 확인은 격리 CI에서 진행하며 이전 PR #71 실행 결과와 구분한다.
+- [첫 CI 보정] 위 기준의 Frontend·Goal·Kion integrated 통과. Kion responsive는 14/16 완료 후 844×390 스크롤 뒤 picker가 닫혀 실패했다. 왼쪽 맨 위로 버튼이 오른쪽 picker와 가로로 겹치지 않아도 공간을 예약한 원인을 캡처·JSON으로 확인해 교차하는 버튼만 예약하도록 보정한다. 기존 클릭 기준을 유지한 다음 실행에서 전체 판정한다.
 - [근거] [후속 수정·검증 기록](../qa/POSTRELEASE-FEEDBACK-2026-11-29.md), [재경기 SQL 후보](../../server-proposals/duel-rematch-target-reset-20261129/README.md). 직전 운영 배포는 아래 기록대로 유지한다.
 
 ---

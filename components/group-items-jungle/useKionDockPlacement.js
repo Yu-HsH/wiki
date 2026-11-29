@@ -27,12 +27,16 @@ export default function useKionDockPlacement(anchor, floating, enabled) {
         ? Math.max(offset, width - rect.left + gap) : offset, margin));
       const dockWidth = Math.max(floating.current?.getBoundingClientRect().width ?? 0, controls?.getBoundingClientRect().width ?? 0);
       const controlsLeft = width - right - dockWidth;
+      // KionEmotePicker right-aligns its at-most-352px panel in this lane.
+      // A shortcut in the opposite column must not consume its vertical space.
+      const pickerLeft = Math.max(12, width - right - 352);
       // Narrow phones can share the emote column with the left-hand top/search
       // shortcuts. Lift above their actual bounds; the TOC keeps its right lane.
       const bottom = Math.ceil(rows.reduce((offset, { node, rect }) => node.matches(".scroll-top-btn--race, .item-tool-launcher")
         && rect.left < width / 2 && rect.right + gap > controlsLeft
         ? Math.max(offset, height - rect.top) : offset, 0));
-      const pickerBottom = Math.ceil(rows.reduce((offset, { node, rect }) => node.matches(".scroll-top-btn--race, .item-tool-launcher") && rect.left < width / 2
+      const pickerBottom = Math.ceil(rows.reduce((offset, { node, rect }) => node.matches(".scroll-top-btn--race, .item-tool-launcher")
+        && rect.left < width / 2 && rect.right + gap > pickerLeft
         ? Math.max(offset, height - rect.top) : offset, 0));
       setNavigation(previous => previous.right === right && previous.bottom === bottom && previous.pickerBottom === pickerBottom && previous.expanded === expanded
         ? previous : { right, bottom, pickerBottom, expanded });

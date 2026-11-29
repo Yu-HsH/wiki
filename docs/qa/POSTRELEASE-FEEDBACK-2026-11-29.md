@@ -42,3 +42,11 @@ UI gate에서는 실제 `WikiViewer`·`S5WikiViewer`·`ScrollToTopButton`을 함
 - 검토 브랜치의 Vercel Git 자동 배포를 `vercel.json`에서 차단한다.
 
 최종 결과에는 실제 PR source·Actions checkout/tree·job 상태·artifact를 추가하고, 실패가 있으면 원인을 남긴다.
+
+### 첫 CI에서 확인한 가로 화면 경계
+
+PR [#72](https://github.com/Yu-HsH/wiki/pull/72)의 source `b433100d68a24d055ae1908bb135f81a9ffe8cc8`, 실제 Actions checkout `f6fc1a5dba9a1b711814df743c3bf81ea164d604`는 동일 tree `7b67c9d8330613aaed0dba5b30f713c69c1dc20d`다. 2026-11-29 KST 첫 Frontend·Goal·Kion integrated workflow는 success였다.
+
+[Kion responsive 실행 46268890036](https://github.com/Yu-HsH/wiki/actions/runs/46268890036)은 16화면 중 14화면을 완료하고 844×390의 1:1 스크롤 후 선택 창 재열기에서 실패했다. 왼쪽 맨 위로 버튼의 높이를 오른쪽 선택 창과 가로로 겹치지 않아도 예약해 남은 공간이 부족하다고 판단했다. 실패 캡처와 JSON(artifact `15313560860`, SHA-256 `14341d65a9dbd57cf730514aff23d285035285812665b61ef8866edc6fd02373`)로 확인했다. 가로 교차가 있는 버튼만 선택 창의 하단 공간에 반영하도록 보정하며, 16화면의 기존 실제 클릭 기준을 유지해 다시 실행한다. 첫 실행을 전체 화면 통과로 기록하지 않는다.
+
+위 source 뒤 보정 작업 트리에서 Node 963/963·build 및 React DOM 11/11·문법/diff 검사를 재통과했다. 추가 DOM 사례는 844×390에서 왼쪽 맨 위로·도구와 오른쪽 선택 창이 별도 열일 때 높이를 불필요하게 빼지 않는지 확인한다. 실제 Chromium 통과는 다음 CI의 판정으로 구분한다.
