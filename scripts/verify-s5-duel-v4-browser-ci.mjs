@@ -85,7 +85,7 @@ async function waitFor(check, label, attempts = 75, interval = 450) {
   }
   throw Error(label + " timed out" + (last ? ": " + last.message : ""));
 }
-const users = [], contexts = [], lifecycleHosts = [];
+const users = [], contexts = [], lifecycleHosts = [], browserDiagnostics=new WeakMap(), fontStylesheetFixtures=[];
 let browser, server, frontendBuildChild, sustainedBuildDirectory;
 async function stopLocalProcess(child) {
   if(!child||child.exitCode!==null||child.signalCode!==null)return;
@@ -222,6 +222,24 @@ function fixture(title) {
 }
 async function interceptWiki(context,actorId) {
   await context.route("https://**/*", route => route.abort("blockedbyclient"));
+  if(sustained){
+    // Built Vite entry modules await their CSS preloads. Aborting these exact
+    // source @imports can reject the parent stylesheet and prevent App from
+    // mounting. Empty local CSS keeps network isolation and uses system fonts;
+    // this is not a check of hosted font loading or final font metrics.
+    const stylesheets=[
+      {source:"css/jungle65Fonts.css",url:"https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.css"},
+      {source:"css/wiki.css",url:"https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=IBM+Plex+Sans+KR:wght@400;500;700&display=swap"},
+    ];
+    const fixture={player:users.findIndex(user=>user.id===actorId)+1,stylesheets:stylesheets.map(item=>({
+      source:item.source,origin:new URL(item.url).origin,path:new URL(item.url).pathname,requests:0}))};
+    fontStylesheetFixtures.push(fixture);
+    const exactUrls=new Map(stylesheets.map((item,index)=>[item.url,index]));
+    await context.route(address=>exactUrls.has(address.href),async route=>{
+      fixture.stylesheets[exactUrls.get(route.request().url())].requests++;
+      await route.fulfill({status:200,contentType:"text/css",body:"/* Isolated QA: use system fallback fonts. */"});
+    });
+  }
   await context.route("**/functions/v1/wiki-snapshot", async route => {
     let body = {}; try { body = route.request().postDataJSON() || {}; } catch {}
     const item = wiki.find(p => p.pageId === String(body.pageId) && p.revisionId === String(body.revisionId));
@@ -269,10 +287,43 @@ async function actor(user, width=390, groupAudio=false) {
   await context.addInitScript(session=>{
     if (location.hostname==="127.0.0.1") localStorage.setItem("sb-127-auth-token",JSON.stringify(session));
   },user.session);
+  if(sustained)await context.addInitScript(()=>{
+    window.__s5BootPreloadErrors=[];
+    window.addEventListener("vite:preloadError",event=>{
+      if(window.__s5BootPreloadErrors.length<10)window.__s5BootPreloadErrors.push(String(event.payload?.message??"VITE_PRELOAD_ERROR"));
+    });
+  });
   if (groupAudio) await instrumentGroupAudio(context);
   await interceptWiki(context,user.id);
   const sustainedTransport = sustained ? await installS5SustainedTransport(context,{apiUrl:env.API_URL}) : null;
   const page = await context.newPage();
+  const errors=[];
+  const diagnostics={pageErrors:[],consoleErrors:[],resources:[],page};
+  browserDiagnostics.set(context,diagnostics);
+  page.on("pageerror",error=>{
+    errors.push(error.message);
+    if(sustained){
+      const detail=summarizeS5SustainedFailure(error).detail;
+      diagnostics.pageErrors.push({name:error.name??"Error",detail});
+      console.error("SUSTAINED BROWSER PAGE ERROR: "+detail);
+    }
+  });
+  if(sustained){
+    const requests=new WeakMap();
+    page.on("request",request=>{
+      const address=new URL(request.url()),type=request.resourceType();
+      if(!["document","script","stylesheet","font"].includes(type))return;
+      const record={type,origin:address.origin,path:address.pathname,status:null,failure:null};
+      requests.set(request,record);diagnostics.resources.push(record);
+    });
+    page.on("response",response=>{const record=requests.get(response.request());if(record)record.status=response.status();});
+    page.on("requestfailed",request=>{const record=requests.get(request);if(record)
+      record.failure=summarizeS5SustainedFailure(Error(request.failure()?.errorText??"REQUEST_FAILED")).detail;});
+    page.on("console",message=>{
+      if(message.type()==="error"&&diagnostics.consoleErrors.length<20)
+        diagnostics.consoleErrors.push(summarizeS5SustainedFailure(Error(message.text())).detail);
+    });
+  }
   let lifecycle=null;
   if(lifecycleHost){
     await page.setViewportSize({width,height:844});
@@ -286,7 +337,6 @@ async function actor(user, width=390, groupAudio=false) {
       throw error;
     }
   }
-  const errors=[]; page.on("pageerror", error=>errors.push(error.message));
   return {user,context,page,errors,sustainedTransport,lifecycle};
 }
 async function navigate(actor, relative) {
@@ -951,6 +1001,23 @@ try {
     try { await work(); log(name+" PASS"); }
     catch(error) {
       failures.push(name+": "+error.message); console.error("FAIL "+name,error.stack);
+      if(sustained){
+        const startup=await Promise.all(contexts.slice(starting).map(async(context,index)=>{
+          const diagnostic=browserDiagnostics.get(context),page=diagnostic?.page;
+          const document=await page?.evaluate(()=>({readyState:document.readyState,path:location.pathname,
+            rootChildren:document.getElementById("root")?.childElementCount??null,
+            scripts:[...document.scripts].map(script=>{try{return new URL(script.src,location.href).pathname;}catch{return null;}}),
+            preloadErrors:window.__s5BootPreloadErrors??[],
+            text:document.body?.textContent?.trim().slice(0,250)??null})).catch(()=>null);
+          if(document){
+            document.text=document.text?summarizeS5SustainedFailure(Error(document.text)).detail:null;
+            document.preloadErrors=document.preloadErrors.map(value=>summarizeS5SustainedFailure(Error(value)).detail);
+          }
+          return {player:index+1,pageErrors:diagnostic?.pageErrors??[],consoleErrors:diagnostic?.consoleErrors??[],
+            resources:diagnostic?.resources??[],document};
+        }));
+        fs.writeFileSync(path.join(directory,"browser-failure-diagnostics.json"),JSON.stringify(startup,null,2)+"\n");
+      }
       if(sustained&&!fs.existsSync(path.join(directory,`s5-${sustained}-sustained-play.json`))) {
         fs.writeFileSync(path.join(directory,"sustained-runner-failure.json"),JSON.stringify({
           outcome:"failed",stage:"group-setup-before-sustained-check",playerCount:sustained,
@@ -988,10 +1055,18 @@ try {
   }
   throw error;
 } finally {
-  await Promise.all(lifecycleHosts.map(host=>host.close()));
-  await browser?.close().catch(()=>{});
-  if(sustained)await Promise.all([stopLocalProcess(server),stopLocalProcess(frontendBuildChild)]);
-  else server?.kill("SIGTERM");
-  if(sustainedBuildDirectory)fs.rmSync(sustainedBuildDirectory,{recursive:true,force:true,maxRetries:3,retryDelay:100});
-  // Never manipulate hosted users/data; workflow disposes the local DB volume.
+  try {
+    if(sustained)fs.writeFileSync(path.join(directory,"font-stylesheet-fixtures.json"),JSON.stringify({
+      mode:"exact-source-imports-local-empty-css",externalNetworkAllowed:false,
+      limitation:"System fallback fonts; hosted font loading and final font metrics are not validated.",
+      players:fontStylesheetFixtures,
+    },null,2)+"\n");
+  } finally {
+    await Promise.all(lifecycleHosts.map(host=>host.close()));
+    await browser?.close().catch(()=>{});
+    if(sustained)await Promise.all([stopLocalProcess(server),stopLocalProcess(frontendBuildChild)]);
+    else server?.kill("SIGTERM");
+    if(sustainedBuildDirectory)fs.rmSync(sustainedBuildDirectory,{recursive:true,force:true,maxRetries:3,retryDelay:100});
+    // Never manipulate hosted users/data; workflow disposes the local DB volume.
+  }
 }

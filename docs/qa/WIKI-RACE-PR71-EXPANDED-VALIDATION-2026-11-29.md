@@ -176,3 +176,18 @@ Frontend `46251661744`, Goal `46251661755`, Kion responsive `46251661772`, Kion 
 이 runner는 Vite 개발 서버를 사용했다. 고정 Vite 8.3.8의 `dist/client/client.mjs`는 열린 HMR socket의 close를 `vite:ws:disconnect`로 바꾸고 서버 ping 성공 뒤 `location.reload()`한다. 빈 페이지 preflight에는 이 client가 없었다. 실제 경기에서의 문서 교체와 일치하는 경로지만 CI4에는 해당 HMR console/frame navigation 원인 계측이 없어 직접 원인 확정은 보류한다.
 
 후속 검사는 sustained 모드만 같은 소스·모드·공개 플래그의 Vite build를 로컬 preview로 제공하고, 실제 경기 문서에서 먼저 native 정지/복귀를 확인한다. 10분 시점의 12초 정지와 전체 15분·최종 정합성·완주 조건은 유지한다. 문서 identity 변경·main-frame navigation을 명시적으로 실패시키고 lifecycle 증거를 브라우저 밖에도 보존하여 페이지 교체를 숨기지 않는다. 후속 실행의 실제 판정은 별도로 기록한다.
+
+### 확장 CI 5 — `5f37437`
+
+2026-11-29 KST, source `5f3743702e7436ebcef7bd310127e1075d811beb`, checkout `00fcd6cd35565418eddde780062dc9bb0b7df41a`, 동일 tree `e1a434e97f3ca853f188e5b433de7c31ec8afc39`. 이번 변경도 검사기와 기록뿐이며 앱·패키지·기존 migration/Edge·SQL 후보는 동일하다.
+
+- Frontend `46253875355`의 963/963·build, Goal `46253875369`, Kion responsive `46253875388`, Integrated `46253875353`은 최종 success다.
+- [순수 75 migration job 141317995434](https://github.com/Yu-HsH/wiki/actions/runs/46253875342/job/141317995434)은 최종 success이며 후보 SQL apply·verify·contention 세 단계는 실제 skipped다. pgTAP 41개 파일/1,728개 검사와 기본·v4·S5 3/4/8인 완주·재경기·cleanup을 재확인했다. 4분 hold 240.532초에서 45.001~60.002초에 503/PGRST003 4회를 주입하고 종료 3.525초 뒤 자동 복구했다. 문서 유실/변경 0, 동시 STATE 최대1, invalid scope0, 보급 round3~10, 참가자별 실제 목표 클릭1회다. active hold 이후 종료 전환에서는 참가자1·3의 HTTP200 응답이 각각 failed/unreadable 1건이므로 전체 오류0으로 표현하지 않는다. [artifact 15307074030](https://github.com/Yu-HsH/wiki/actions/runs/46253875342/artifacts/15307074030) ZIP SHA256 `bd6c218cf9fc88c33966de60e502fd733add3be1b7a0f96a86cb7b0f1272f9ea`를 확인했다.
+- [public job 141317995800](https://github.com/Yu-HsH/wiki/actions/runs/46253875361/job/141317995800)은 19:47:33 KST에 전체 success다. 실제 CLI 75→76·83개 테이블 데이터/권한 보존·공개 RPC 경합/중복 처리/보급·원본 복구와 cleanup을 재확인했다. [artifact 15307211306](https://github.com/Yu-HsH/wiki/actions/runs/46253875361/artifacts/15307211306)의 ZIP SHA256 `7d14803ba6b94d9475c43c08a163c59b99beb17e44d2e6990384922f41a53c5e`와 before/after 데이터·보안 JSON을 독립 대조했다.
+- 네 sustained arm은 build/preview의 정확한 HTML 제공과 빈 페이지 native preflight를 통과했지만, 경기 생성 전 `아이템전으로 진행` checkbox를 찾는 단계에서 20초 timeout으로 모두 실패했다. 실제 캡처는 빈 root였다. 실제 경기 12초 preflight·15분 workload·checkpoint·finalServer가 **시작되지 않았으므로 플레이 정합성을 판정하지 않는다**.
+
+실패 JSON에는 당시 pageerror·script/CSS 실패가 보존되지 않아 현장 오류명을 확정하지 못했다. 후속 진단에서는 `main.jsx`가 App과 appStyles의 동적 import 완료 후 처음 render하고, Vite built preload가 CSS link의 load를 기다리는 것을 확인했다. 기존 격리 하니스는 모든 HTTPS를 abort하는데 필수 CSS에 외부 font stylesheet `@import`가 있었다. Chromium은 가져온 CSS의 오류를 부모 stylesheet/link 오류로 전달한다. [StyleRuleImport](https://chromium.googlesource.com/chromium/src/+/refs/heads/main/third_party/blink/renderer/core/css/style_rule_import.cc), [StyleSheetContents](https://chromium.googlesource.com/chromium/src/+/refs/heads/main/third_party/blink/renderer/core/css/style_sheet_contents.cc), [LinkStyle](https://chromium.googlesource.com/chromium/src/+/refs/heads/main/third_party/blink/renderer/core/html/link_style.cc). 이는 빈 화면에 부합하는 경로이며 CI5의 직접 오류 로그를 대신하지 않는다.
+
+같은 mode와 로컬 dummy env의 별도 build에서 entry/App/GroupRaceParts/appStyles JS와 필수 CSS 4개의 loopback HTTP status·MIME·파일 바이트 및 SPA fallback은 정상으로 확인됐다. 실제 built entry의 Node ESM/JSDOM 초기 평가도 CSS load와 네트워크만 대체한 조건에서 로그인 UI를 렌더했다. 이 진단은 실제 Chromium 통과가 아니다.
+
+후속 검사기는 소스에 명시된 Pretendard·Google Fonts **외부 stylesheet 두 주소만** 빈 `text/css` 200 fixture로 처리한다. 그 외 HTTPS 차단, 실제 로컬 Auth·RPC·아이템/이동·native lifecycle·15분 기준은 유지한다. 실제 font/CDN 가용성이나 실제 글꼴 렌더링 검증으로 해석하지 않는다. pageerror·preload error·script/CSS/font/document 실패와 root 상태를 별도 산출물에 남겨 다음 실패 원인을 보존한다. 운영의 외부 font/CDN 실패 시 부팅 내구성은 이번 격리 경기 검증으로 입증하지 않는다.
