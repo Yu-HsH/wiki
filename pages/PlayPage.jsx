@@ -29,11 +29,12 @@ export default function PlayPage({ isGuest, onSingle, onMultiplayer }) {
           <p className="wr-mode-tagline">{mode.tagline}</p>
           <p className="wr-mode-desc">{mode.description}</p>
           <ul className="wr-mode-tags" aria-label={`${mode.title} 특징`}>{mode.tags.map(tag => <li key={tag}>{tag}</li>)}</ul>
+          {mode.id !== "solo" && <p className="wr-mode-desc">아이템전을 고르면 시작 아이템 1개를 받아요. 경기 중 슬롯을 눌러 사용법을 확인하세요.</p>}
           <details className="wr-mode-details">
             <summary>자세히 보기<span className="wr-visually-hidden"> · {mode.title} 규칙</span></summary>
             <p className="wr-mode-brief"><strong>출발과 목표</strong>{mode.course}</p>
             <p className="wr-mode-brief"><strong>준비 순서</strong>{mode.next}</p>
-            <p className="wr-mode-brief"><strong>아이템 안내</strong>{mode.id === "solo" ? "문서 링크만으로 탐험합니다." : "방을 만들 때 아이템전 여부를 고릅니다."}</p>
+            <p className="wr-mode-brief"><strong>아이템 안내</strong>{mode.id === "solo" ? "문서 링크만으로 탐험합니다." : "방을 만들 때 아이템전을 고릅니다. 시작 시 1개, 20초 뒤부터 25초마다 자동 보급됩니다. 최대 2개를 보유하며, 보급 시 두 칸이 가득하면 그 회차는 건너뜁니다."}</p>
           </details>
             <button type="button" data-tutorial-anchor={"play." + mode.id} className="wr-mode-action" aria-label={actionLabel}
               aria-disabled={disabled} onClick={() => {

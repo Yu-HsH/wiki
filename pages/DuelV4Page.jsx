@@ -38,6 +38,7 @@ import RematchResultAction from "../components/RematchResultAction.jsx";
 import DuelEndSequence from "../components/cinematic/DuelEndSequence.jsx";
 import { buildDuelEndScene } from "../utils/duelEndPresentation.js";
 import ItemRaceSlots, { ItemRaceDescription } from "../components/wiki-race/race/ItemRaceSlots.jsx";
+import { duelItemUseReason, itemRaceActionLabel } from "../components/wiki-race/race/itemRaceGuidance.js";
 import ItemRaceStart from "../components/wiki-race/race/ItemRaceStart.jsx";
 import ItemToolPanel from "../components/wiki-race/race/ItemToolPanel.jsx";
 import ScheduledItemCountdown from "../components/wiki-race/race/ScheduledItemCountdown.jsx";
@@ -544,8 +545,11 @@ function Match({ roomId, user, logout }) {
   const slots = [1, 2].map(slot => {
     const item = state.inventory.find(row => row.slot === slot);
     return item && { key: item.id, itemId: item.itemId, tier: item.tier,
-      available: !busy && !unavailable && !sealed && (item.itemId !== "parry" || Boolean(warning)) };
+      available: !busy && !unavailable && !sealed && (item.itemId !== "parry" || Boolean(warning)),
+      unavailableReason:duelItemUseReason({item,unavailable,busy,stunned,sealed,warning,trapLink}) };
   });
+  const chosenUseReason = duelItemUseReason({item:chosen,unavailable,busy,stunned,sealed,warning,trapLink});
+  const parryUseReason = (busy || unavailable || sealed) && duelItemUseReason({item:parry,unavailable,busy,stunned,sealed,warning});
   const liveNotices = notices.filter(notice => notice.until > Date.now());
   return <div className="duel-v4" data-duel-v4-version={state.version}>
     <RaceFrame motion={moveMotion} mode="duel" strip label="1:1 아이템 경기">
@@ -566,11 +570,13 @@ function Match({ roomId, user, logout }) {
         <HudExit label="기권" onClick={requestExit} disabled={busy || unavailable} />
         <div className="item-race-anchor duel-v4-hud-items" onKeyDown={event => { if (chosen && event.key === "Escape") closeItem(); }}>
         <ItemRaceSlots items={slots} selected={selected} expanded={Boolean(chosen)} panelId={itemPanelId} duel readOnly={unavailable} suppliedGrant={suppliedGrant} rewardGrants={rewardGrant ? [rewardGrant] : []}
+          readOnlyReason="경기 연결을 확인한 뒤 아이템을 사용할 수 있어요."
           supplySeconds={state.nextSupplyAt ? secondsLeft(state.nextSupplyAt, now) : null}
           select={(item, event) => { itemOpener.current = event.currentTarget; setSelected(item.key); }} />
         {chosen && <aside className="duel-v4-sheet item-race-popover" id={itemPanelId} aria-label="아이템 사용">
           <div className="duel-v4-item-details"><ItemRaceDescription itemId={chosen.itemId} tier={chosen.tier} mode="duel" /></div>
           <button type="button" className="wr-race-btn wr-race-btn--ghost" ref={itemPanelClose} onClick={closeItem}>닫기</button>
+          {chosenUseReason && <p className="item-race-use-reason" id={`${itemPanelId}-use-reason`}>{chosenUseReason}</p>}
           {chosen.itemId === "trap" && <label>설치할 링크
             <select value={trapLink} onChange={(event) => setTrapLink(event.target.value)}>
               <option value="">링크 선택</option>
@@ -578,7 +584,8 @@ function Match({ roomId, user, logout }) {
             </select>
           </label>}
           {chosen.itemId !== "parry" && <button type="button" className="wr-race-btn wr-race-btn--primary" onClick={() => useItem(chosen)}
-            disabled={busy || unavailable || sealed || (chosen.itemId === "trap" && !trapLink)}>사용</button>}
+            aria-describedby={chosenUseReason ? `${itemPanelId}-use-reason` : undefined}
+            disabled={busy || unavailable || sealed || (chosen.itemId === "trap" && !trapLink)}>{itemRaceActionLabel(chosen.itemId,"duel")}</button>}
         </aside>}
           {bookmark && bookmark.page.snapshotId !== current?.snapshotId &&
             <button type="button" className="wr-race-btn item-race-bookmark" onClick={() => run("bookmark", async () => ({}))}
@@ -672,8 +679,10 @@ function Match({ roomId, user, logout }) {
               <progress aria-label="공격까지 남은 시간" max={V4_PARRY_WINDOW_MS} value={warningMs} />
               <span>{(Math.ceil(warningMs / 100) / 10).toFixed(1)}초</span>
             </div>
+            {parryUseReason && <small id={`${itemPanelId}-parry-reason`}>{parryUseReason}</small>}
           </div>
-          {parry && <button className="duel-v4-parry" onClick={() => useItem(parry, warning.id)} disabled={busy || unavailable || sealed}>패링</button>}
+          {parry && <button className="duel-v4-parry" onClick={() => useItem(parry, warning.id)}
+            aria-describedby={parryUseReason ? `${itemPanelId}-parry-reason` : undefined} disabled={busy || unavailable || sealed}>패링</button>}
         </div>}
       </footer>
       {documentReady && <ScrollToTopButton race />}

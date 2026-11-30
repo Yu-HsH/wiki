@@ -31,6 +31,8 @@ import { fetchExplorerXpRankings } from "../rankingService";
 import useOwnProfileCard from "../hooks/useOwnProfileCard.js";
 import { HOME_RANKING_TABS, nextHomeRankingTab, homeRankUsesTime } from "../utils/homeRanking.js";
 import { trackEvent } from "../services/analyticsService";
+import NextRewardGoal from "../components/NextRewardGoal.jsx";
+import { selectNextRewardGoal } from "../utils/rewardDiscovery.js";
 
 /**
  * 메인 대시보드 페이지 컴포넌트
@@ -98,6 +100,9 @@ export default function MainPage({ view = "home", tutorialSession = null, onStar
   const ownCard = useOwnProfileCard(user, xpSummary?.level ?? null);
   // 결과 화면이 없는 해금(그룹·1:1 기권·장착·소급)을 묶어 알린다 (16c). 게스트는 업적이 없다.
   const [unseenAchievements, setUnseenAchievements] = useState(0);
+  const [rewardGoalState, setRewardGoalState] = useState({ userId: null, status: "loading", goal: null });
+  const [rewardGoalAttempt, setRewardGoalAttempt] = useState(0);
+  const rewardGoal = rewardGoalState.userId === user.id ? rewardGoalState : { status: "loading", goal: null };
   const [achievementNoticeDismissed, setAchievementNoticeDismissed] = useState(() => {
     try {
       return sessionStorage.getItem(ACHIEVEMENT_NOTICE_SESSION_KEY);
@@ -233,18 +238,25 @@ export default function MainPage({ view = "home", tutorialSession = null, onStar
   }, [user.id, user.isGuest, practice]);
 
   useEffect(() => {
+    setRewardGoalState({ userId: user.id, status: "loading", goal: null });
     if (practice) { setUnseenAchievements(0); return undefined; }
     if (user.isGuest) {
       setUnseenAchievements(0);
       return;
     }
     let cancelled = false;
-    // 실패하면 알림만 빠진다. seen은 여기서 남기지 않는다 — 업적 화면 진입 시에만.
+    // The same response powers the notice and next public reward; HOME never marks seen.
     fetchMyAchievements()
-      .then((response) => { if (!cancelled) setUnseenAchievements(Number(response.unseenCount) || 0); })
-      .catch(() => { if (!cancelled) setUnseenAchievements(0); });
+      .then((response) => { if (!cancelled) {
+        setUnseenAchievements(Number(response.unseenCount) || 0);
+        setRewardGoalState({ userId: user.id, status: "ready", goal: selectNextRewardGoal(response) });
+      } })
+      .catch(() => { if (!cancelled) {
+        setUnseenAchievements(0);
+        setRewardGoalState({ userId: user.id, status: "error", goal: null });
+      } });
     return () => { cancelled = true; };
-  }, [user.id, user.isGuest, practice]);
+  }, [user.id, user.isGuest, practice, rewardGoalAttempt]);
 
   const dismissAchievementNotice = () => {
     if (practice) return;
@@ -507,7 +519,8 @@ export default function MainPage({ view = "home", tutorialSession = null, onStar
             <div><small>1:1 승리</small><strong>{stats.detailed?.pvp?.wins ?? 0}<span>승</span></strong></div>
             <div><small>그룹 1위</small><strong>{stats.detailed?.group?.first ?? 0}<span>회</span></strong></div>
           </div>}
-          {!user.isGuest && <div className="wr-explorer-links"><Link to="/profile">프로필 보기 →</Link><Link to="/achievements">업적 보기 →{unseenAchievements > 0 ? ` (${unseenAchievements})` : ""}</Link></div>}
+          {!user.isGuest && <div className="wr-explorer-links"><Link to="/profile">내 모습 꾸미기</Link><Link to="/achievements">보상·업적 보기{unseenAchievements > 0 ? ` (${unseenAchievements})` : ""}</Link></div>}
+          {!user.isGuest && <NextRewardGoal goal={rewardGoal.goal} status={rewardGoal.status} card={ownCard} onRetry={() => setRewardGoalAttempt(value => value + 1)} />}
         </section>
         <section className="dashboard-card weekly-card" aria-label="탐험 랭킹"
           onMouseEnter={() => setRankingPaused(true)}
@@ -556,7 +569,7 @@ export default function MainPage({ view = "home", tutorialSession = null, onStar
                       <li key={r.id ?? `${tab.key}-${r.userId}-${i}`} className="weekly-item" data-rank={r.rank || i + 1}>
                         <span className="wi-medal" aria-label={`기록 ${r.rank || i + 1}번`}>{String(r.rank || i + 1).padStart(2, "0")}</span>
                         <div className="wr-rank-content">
-                          <ProfileCard size="sm" density="compact" card={mergeRewardSlots(buildProfileCard({ userId: r.userId, nickname: r.nickname || r.playerName, level: r.level, legacyImageUrl: r.profileImageUrl, source: "live" }), rewardCards[r.userId])} />
+                          <ProfileCard size="md" density="compact" surface="ranking" card={mergeRewardSlots(buildProfileCard({ userId: r.userId, nickname: r.nickname || r.playerName, level: r.level, legacyImageUrl: r.profileImageUrl, source: "live" }), rewardCards[r.userId])} />
                           {tab.key === "today" && <div className="wr-ranked-route" title={`${r.startTitle || "시작 미상"} → ${r.targetTitle || "목표 미상"}`}>
                             <span>{r.startTitle || "시작 문서"}</span><span aria-hidden="true">→</span><strong>{r.targetTitle || "목표 문서"}</strong>
                           </div>}

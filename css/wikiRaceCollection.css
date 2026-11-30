@@ -115,6 +115,14 @@
 .preward .preward-tryon header {display:flex;align-items:start;justify-content:space-between;gap:12px}
 .preward .preward-tryon h3 {margin:5px 0 0;font-size:18px}
 .preward .preward-tryon :is(small,p) {font-size:12px;line-height:1.7;margin:0}
+.preward .preward-target-notice {margin:12px;padding:14px;background:var(--wr-paper-2,#f3ecd9);border-left:3px solid var(--wr-gold,#b69b5e);font-size:14px;line-height:1.7;overflow-wrap:anywhere}
+.preward .preward-tryon-actions {display:grid;gap:8px;padding-top:12px;border-top:1px solid var(--wr-frame,#b7a078)}
+.preward .preward-equip-specimen {min-height:48px;width:100%;font-size:15px;white-space:normal;line-height:1.5}
+.preward .preward-tryon-actions small {text-align:center;font-size:12px}
+.preward .preward-public-previews {display:grid;gap:12px;border-top:1px dashed var(--wr-frame,#b7a078);padding-top:14px;min-width:0}
+.preward .preward-public-previews > div {display:grid;gap:7px;min-width:0}
+.preward .preward-public-previews > div > strong {font-size:12px;color:var(--wr-ink-2,#5c6455)}
+.preward .preward-tryon .preward-public-previews .pcard {justify-content:flex-start;width:100%;min-width:0}
 .preward .preward-tryon:focus {outline:3px solid var(--wr-teal,#27877d);outline-offset:3px}
 .preward .preward-tryon .pcard {min-width:0;max-width:100%;justify-content:center}
 .preward .preward-tryon .pcard-body {min-width:0}

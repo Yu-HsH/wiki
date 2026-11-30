@@ -253,14 +253,14 @@ test("ProfilePage: 업로드 UI 제거, 편집기 연결, legacy 값은 계속 �
   assert.doesNotMatch(page, /profile_image_url:\s*avatarUrl/, "profile_image_url 쓰기 경로 없음");
   assert.match(page, /select\("username, nickname, profile_image_url, total_xp, profile_level"\)/, "읽기는 유지 (C5 §3.1 2단계)");
   assert.match(page, /<ProfileRewardEditor/);
-  assert.match(page, /user && !user\.isGuest && !dataErrors\.rewards && \(\s*<ProfileRewardEditor/, "게스트와 보유 목록 조회 실패 시 편집기를 표시하지 않는다 (17 §6)");
+  assert.match(page, /user && !user\.isGuest && !dataErrors\.rewards && !dataErrors\.cardRefresh && \(\s*<ProfileRewardEditor/, "게스트·보유 목록 실패·최신 장착 조회 실패 시 편집기를 표시하지 않는다 (17 §6)");
   assert.match(page, /mergeRewardSlots\(/);
 });
 
 test("ProfileRewardEditor: 서버 응답만 반영 (낙관적 갱신 없음), 접히는 섹션, 빈 alt 없음", () => {
   // The editor presenter moved into the service-free module; exclude the separate album decoration.
   const editor = read("components/ProfileRewardEditor.jsx") + read("components/AchievementRewardPreview.jsx").split("export function AchievementCard(")[0];
-  assert.match(editor, /<details className="preward" open>/);
+  assert.match(editor, /<details\b[^>]*className="preward"[^>]*\sopen>/);
   // Confirmed-response feedback may run between the await and equipment rendering.
   assert.match(editor, /const equipment = await request\(\);[\s\S]*?onEquipment\?\.\(equipment\);/);
   assert.doesNotMatch(editor, /alt=""/);
@@ -320,6 +320,8 @@ test("남의 카드: 랭킹·그룹 대기실은 배치 훅, 모달은 단건 �
   assert.equal((group.match(/mergeRewardSlots\(/g) || []).length, 2, "그룹 대기실 두 지점");
   assert.match(modal, /fetchProfileCard\(userId\)\.catch\(error => \{[\s\S]*?console\.error\([\s\S]*?setDetailError\(true\); return null;/, "모달: 실패는 로그·재시도로 안내하고 프로필은 연다");
   assert.match(modal, /mergeRewardSlots\(/);
-  assert.match(hook, /\}, \[key\]\);/, "집합이 바뀔 때만 다시 조회");
+  assert.match(hook, /\}, \[key, equipmentRevision\]\);/, "집합 변경 또는 서버 확인된 장착 변경에만 다시 조회");
+  assert.match(hook, /subscribeProfileEquipmentChanged/, "성공한 장착 변경을 열린 카드에도 반영");
+  assert.match(hook, /key\.split\(","\)\.includes\(userId\)/, "현재 배치에 포함된 사용자의 변경만 다시 조회");
   assert.doesNotMatch(read("pages/GroupGamePage.jsx"), /useProfileCards|mergeRewardSlots/, "경기 중 화면은 동결");
 });

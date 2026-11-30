@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../authContext";
 import { supabase } from "../supabaseClient";
 import { fetchAllProfileStats } from "../services/profileStatsService";
@@ -12,6 +12,8 @@ import { fetchOwnRewardInventory, fetchProfileCard } from "../services/profileRe
 import { fetchMyAchievements } from "../services/achievementService";
 import { serviceErrorMessage } from "../utils/serviceError.js";
 import { buildAchievementSummary } from "../utils/achievementDisplay";
+import { readRewardTarget } from "../utils/rewardNavigation.js";
+import { subscribeProfileEquipmentChanged } from "../utils/profileEquipmentEvents.js";
 import {
   DENSITY,
   NAME_FALLBACK,
@@ -31,7 +33,12 @@ import {
  */
 export default function ProfilePage() {
   const navigate = useNavigate();
+  const location = useLocation();
   const { user, logout } = useAuth();
+  const currentAccount = useRef(null);
+  currentAccount.current = user?.id ?? null;
+  const rewardReadRevision = useRef(0);
+  const rewardTarget = readRewardTarget(location.search);
 
   const [profile, setProfile] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -47,6 +54,7 @@ export default function ProfilePage() {
   const [xpSummary, setXpSummary] = useState(null);
   const [dataErrors, setDataErrors] = useState({});
   const [reloadKey, setReloadKey] = useState(0);
+  const [dataAccountId, setDataAccountId] = useState(null);
 
   // 장착 상태 (C1 §3). 서버 응답으로만 바뀐다 — 처음엔 카드 RPC, 이후 equip/unequip 응답.
   const previewRef = useRef(null);
@@ -69,47 +77,86 @@ export default function ProfilePage() {
   const [rewardGoals, setRewardGoals] = useState([]);
   const [rewardSlots, setRewardSlots] = useState(null);
   const [ownedRewards, setOwnedRewards] = useState([]);
+  const [rewardOwnerId, setRewardOwnerId] = useState(null);
   const [rewardsLoading, setRewardsLoading] = useState(true);
+  const [cardRefreshing, setCardRefreshing] = useState(false);
   // 본인 업적 요약 (16c) — 달성 수 + 최근 3개. 남의 프로필에는 없다 (판정 10).
   const [achievementSummary, setAchievementSummary] = useState(null);
 
   /* ── 데이터 로딩 (프로필 + 전적) ── */
   useEffect(() => {
     if (!user || user.isGuest) {
+      setDataAccountId(user?.id ?? null);
+      setProfile(null); setStats(null); setXpSummary(null); setDataErrors({});
+      setRewardSlots(null); setOwnedRewards([]); setRewardOwnerId(null); setRewardGoals([]); setAchievementSummary(null);
       setLoading(false);
       setStatsLoading(false);
       setRewardsLoading(false);
+      setCardRefreshing(false);
       return;
     }
 
     let cancelled = false;
+    const accountId = user.id;
+    const rewardReadAt = ++rewardReadRevision.current;
+    const isCurrent = () => !cancelled && currentAccount.current === accountId;
+    setDataAccountId(accountId);
     setDataErrors({}); setStats(null); setXpSummary(null);
-    setProfile(null); setRewardSlots(null); setOwnedRewards([]); setAchievementSummary(null); setRewardGoals([]);
+    setProfile(null); setRewardSlots(null); setOwnedRewards([]); setRewardOwnerId(null); setAchievementSummary(null); setRewardGoals([]);
     setLoading(true); setStatsLoading(true); setRewardsLoading(true);
+    setCardRefreshing(false);
     const load = async (key, subject, request, apply) => {
-      try { const value = await request(); if (!cancelled) apply(value); }
+      try { const value = await request(); if (isCurrent()) apply(value); }
       catch (error) {
         console.error(`${subject} 조회 실패:`, error);
-        if (!cancelled) setDataErrors(previous => ({ ...previous, [key]: serviceErrorMessage(error, subject) }));
+        if (isCurrent()) setDataErrors(previous => ({ ...previous, [key]: serviceErrorMessage(error, subject) }));
       }
     };
     void load('profile', '프로필', async () => {
       const { data, error } = await supabase.from('profiles').select("username, nickname, profile_image_url, total_xp, profile_level").eq('id', user.id).single();
       if (error) throw error;
       return data;
-    }, setProfile).finally(() => { if (!cancelled) setLoading(false); });
+    }, setProfile).finally(() => { if (isCurrent()) setLoading(false); });
     void load('xp', 'XP', () => fetchXpSummary(user.id), setXpSummary);
     void load('rewards', '보유 보상', () => Promise.all([fetchProfileCard(user.id), fetchOwnRewardInventory()]), ([card, owned]) => {
-      setRewardSlots(card); setOwnedRewards(owned);
-    }).finally(() => { if (!cancelled) setRewardsLoading(false); });
+      if (rewardReadAt === rewardReadRevision.current) setRewardSlots(card);
+      setOwnedRewards(owned); setRewardOwnerId(accountId);
+    }).finally(() => { if (isCurrent()) setRewardsLoading(false); });
     void load('achievements', '업적', fetchMyAchievements, response => {
       setAchievementSummary(buildAchievementSummary(response));
-      setRewardGoals((response.achievements || []).flatMap(a => (a.tiers || []).filter(t => !t.unlocked).slice(0, 1).flatMap(t => (t.rewards || []).map(reward => ({ ...reward, achievementName: a.name, condition: a.condition, current: a.current, threshold: t.threshold })))));
+      setRewardGoals((response.achievements || []).filter(a => a.hidden !== true).flatMap(a => (a.tiers || []).filter(t => !t.unlocked).slice(0, 1).flatMap(t => (t.rewards || []).map(reward => ({ ...reward, achievementName: a.name, condition: a.condition, current: a.current, threshold: t.threshold })))));
     });
     void load('stats', '게임 전적', () => fetchAllProfileStats(user.id), setStats)
-      .finally(() => { if (!cancelled) setStatsLoading(false); });
+      .finally(() => { if (isCurrent()) setStatsLoading(false); });
     return () => { cancelled = true; };
-  }, [user, reloadKey]);
+  }, [user?.id, user?.isGuest, reloadKey]);
+
+  useEffect(() => {
+    if (!user?.id || user.isGuest) return undefined;
+    let active = true;
+    const accountId = user.id;
+    const unsubscribe = subscribeProfileEquipmentChanged(changedUserId => {
+      if (changedUserId !== accountId || currentAccount.current !== accountId) return;
+      const startedAt = ++rewardReadRevision.current;
+      setCardRefreshing(true);
+      // A previous editor may finish saving after this page has remounted.
+      fetchProfileCard(accountId).then(card => {
+        if (active && currentAccount.current === accountId && startedAt === rewardReadRevision.current) {
+          setRewardSlots(card);
+          setCardRefreshing(false);
+          setDataErrors(previous => { const next = { ...previous }; delete next.cardRefresh; return next; });
+        }
+      }).catch(error => {
+        if (active && currentAccount.current === accountId && startedAt === rewardReadRevision.current) {
+          setCardRefreshing(false);
+          setDataErrors(previous => ({ ...previous, cardRefresh: serviceErrorMessage(error, "최신 장착 상태") }));
+        }
+      });
+    });
+    return () => { active = false; unsubscribe(); };
+  }, [user?.id, user?.isGuest]);
+
+  const rewardsBelongToCurrentUser = Boolean(user?.id && rewardOwnerId === user.id && !user.isGuest);
 
   const displayUsername = profile?.username || user?.username || "-";
 
@@ -126,10 +173,13 @@ export default function ProfilePage() {
       legacyImageUrl: profile?.profile_image_url,
       source: "live",
     }),
-    rewardSlots
+    rewardsBelongToCurrentUser ? rewardSlots : null
   );
 
   const handleEquipment = (equipment) => {
+    if (!user?.id || currentAccount.current !== user.id || !rewardsBelongToCurrentUser) return;
+    rewardReadRevision.current += 1;
+    setCardRefreshing(false);
     setRewardSlots(applyEquipment(profileCard, equipment));
     if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       previewRef.current?.animate([{ opacity: .65, transform: "translateY(2px)" }, { opacity: 1, transform: "none" }], { duration: 300 });
@@ -184,7 +234,7 @@ export default function ProfilePage() {
     navigate("/login");
   };
 
-  if (loading) {
+  if (loading || dataAccountId !== (user?.id ?? null)) {
     return (
       <WikiRaceShell user={user} level={null} onLogout={handleLogout} view="profile"><div className="wr-profile-content" aria-busy="true">
         <p className="app-muted">프로필 불러오는 중...</p>
@@ -214,17 +264,19 @@ export default function ProfilePage() {
 
           <XpProgress summary={xpSummary} />
           {stats && <div className="profile-card-record"><span>싱글 완주 <b>{stats.single.totalWins}회</b></span><span>새 기준 최고 <b>{formatTime(stats.single.bestTime)}</b></span><span>이전 최고 <b>{formatTime(stats.single.previousBestTime)}</b></span></div>}
-          <p className="profile-card-caption">이 카드의 아이콘·칭호·프레임은 명예 기록판에도 표시됩니다.</p></section>
+          <p className="profile-card-caption">장착한 아이콘·칭호·프레임·카드 배경은 로비와 명예 기록판에도 표시됩니다.</p>
+          {cardRefreshing && <p className="profile-card-caption" role="status">저장된 장착 상태를 다시 확인하고 있어요.</p>}</section>
 
           {/* 게스트는 장착 상태를 만들 수 없다 (17 §6) — 편집 자체를 렌더하지 않는다 */}
-          {user && !user.isGuest && !dataErrors.rewards && (
+          {user && !user.isGuest && !dataErrors.rewards && !dataErrors.cardRefresh && (
             <ProfileRewardEditor
               card={profileCard}
-              owned={ownedRewards}
-              loading={rewardsLoading}
+              owned={rewardsBelongToCurrentUser ? ownedRewards : []}
+              loading={rewardsLoading || cardRefreshing || !rewardsBelongToCurrentUser}
               onEquipment={handleEquipment}
               goals={rewardGoals}
               previewCardWidth={previewCardWidth}
+              rewardTarget={rewardTarget}
             />
           )}
         </div>

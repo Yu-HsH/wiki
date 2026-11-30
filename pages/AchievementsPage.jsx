@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import React, { useEffect, useRef, useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 import { LOBBY_PATH } from "../utils/appRoutes";
 import { fetchMyAchievements, markAchievementsSeen } from "../services/achievementService.js";
 import { buildAchievementScreen } from "../utils/achievementDisplay.js";
@@ -8,6 +8,8 @@ import WikiRaceShell from "../components/wiki-race/WikiRaceShell";
 import { AchievementCard } from "../components/AchievementRewardPreview.jsx";
 import { fetchOwnRewardInventory } from "../services/profileRewardService.js";
 import { categoryDecoration, earnedRewardRefs } from "../utils/achievementDecoration.js";
+import { achievementAnchorId, findPublicAchievementGoal } from "../utils/rewardDiscovery.js";
+import "../css/rewardDiscovery.css";
 
 /**
  * 업적 화면 (트랙 16c). `get_my_achievements_v1` 한 번으로 그린다.
@@ -21,7 +23,11 @@ import { categoryDecoration, earnedRewardRefs } from "../utils/achievementDecora
 export default function AchievementsPage() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
-  const [screen, setScreen] = useState(null);
+  const location = useLocation();
+  const requestedGoal = new URLSearchParams(location.search).get("goal");
+  const focusedGoal = useRef(null);
+  const [screenState, setScreenState] = useState({ userId: null, screen: null });
+  const screen = screenState.userId === user?.id ? screenState.screen : null;
   const [status, setStatus] = useState("loading");
   const [category, setCategory] = useState("all");
   const [ownedIds, setOwnedIds] = useState(null);
@@ -46,7 +52,7 @@ export default function AchievementsPage() {
 
   useEffect(() => {
     let cancelled = false;
-    setScreen(null);
+    setScreenState({ userId: user?.id ?? null, screen: null });
     setStatus("loading");
     setEarned(new Map());
     if (!user?.id || user.isGuest) return undefined;
@@ -54,7 +60,7 @@ export default function AchievementsPage() {
       .then((response) => {
         if (cancelled) return;
         const built = buildAchievementScreen(response);
-        setScreen(built);
+        setScreenState({ userId: user.id, screen: built });
         setEarned(earnedRewardRefs(response));
         setStatus("ready");
         if (built?.unseenCount > 0) {
@@ -71,6 +77,25 @@ export default function AchievementsPage() {
       cancelled = true;
     };
   }, [user?.id, user?.isGuest, attempt]);
+
+  useEffect(() => {
+    if (status !== "ready" || !screen) return undefined;
+    const card = findPublicAchievementGoal(screen, requestedGoal);
+    const key = `${user?.id}:${location.key}:${requestedGoal}`;
+    if (!card || focusedGoal.current === key) return undefined;
+    if (category !== "all" && category !== card.category) {
+      setCategory("all");
+      return undefined;
+    }
+    const frame = requestAnimationFrame(() => {
+      const target = document.getElementById(achievementAnchorId(card.achievementId));
+      if (!target) return;
+      focusedGoal.current = key;
+      target.scrollIntoView({ block: "center", behavior: "auto" });
+      target.focus({ preventScroll: true });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [category, location.key, requestedGoal, screen, status, user?.id]);
 
   return (
     <WikiRaceShell user={user} level={null} onLogout={logout} view="achievements">
@@ -110,7 +135,7 @@ export default function AchievementsPage() {
             >
               <h2 id={`ach-${section.category}-title`} className="ach-section-title">{categoryDecoration(section.category) && <img className="album-category-art" src={categoryDecoration(section.category)} alt="" aria-hidden="true" width="32" height="32" />}{section.label}<small>공개 기록 {section.cards.length}개</small></h2>
               {section.cards.map((card) => (
-                <AchievementCard key={card.achievementId} card={card} ownedIds={ownedIds} earnedRefs={earned.get(card.achievementId)} />
+                <AchievementCard key={card.achievementId} articleId={achievementAnchorId(card.achievementId)} card={card} ownedIds={ownedIds} earnedRefs={earned.get(card.achievementId)} />
               ))}
             </section>
           ))}

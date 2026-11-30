@@ -1,0 +1,22 @@
+.review-tools {position:relative;z-index:2;background:#f3ecd9;color:#243d2d;padding:12px 18px;border-bottom:2px solid #8a7651;font:13px/1.6 system-ui,sans-serif;overflow-wrap:anywhere}
+.review-tools summary {cursor:pointer;min-height:36px;display:list-item;align-content:center}
+.review-tools :is(nav,.review-controls) {display:flex;flex-wrap:wrap;gap:7px;margin:8px 0}
+.review-tools :is(a,button) {display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:7px 10px;border:1px solid #b29f77;border-radius:5px;background:#fffaf0;color:#244d3c;font:inherit;text-decoration:none;cursor:pointer}
+.review-tools button:disabled {opacity:.5;cursor:default}
+.review-tools :is(a,button,summary):focus-visible {outline:3px solid #1d6c52;outline-offset:3px}
+.review-tools output {display:block;font-weight:700}
+.review-tools p {margin:6px 0;font-size:12px}
+.review-public-cards > div {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;max-width:900px}
+.review-public-cards section {min-width:0;padding:10px;background:#fffaf0;border:1px solid #b29f77;border-radius:6px}
+.review-public-cards section > strong {display:block;margin-bottom:5px}
+.review-scene {padding:24px 16px;min-width:0}
+.review-placeholder {padding:12px;font-size:12px;color:#6b6a56}
+.review-responsive-host {min-height:100vh;background:#dcd8cd;color:#243d2d}
+.review-viewport-controls h1 {margin:0;font:700 19px/1.5 system-ui,sans-serif}
+.review-viewport-controls button[aria-pressed="true"] {background:#285740;color:#fffaf0;border-color:#285740}
+.review-viewport-controls select {min-height:44px;max-width:100%;padding:8px;border:1px solid #b29f77;border-radius:5px;background:#fffaf0;color:#243d2d;font:inherit}
+.review-viewport-size {display:inline-block;margin:6px 12px;font-size:12px}
+.review-responsive-stage {padding:20px;overflow:auto}
+.review-responsive-window {box-sizing:content-box;max-width:none;margin-inline:auto;border:1px solid #8a7651;background:#fffaf0;box-shadow:0 8px 24px #243d2d20}
+.review-viewport-frame {display:block;box-sizing:content-box;max-width:none;padding:0;border:0;background:#fffaf0}
+@media(max-width:600px){.review-tools{padding:10px 12px}.review-public-cards > div{grid-template-columns:1fr}.review-scene{padding:18px 12px}}

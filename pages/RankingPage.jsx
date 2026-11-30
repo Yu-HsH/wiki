@@ -53,7 +53,7 @@ export default function RankingPage() {
   const myRank = period === "daily" ? dailyRank?.rank : myRow?.rank || (myRow ? rankingRows.indexOf(myRow) + 1 : null);
   const [expandedId, setExpandedId] = useState(null);
 
-  // 행의 장착 상태(아이콘·칭호)는 보이는 표의 사용자 집합으로 배치 1회 조회한다 — 17b, N+1 없음.
+  // 장착한 아이콘·칭호·프레임·배경은 보이는 표의 사용자 집합으로 배치 조회한다. N+1 없음.
   const rewardCards = useProfileCards(isXpTab ? xpRows.map((row) => row.userId) : records.map((record) => record.userId));
 
   const selectPeriod = (next) => {
@@ -189,7 +189,7 @@ export default function RankingPage() {
         <div className="ranking-board-heading"><div><p className="wr-kicker">HONOR ROLL</p><h2>이번 기록의 선두 탐험가</h2></div><small>메달은 순위 장식이며 지급 보상이 아닙니다.</small></div>
         <div className="ranking-top" aria-label="상위 3명">{topRows.map((row,i) => <article data-rank={row.rank || i+1} key={row.id || row.userId}>
           <div className="ranking-place"><span className="ranking-medal" aria-hidden="true">{row.rank || i+1}</span><p className="wr-kicker">{row.rank || i+1}위 <small>탐험 기록</small></p></div>
-          <ProfileCard card={mergeRewardSlots(buildProfileCard({userId:row.userId,nickname:row.nickname || row.playerName,level:row.level,legacyImageUrl:row.profileImageUrl,source:"live"}),rewardCards[row.userId])} density={DENSITY.FULL} nameFallback={NAME_FALLBACK.EXPLORER} interactive onClick={() => handleUserClick(row.userId)} />
+          <ProfileCard card={mergeRewardSlots(buildProfileCard({userId:row.userId,nickname:row.nickname || row.playerName,level:row.level,legacyImageUrl:row.profileImageUrl,source:"live"}),rewardCards[row.userId])} size="md" density={DENSITY.COMPACT} surface="ranking" nameFallback={NAME_FALLBACK.EXPLORER} interactive onClick={() => handleUserClick(row.userId)} />
           <div className="ranking-score"><small>{isXpTab ? period === "weekly" ? "주간 게임 XP" : "누적 XP" : "완주 시간 / 이동"}</small><strong>{isXpTab ? formatXp(row.rankingXp) : formatDuration(row.elapsedSeconds)}</strong>{!isXpTab && <span>{row.clickCount}회 이동</span>}</div>
         </article>)}</div>
         <section className="ranking-my-record" aria-label="내 기록">
@@ -223,8 +223,7 @@ export default function RankingPage() {
               <tbody>
                 {listRows.map((row, index) => {
                   const isMine = row.userId === user?.id;
-                  // C5 §4 랭킹 = COMPACT. 레벨은 profile_level computed field 값이고,
-                  // 아이콘·칭호는 배치 조회한 장착 상태다 (17b).
+                  // 순위·기록은 행에 유지하고 공개 카드에는 배치 조회한 장착 상태를 표시한다.
                   const profileCard = mergeRewardSlots(
                     buildProfileCard({
                       userId: row.userId,
@@ -242,8 +241,9 @@ export default function RankingPage() {
                       <td className="ranking-player-cell">
                         <ProfileCard
                           card={profileCard}
-                          size="sm"
-                          density={DENSITY.FULL}
+                          size="md"
+                          density={DENSITY.COMPACT}
+                          surface="ranking"
                           nameFallback={NAME_FALLBACK.EXPLORER}
                           interactive
                           onClick={() => handleUserClick(row.userId)}
@@ -302,8 +302,9 @@ export default function RankingPage() {
                         <td className="ranking-player-cell">
                           <ProfileCard
                             card={profileCard}
-                            size="sm"
-                            density={DENSITY.FULL}
+                            size="md"
+                            density={DENSITY.COMPACT}
+                            surface="ranking"
                             nameFallback={NAME_FALLBACK.EXPLORER}
                             interactive
                             onClick={() => handleUserClick(record.userId)}

@@ -77,7 +77,7 @@ export default function GroupRoomPage() {
     );
 
     // 참가자 행의 칭호·아이콘 — 스냅샷을 늘리지 않고(C5-②) 대기실에서 배치 1회 조회한다 (17b).
-    // 참가자 집합이 바뀔 때만 다시 부른다. 경기 중 화면(GroupGamePage)은 동결이라 대상이 아니다.
+    // 참가자 집합·내 장착 변경 때 갱신한다. 경기 중 화면(GroupGamePage)은 동결이라 대상이 아니다.
     const rewardCards = useProfileCards([user?.id, ...players.map((player) => player.user_id)]);
 
     const isHost = room?.host_user_id === user?.id;
@@ -545,6 +545,7 @@ export default function GroupRoomPage() {
                                         buildProfileCard({
                                             userId: player.user_id,
                                             nickname: user?.displayName,
+                                            level: rewardCards[player.user_id]?.level ?? null,
                                             legacyImageUrl: user?.photoURL,
                                             source: "snapshot",
                                         }),
@@ -554,6 +555,7 @@ export default function GroupRoomPage() {
                                         buildProfileCard({
                                             userId: player.user_id,
                                             nickname: player.nickname_snapshot,
+                                            level: rewardCards[player.user_id]?.level ?? null,
                                             legacyImageUrl: player.profile_image_snapshot,
                                             source: "snapshot",
                                         }),
@@ -563,8 +565,9 @@ export default function GroupRoomPage() {
                                     <li key={player.id} className={`wr-roster-row ${isMe ? "wr-is-me" : ""} ${player.is_ready ? "is-ready" : ""} ${lobbyEmotes.enabled ? "wr-kion-slot" : ""}`}>
                                         <ProfileCard
                                             card={card}
-                                            size="sm"
+                                            size="md"
                                             density={DENSITY.FULL}
+                                            surface="lobby"
                                             nameFallback={NAME_FALLBACK.PARTICIPANT}
                                             interactive
                                             onClick={() => handlePlayerClick(player.user_id)}

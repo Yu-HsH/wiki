@@ -13,7 +13,8 @@ import RewardArtImage from "./RewardArtImage.jsx";
 /**
  * 프로필 카드 — C5 §2의 형태를 받아 §3 규칙대로 그린다.
  *
- * 크기·밀도만 prop으로 받는다 (C5 §5). fallback 규칙은 지점별로 달라지지 않는다.
+ * 크기·밀도와 공개 표시 지점을 받는다. fallback 규칙은 지점별로 달라지지 않는다.
+ * lobby/ranking은 장착한 네 슬롯을 함께 보여 주는 명시적인 확장이다. 기본 밀도는 유지한다.
  *
  * 레벨은 15b가, 아이콘·칭호·프레임·배경은 17b가 C1 장착 상태로 채운다
  * (`get_profile_card(s)_v1` → `mergeRewardSlots`). 없으면 `null`이고 렌더되지 않는다.
@@ -23,6 +24,7 @@ import RewardArtImage from "./RewardArtImage.jsx";
  * @param {object} props.card C5 §2의 카드 형태
  * @param {"xs"|"sm"|"md"|"lg"|"xl"} [props.size]
  * @param {"full"|"compact"|"minimal"} [props.density]
+ * @param {"lobby"|"ranking"} [props.surface] 로비·랭킹에서 장착한 정체성을 함께 표시
  * @param {"participant"|"explorer"} [props.nameFallback]
  * @param {React.ReactNode} [props.nameSuffix] 이름 옆에 붙는 지점별 표식 (HOST 배지 등)
  * @param {React.ReactNode} [props.children] 이름 아래에 붙는 지점별 부가 정보 (제출 문서 등)
@@ -31,6 +33,7 @@ export default function ProfileCard({
   card,
   size = "md",
   density = DENSITY.COMPACT,
+  surface,
   nameFallback = NAME_FALLBACK.EXPLORER,
   interactive = false,
   onClick,
@@ -39,10 +42,12 @@ export default function ProfileCard({
   children,
 }) {
   const displayName = resolveDisplayName(card, nameFallback);
-  const title = densityShows(density, "title") ? card?.title ?? null : null;
-  const level = densityShows(density, "level") ? card?.level ?? null : null;
-  const frame = densityShows(density, "frame") ? card?.frame ?? null : null;
-  const background = densityShows(density, "background") ? card?.background ?? null : null;
+  const publicSurface = surface === "lobby" || surface === "ranking";
+  const shows = (element) => publicSurface || densityShows(density, element);
+  const title = shows("title") ? card?.title ?? null : null;
+  const level = shows("level") ? card?.level ?? null : null;
+  const frame = shows("frame") ? card?.frame ?? null : null;
+  const background = shows("background") ? card?.background ?? null : null;
   // null = 토큰 없음(옛 DB 포함) → 기본 링. tier-1~3 · special은 DESIGN-SYSTEM §2.
   const tier = frame ? frameTier(frame) : null;
   const frameArt = useRewardArt("frame", frame);
@@ -52,6 +57,7 @@ export default function ProfileCard({
     "pcard",
     `pcard--${density}`,
     `pcard--size-${size}`,
+    publicSurface ? `pcard--surface-${surface}` : "",
     frame ? "pcard--framed" : "",
     tier ? `pcard--frame-${tier}` : "",
     background ? "pcard--backed" : "",
@@ -93,25 +99,30 @@ export default function ProfileCard({
 
       <div className="pcard-body">
         <div className="pcard-name-row">
-          <span className="pcard-name">{displayName}</span>
+          <span className="pcard-name" title={publicSurface ? displayName : undefined}>{displayName}</span>
           {level !== null && (
             <span className="pcard-level" aria-label={`레벨 ${level}`}>
               Lv.{level}
             </span>
           )}
-          {nameSuffix}
+          {publicSurface && nameSuffix ? <span className="pcard-name-suffix">{nameSuffix}</span> : nameSuffix}
         </div>
 
-        {title && (
+        {publicSurface ? (title || background) && (
+          <div className="pcard-identity-meta">
+            {title && <span className="pcard-title" title={title.displayName} aria-label={`대표 칭호 ${title.displayName}`}>{title.displayName}</span>}
+            {background && <span className="pcard-background-label" title={background.displayName} aria-label={`프로필 배경 ${background.displayName}`}>{background.displayName}</span>}
+          </div>
+        ) : title && (
           <span className="pcard-title" aria-label={`대표 칭호 ${title.displayName}`}>
             {title.displayName}
           </span>
         )}
 
-        {/* 프레임·배경은 시각 톤뿐이라 이름을 screen reader에 따로 준다 — C5 §3.4 (17b) */}
-        {(frame || background) && (
+        {/* 공개 지점은 배경 이름도 화면에 표시한다. 프레임 이름은 항상 읽을 수 있다. */}
+        {(frame || (background && !publicSurface)) && (
           <span className="pcard-sr">
-            {[frame && `프로필 프레임 ${frame.displayName}`, background && `프로필 배경 ${background.displayName}`]
+            {[frame && `프로필 프레임 ${frame.displayName}`, background && !publicSurface && `프로필 배경 ${background.displayName}`]
               .filter(Boolean)
               .join(", ")}
           </span>

@@ -182,7 +182,8 @@ function PlayingGroup({ scope, transport, journal, makeRequestId, loadDocument, 
       const restricted = s5 && (stun || sealed);
       const visible = restricted ? { ...display,
         warnings:display.warnings.map(warning=>({ ...warning,canParry:false })),
-        inventory:display.inventory.map(item=>item && item.action!=='correction' ? { ...item,canSelect:false } : item),
+        inventory:display.inventory.map(item=>item && item.action!=='correction' ? { ...item,canSelect:false,
+          unavailableReason:stun ? "기절이 끝나면 아이템을 사용할 수 있어요." : "아이템 봉인이 끝나면 사용할 수 있어요." } : item),
         bookmarkRight:display.bookmarkRight ? { ...display.bookmarkRight,canReturn:false } : null,
       } : display;
       const stunned = Boolean(stun);
