@@ -38,6 +38,7 @@ import ResultXp from "../ResultXp.jsx";
 import FinishEffect from "../FinishEffect.jsx";
 import useMatchExpression from "../../hooks/useMatchExpression.js";
 import useProfileCards from "../../hooks/useProfileCards.js";
+import { shouldPollGroupItemsRoom } from "../../services/groupItemsPollingPolicy.js";
 import { useExitGuard } from "../ExitGuard.jsx";
 import { useDisplayNow } from "../group-items-playtest/useDisplayNow.js";
 import { formatDuration } from "../../services/wikiService.js";
@@ -46,7 +47,7 @@ import "./groupItemsJungle.css";
 
 const productPath = "/multiplayer/group-items";
 const productRoomPath = roomId => `${productPath}/${roomId}`;
-const fallbackIntervalMs = 750;
+const fallbackIntervalMs = 3000;
 const heartbeatIntervalMs = 4500;
 const audioSetting = "group-items-product:ink-audio";
 const journal = {
@@ -270,14 +271,20 @@ function ProductRoom({ roomId, user, logout }) {
       })
       .subscribe(status=>{
         if (abort.signal.aborted) return;
-        liveRef.current = status === "SUBSCRIBED";
-        invalidate(liveRef.current ? "subscribed" : "polling", true);
+        const connected = status === "SUBSCRIBED";
+        // Repeated CHANNEL_ERROR / CLOSED must not induce an extra read storm.
+        if (liveRef.current === connected) return;
+        liveRef.current = connected;
+        invalidate(connected ? "subscribed" : "polling", true);
       });
     const fallback = setInterval(()=>{
       const current = roomRef.current;
-      if (current?.phase === "waiting") {
-        if (!current.scheduledStartAt) void load("lobby-poll");
-      } else if (!liveRef.current && current?.phase !== "finished") invalidate("polling", false);
+      if (!shouldPollGroupItemsRoom({
+        phase:current?.phase, scheduledStartAt:current?.scheduledStartAt,
+        connected:liveRef.current, hidden:document.hidden,
+      })) return;
+      if (current.phase === "waiting") void load("lobby-poll");
+      else invalidate("polling", false);
     }, fallbackIntervalMs);
     const heartbeat = setInterval(()=>{
       if (liveRef.current && roomRef.current?.phase !== "finished") invalidate("heartbeat", false);
