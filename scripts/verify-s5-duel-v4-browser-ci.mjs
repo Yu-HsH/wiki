@@ -877,7 +877,8 @@ async function duelRound() {
   await host.locator('[data-duel-v4-item="ink"]').waitFor({state:"visible",timeout:20000});
   await guest.locator('[data-duel-v4-item="parry"]').waitFor({state:"visible",timeout:20000});
   await host.locator('[data-duel-v4-item="ink"]').click();
-  await host.getByRole("button",{name:"사용",exact:true}).click();
+  await host.getByRole("complementary",{name:"아이템 사용",exact:true})
+    .getByRole("button",{name:"사용하기",exact:true}).click();
   // A parry inventory slot has the same accessible name as the timed attack response.
   // Only the 64px response control proves the incoming warning is actionable.
   const parry=guest.locator(".duel-v4-warning button.duel-v4-parry");
