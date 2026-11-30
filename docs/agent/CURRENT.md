@@ -1,3 +1,20 @@
+# 현재 상태 — PR #74 보상·공개 프로필 운영 배포 완료
+
+갱신 **2026-11-30 KST**. 기준 커밋은 실제 병합·배포된 main `7b94095ac7d8ae9e40e08bfd2e67efc7f178a39f`이며 이 후속 문서 커밋의 부모다. 검토·CI HEAD `8a26e0cf9c51595254dd8f7adc39b2ac0e10b54e`와 동일한 tree `73eecfd66e801555396b3e95558296bed9546b92`를 배포했다.
+
+**현재 판정: 사용자 승인에 따른 PR #74 병합·Production READY·실제 운영 화면 확인 완료.** [배포 기록](../ops/PR74-PRODUCTION-RELEASE-2026-11-30.md) · [배포 증거 JSON](../ops/PR74-PRODUCTION-RELEASE-2026-11-30.json)
+
+- [사용자 승인·소스] “확인하고 검토,병합배포하자”에 따라 보상 획득·미리보기·장착 안내와 로비·랭킹 개성 표현, 아이템 사용 안내를 배포했다. PR #74는 **11:37:26 KST**에 병합됐고 최종 **11:46:58 KST** 확인에서도 main이 위 SHA를 유지했다.
+- [검증] 2026-11-30, `8a26e0c` 기준 실행 대상 CI **6개 success**, Frontend **977/977·build**, baseline 격리 DB **41파일·1,729 pgTAP** 및 실제 v4 공격·패링·완주/XP/F5/재경기·S5 3/4/8인·복구 검증 통과. 지속 리허설은 skipped다. 별도 Postrelease 통과는 테스트 DB에 기존 SQL 후보를 적용한 결과이며 운영 SQL 적용이 아니다.
+- [배포] Vercel Production `dpl_9ZJFUHg3LX2vGtEkeaF5LFoNVJmm`가 **11:37:37.842 KST READY**. 운영 URL은 https://wiki-dusky-one.vercel.app/ 이며 `wiki-yu-hshs-projects.vercel.app`, `wiki-git-main-yu-hshs-projects.vercel.app`까지 세 alias 모두 새 배포를 가리킨다.
+- [운영 확인] 로그인된 Chrome에서 HOME의 실제 보상 진행도→정확한 업적 포커스, 본인 보유 프레임의 미리보기·장착 버튼·로비/랭킹 예시, 공개 랭킹 카드, PLAY 및 `/ranking`·`/play` 새로고침을 확인했다. 장착 쓰기·경기 생성·XP 생성은 하지 않았다. 로드 번들 `/assets/index-BG4wgpyy.js`, 관찰 콘솔 warning/error 0건, 기본 폭 1900/1900px. 390px 요청은 실제 500px로 제한되어 프로필 **500/500px**만 운영 실측이며 320/390px 통과로 확대하지 않는다.
+- [로그·범위] 새 배포의 Vercel error/fatal 필터 **11:31:58.703–11:46:58.703 KST**에 일치 로그가 없었다. 정적 프런트의 제한된 조회이며 운영 DB 로그는 조회하지 않았다. 운영 DB·Edge·환경 변경 0건, 별도 SQL 후보 미적용, S5 지급은 `awaiting_policy` 유지.
+- [복구·기록] 직전 READY `dpl_6VDLd7iQUxjxn75Ap4XFfK3xMc7m` / main `9acce1c0fd33bb130317ba9901661fdec7e77889`를 복구 후보로 보존했다. 복구는 실행하지 않았다. 후속 문서는 자동 배포가 차단된 기존 PR 브랜치에 보존하여 문서용 추가 main 배포를 만들지 않는다.
+
+**아래 PR #72 배포 전 준비 항목과 PR #71 항목은 과거 이력이다. 현재 운영 상태는 위 기록을 따른다.** 기존 본문·역사적 §3 push 표는 그대로 보존한다.
+
+---
+
 # 현재 상태 — 운영 후속 키온 배치·재경기 목표 수정 준비
 
 갱신 2026-11-29 KST. 기준 커밋 `b433100d68a24d055ae1908bb135f81a9ffe8cc8`은 PR #72 첫 검증 소스이며, 실제 운영 main은 `2eb9be429ed267c3555c46bd0838aba84ba25858`이다. 새 사용자 제보에 따라 `codex/wiki-race-postrelease-feedback-20261129`에서 수정 후보를 준비한다. 이번 후보의 main 반영·운영 DB·Edge·환경 변경은 실행하지 않았다.

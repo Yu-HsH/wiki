@@ -1,0 +1,231 @@
+{
+  "recordType": "wiki-race-pr74-production-release",
+  "recordedDateKst": "2026-11-30",
+  "finalObservedAtKst": "2026-11-30T11:46:58+09:00",
+  "status": "completed",
+  "authorization": {
+    "userInstruction": "확인하고 검토,병합배포하자",
+    "scope": "PR #74 final review, main merge and frontend production deployment"
+  },
+  "source": {
+    "repository": "Yu-HsH/wiki",
+    "pullRequest": 74,
+    "pullRequestUrl": "https://github.com/Yu-HsH/wiki/pull/74",
+    "reviewedHead": "8a26e0cf9c51595254dd8f7adc39b2ac0e10b54e",
+    "mergedMain": "7b94095ac7d8ae9e40e08bfd2e67efc7f178a39f",
+    "sourceTree": "73eecfd66e801555396b3e95558296bed9546b92",
+    "mergedTree": "73eecfd66e801555396b3e95558296bed9546b92",
+    "treesMatch": true,
+    "mergeMethod": "GitHub merge API",
+    "mergedAtKst": "2026-11-30T11:37:26+09:00",
+    "finalPullRequestState": "closed",
+    "finalMerged": true,
+    "finalMain": "7b94095ac7d8ae9e40e08bfd2e67efc7f178a39f"
+  },
+  "deployment": {
+    "provider": "Vercel",
+    "target": "production",
+    "status": "READY",
+    "projectName": "wiki",
+    "projectId": "prj_bmRdtuQ8meNKkKiYNJjqnGYg8eQS",
+    "teamId": "team_ibaAj9uLxTfdfrMcfxfrmOrf",
+    "id": "dpl_9ZJFUHg3LX2vGtEkeaF5LFoNVJmm",
+    "gitSourceCommit": "7b94095ac7d8ae9e40e08bfd2e67efc7f178a39f",
+    "url": "https://wiki-4e9jqxg3l-yu-hshs-projects.vercel.app/",
+    "createdAtEpochMs": 1796006249131,
+    "createdAtKst": "2026-11-30T11:37:29.131+09:00",
+    "readyAtEpochMs": 1796006257842,
+    "readyAtKst": "2026-11-30T11:37:37.842+09:00",
+    "verifiedProductionAliases": [
+      "wiki-dusky-one.vercel.app",
+      "wiki-yu-hshs-projects.vercel.app",
+      "wiki-git-main-yu-hshs-projects.vercel.app"
+    ]
+  },
+  "preReleaseValidation": {
+    "dateKst": "2026-11-30",
+    "sourceCommit": "8a26e0cf9c51595254dd8f7adc39b2ac0e10b54e",
+    "passedWorkflowCount": 6,
+    "workflows": [
+      {
+        "id": 46338612649,
+        "name": "Frontend PR checks",
+        "conclusion": "success",
+        "url": "https://github.com/Yu-HsH/wiki/actions/runs/46338612649"
+      },
+      {
+        "id": 46338612595,
+        "name": "Kion integrated release gate",
+        "conclusion": "success",
+        "url": "https://github.com/Yu-HsH/wiki/actions/runs/46338612595"
+      },
+      {
+        "id": 46338612611,
+        "name": "Kion lobby PR-3 checks",
+        "conclusion": "success",
+        "url": "https://github.com/Yu-HsH/wiki/actions/runs/46338612611"
+      },
+      {
+        "id": 46338612589,
+        "name": "Kion emotes responsive browser QA",
+        "conclusion": "success",
+        "url": "https://github.com/Yu-HsH/wiki/actions/runs/46338612589"
+      },
+      {
+        "id": 46338612651,
+        "name": "S5 group and duel v4 isolated Docker gate",
+        "conclusion": "success",
+        "url": "https://github.com/Yu-HsH/wiki/actions/runs/46338612651"
+      },
+      {
+        "id": 46338612780,
+        "name": "Postrelease rematch target isolated verification",
+        "conclusion": "success",
+        "url": "https://github.com/Yu-HsH/wiki/actions/runs/46338612780"
+      },
+      {
+        "id": 46338612597,
+        "name": "S5 sustained play and migration rehearsal",
+        "conclusion": "skipped",
+        "url": "https://github.com/Yu-HsH/wiki/actions/runs/46338612597"
+      }
+    ],
+    "frontend": {
+      "tests": 977,
+      "passed": 977,
+      "build": "passed"
+    },
+    "baselineS5Docker": {
+      "databaseScope": "Existing migrations in disposable local Supabase; separate rematch SQL candidate not required for this baseline result",
+      "pgTapFiles": 41,
+      "pgTapTests": 1729,
+      "pgTapResult": "passed",
+      "browserCasesPassed": [
+        "Actual duel v4 ink attack and parry",
+        "Duel v4 normal finish, XP, F5 and rematch",
+        "S5 3-, 4- and 8-player scenarios",
+        "S5 recovery"
+      ]
+    },
+    "postreleaseRematchGate": {
+      "result": "passed",
+      "databaseScope": "Existing separate candidate.sql applied only to disposable test database",
+      "productionSqlApplied": false,
+      "scope": "Result, rematch, target reselection and restart"
+    },
+    "sustainedRehearsal": {
+      "conclusion": "skipped",
+      "includedInPassCount": false
+    },
+    "ciSelectorCorrection": {
+      "commit": "8a26e0cf9c51595254dd8f7adc39b2ac0e10b54e",
+      "path": "scripts/verify-s5-duel-v4-browser-ci.mjs",
+      "oldButtonName": "사용",
+      "newButtonName": "사용하기",
+      "panelName": "아이템 사용",
+      "checksRetained": [
+        "Ink attack",
+        "Parry",
+        "Finish",
+        "Rematch"
+      ]
+    }
+  },
+  "productionBrowserSmoke": {
+    "browser": "Signed-in Chrome",
+    "origin": "https://wiki-dusky-one.vercel.app",
+    "loadedScript": "/assets/index-BG4wgpyy.js",
+    "observations": [
+      "HOME shows actual next reward and progress",
+      "Reward link opens /achievements?goal=daily_participation",
+      "Active element is ARTICLE#achievement-daily_participation",
+      "Owned-frame preview shows explicit equip CTA and lobby/ranking examples",
+      "Actual equipped frame remains unchanged during preview",
+      "Ranking shows current title/frame and level after public card RPC load",
+      "PLAY mode hints render",
+      "/ranking reload passes",
+      "/play reload passes"
+    ],
+    "console": {
+      "warningMessages": [],
+      "errorMessages": [],
+      "scope": "Observed smoke checks including final capture"
+    },
+    "defaultViewport": {
+      "width": 1900,
+      "documentScrollWidth": 1900,
+      "documentClientHeight": 900
+    },
+    "narrowProfile": {
+      "requestedWidth": 390,
+      "actualWidth": 500,
+      "documentClientWidth": 500,
+      "documentScrollWidth": 500,
+      "requestClamped": true,
+      "provesProduction320or390": false
+    },
+    "equipmentWritesPerformed": false,
+    "newGamesCreated": false,
+    "gameplayPerformed": false,
+    "xpGenerated": false
+  },
+  "observability": {
+    "finalObservedAtKst": "2026-11-30T11:46:58+09:00",
+    "provider": "Vercel",
+    "deploymentId": "dpl_9ZJFUHg3LX2vGtEkeaF5LFoNVJmm",
+    "target": "production",
+    "levels": [
+      "error",
+      "fatal"
+    ],
+    "windowStartKst": "2026-11-30T11:31:58.703+09:00",
+    "windowEndKst": "2026-11-30T11:46:58.703+09:00",
+    "response": "No logs found for the specified criteria",
+    "matchingLogEntries": 0,
+    "productionSupabaseLogsQueried": false,
+    "limits": "Static Vite deployment filter only; not comprehensive browser or database monitoring and not proof of long-term error absence"
+  },
+  "scope": {
+    "productionDatabaseChanges": 0,
+    "productionMigrationsApplied": 0,
+    "productionEdgeDeployments": 0,
+    "productionEnvironmentChanges": 0,
+    "s5AwardsStatus": "awaiting_policy",
+    "crossTabOrOtherUserRealtimeSubscriptionAdded": false
+  },
+  "rollbackCandidate": {
+    "deploymentId": "dpl_6VDLd7iQUxjxn75Ap4XFfK3xMc7m",
+    "sourceCommit": "9acce1c0fd33bb130317ba9901661fdec7e77889",
+    "url": "https://wiki-jpoy9gv7k-yu-hshs-projects.vercel.app/",
+    "stateObservedBeforeRelease": "READY",
+    "rollbackPerformed": false
+  },
+  "artifacts": {
+    "report": "docs/ops/PR74-PRODUCTION-RELEASE-2026-11-30.md",
+    "priorControlledQa": "docs/qa/REWARD-DISCOVERY-IDENTITY-2026-11-30.md",
+    "productionHomeScreenshot": {
+      "path": "docs/ops/pr74-production-2026-11-30/home-reward-live.jpg",
+      "kind": "Actual production screenshot; original JPEG",
+      "width": 1900,
+      "height": 891,
+      "bytes": 70950,
+      "sha256": "7eeb1545748cb60d82ac0441813ea8a74bbb9d3db18dea9d4ac090abef771925"
+    }
+  },
+  "recordPublication": {
+    "baseCommit": "7b94095ac7d8ae9e40e08bfd2e67efc7f178a39f",
+    "branch": "codex/reward-discovery-identity-20261130",
+    "branchGitAutomaticDeploymentDisabled": true,
+    "additionalMainUpdateForDocumentation": false,
+    "historicalCurrentContentPreserved": true,
+    "historicalSection3PushTableChanged": false,
+    "agentsChanged": false
+  },
+  "limitations": [
+    "Production smoke does not include live equipment writes, games or XP generation",
+    "Production 320px/390px was not observed; requested 390px was clamped to actual 500px",
+    "Earlier controlled fixture and CI viewport evidence remains distinct from production smoke",
+    "Postrelease candidate SQL was exercised only in disposable tests and was not deployed to production",
+    "Sustained rehearsal was skipped for this run"
+  ]
+}
