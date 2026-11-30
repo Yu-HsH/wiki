@@ -24,13 +24,14 @@ export function ItemRoomRoster({ mode, players, user, maxPlayers, emotes }) {
     const tags = <>{player.host && <HostTag />}{isMe && <MeTag />}</>;
     const card = mergeRewardSlots(buildProfileCard({
       userId: player.userId, nickname: isMe ? user.displayName || player.name : player.name,
+      level: cards[player.userId]?.level ?? null,
       legacyImageUrl: isMe ? user.photoURL : undefined, source: "snapshot",
     }), cards[player.userId]);
     return <li key={player.key} className={[
       duel ? "wr-duel-player" : "wr-roster-row", isMe && "wr-is-me", player.ready && "is-ready",
     ].filter(Boolean).join(" ")}>
       {duel && <span className="wr-duel-player-tags">{tags}</span>}
-      <ProfileCard card={card} size={duel ? "lg" : "sm"} density={DENSITY.FULL}
+      <ProfileCard card={card} size={duel ? "lg" : "md"} density={DENSITY.FULL} surface="lobby"
         nameFallback={NAME_FALLBACK.PARTICIPANT} interactive={Boolean(player.userId)}
         onClick={player.userId ? () => setProfileId(player.userId) : undefined}
         className={duel ? "wr-name-btn wr65-duel-profile pcard--stacked" : undefined}

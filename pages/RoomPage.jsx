@@ -568,6 +568,7 @@ export default function RoomPage() {
       buildProfileCard({
         userId: player.user_id,
         nickname: player.nickname_snapshot,
+        level: rewardCards[player.user_id]?.level ?? null,
         legacyImageUrl: player.profile_image_snapshot,
         source: "snapshot",
       }),
@@ -584,6 +585,7 @@ export default function RoomPage() {
           card={card}
           size="lg"
           density={DENSITY.FULL}
+          surface="lobby"
           nameFallback={NAME_FALLBACK.PARTICIPANT}
           interactive
           onClick={() => handlePlayerClick(player.user_id)}

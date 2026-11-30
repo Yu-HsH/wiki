@@ -8,6 +8,7 @@ import { PROFILE_CARD_SLOTS, MATCH_EXPRESSION_SLOTS, equippedAt } from "../utils
 import { REWARD_KIND_LABELS, buildAchievementScreen } from "../utils/achievementDisplay.js";
 import { finishTier, frameTier, pathColor } from "../utils/rewardTokens.js";
 import { rewardPresentation, earnedRewardRefs, completionDecoration, filterOwnedRewards } from "../utils/achievementDecoration.js";
+import { resolveOwnedRewardTarget, rewardProfilePath } from "../utils/rewardNavigation.js";
 
 /** Pure specimen. Accept only RewardRefs already visible to this viewer; no reads/writes. */
 export default function AchievementRewardPreview({ reward, ownedIds = null, acquired = false, equippedId = null }) {
@@ -44,15 +45,19 @@ export function ProfileRewardEditorPreview({ card, owned = [], goals = [], match
 }
 
 export function RewardEditorView({
-  card, owned, goals, loading = false, matchExpression, matchStatus,
+  card, owned = [], goals = [], loading = false, matchExpression = {}, matchStatus,
   pending = null, error = "", feedback = "", onAction, onRetry, onRetryRead, preview = false,
-  previewAnchors, initialOpenSlot = null, previewCardWidth = null,
+  previewAnchors, initialOpenSlot = null, previewCardWidth = null, rewardTarget = null,
 }) {
-  const [openKey, setOpenKey] = useState(() => preview && initialOpenSlot === "title" ? "title" : null);
-  const [collectionKind, setCollectionKind] = useState("all");
+  const target = resolveOwnedRewardTarget(preview ? null : rewardTarget, owned, { loading });
+  const initialReward = target.status === "ready" ? target.reward : null;
+  const [openKey, setOpenKey] = useState(() => preview && initialOpenSlot === "title" ? "title" : initialReward?.kind ?? null);
+  const [collectionKind, setCollectionKind] = useState(() => initialReward?.kind ?? "all");
   const [collectionQuery, setCollectionQuery] = useState("");
   const [collectionStatus, setCollectionStatus] = useState("all");
-  const [specimenId, setSpecimenId] = useState(null);
+  const [specimenId, setSpecimenId] = useState(() => initialReward?.rewardId ?? null);
+  const editorRef = useRef(null);
+  const appliedTarget = useRef(null);
   const specimenRef = useRef(null);
   const specimenTrigger = useRef(null);
   const prefix = useId();
@@ -66,12 +71,39 @@ export function RewardEditorView({
     query: preview ? "" : collectionQuery, status: preview ? "all" : collectionStatus, equippedIds });
   const visibleCardRows = cardRows.filter(row => preview || collectionKind === "all" || collectionKind === row.slot);
   const visibleMatchRows = matchRows.filter(row => preview || collectionKind === "all" || collectionKind === row.slot);
-  const specimen = !preview ? owned.find(reward => reward.rewardId === specimenId && !reward.retired) : null;
+  const specimen = !preview && !loading ? owned.find(reward => reward.rewardId === specimenId && !reward.retired) : null;
+  const specimenRow = specimen ? allRows.find(row => row.slot === specimen.kind) : null;
+  const specimenEquipped = Boolean(specimen && specimenRow?.current?.rewardId === specimen.rewardId);
+  const specimenUnavailable = loading || !specimenRow || (MATCH_EXPRESSION_SLOTS.some(row => row.slot === specimen?.kind) && matchStatus !== "ready");
+  const specimenSaving = pending?.type === "equip" && pending.rewardId === specimen?.rewardId;
   const collectionOnly = owned.filter(reward => ["path_effect", "spectator_emoji"].includes(reward.kind));
   const ownedIds = new Set(owned.map(reward => reward.rewardId));
   useEffect(() => { if (feedback) feedbackRef.current?.focus(); }, [feedback]);
   useEffect(() => { if (error) errorRef.current?.focus(); }, [error]);
-  useEffect(() => { if (specimen) specimenRef.current?.focus(); }, [specimenId]);
+  useEffect(() => { if (specimen) specimenRef.current?.focus(); }, [specimen?.rewardId]);
+  useEffect(() => {
+    if (preview || pending || target.status === "loading") return;
+    const key = JSON.stringify([card?.userId, rewardTarget?.requested, rewardTarget?.id, target.status]);
+    if (appliedTarget.current === key) return;
+    appliedTarget.current = key;
+    if (target.status !== "ready") {
+      setSpecimenId(null);
+      return;
+    }
+    setCollectionKind(target.reward.kind);
+    setCollectionQuery("");
+    setCollectionStatus("all");
+    setOpenKey(target.reward.kind);
+    setSpecimenId(target.reward.rewardId);
+    if (editorRef.current) editorRef.current.open = true;
+  }, [card?.userId, rewardTarget?.requested, rewardTarget?.id, target.status, target.reward?.rewardId, target.reward?.kind, pending, preview]);
+
+  const closeSpecimen = () => {
+    setSpecimenId(null);
+    const trigger = specimenTrigger.current?.isConnected ? specimenTrigger.current
+      : editorRef.current?.querySelector('.preward-toggle[aria-expanded="true"]');
+    trigger?.focus();
+  };
 
   const renderRow = row => {
     const { current } = row;
@@ -129,10 +161,28 @@ export function RewardEditorView({
     </li>;
   };
 
-  return <details className="preward" open>
+  return <details ref={editorRef} className="preward" open>
     <summary className="preward-summary">수집 보상 · 프로필 꾸미기</summary>
     <p className="preward-guide">{preview ? "연습용 미리보기입니다. 실제 보유·장착·업적 기록은 바뀌지 않습니다." : "보유한 보상을 선택해 장착하세요. 저장되면 프로필에서 바로 확인할 수 있어요."}</p>
     {!preview && <p className="preward-guide"><Link to="/achievements">발견 도감에서 다음 보상 살펴보기 →</Link></p>}
+    {!preview && target.status === "loading" && <p className="preward-target-notice" role="status">선택한 보상이 내 보유 목록에 있는지 확인하고 있어요.</p>}
+    {!preview && target.status === "unavailable" && <p className="preward-target-notice" role="status">이 계정에서 장착 가능한 보상을 찾지 못했어요. 아래 보유 목록에서 선택하거나 발견 도감에서 획득 조건을 확인해 주세요.</p>}
+    {!preview && target.status === "collection" && <section className="preward-target-notice" aria-label="선택한 수집 보상"><p role="status">이 보상은 수집 전용이에요. 장착 효과 없이 보유 기록으로 남아요.</p><AchievementRewardPreview reward={target.reward} ownedIds={ownedIds} /></section>}
+    {specimen && <section ref={specimenRef} tabIndex={-1} className="preward-tryon" aria-label="장착 전 꾸미기 미리보기">
+      <header><div><small>{specimenEquipped ? "서버에서 확인한 현재 장착" : "장착 전 미리보기 · 현재 프로필은 그대로"}</small><h3>{specimen.displayName}</h3></div><button type="button" className="preward-specimen-close"
+        onClick={closeSpecimen}>미리보기 닫기</button></header>
+      <p>{rewardPresentation(specimen, { ownedIds, equippedId: specimenRow?.current?.rewardId }).description}</p>
+      <div className="preward-tryon-actions">
+        <button type="button" className="app-btn app-btn-primary preward-equip-specimen"
+          disabled={Boolean(pending) || specimenEquipped || specimenUnavailable || !onAction}
+          aria-label={`${specimen.displayName} ${specimenEquipped ? "장착 중" : "장착하기"}`}
+          onClick={() => onAction?.({ type: "equip", slot: specimen.kind, rewardId: specimen.rewardId })}>
+          {specimenSaving ? "저장 중 · 서버 확인 대기" : specimenEquipped ? "✓ 장착 중" : "이 보상 장착하기"}
+        </button>
+        <small>{specimenEquipped ? "저장된 모습이 프로필에 반영됐어요." : specimenUnavailable ? "장착 상태를 확인하면 선택할 수 있어요." : "장착하기를 누르고 저장이 완료되면 적용돼요."}</small>
+      </div>
+      <RewardTryOn card={card} reward={specimen} previewCardWidth={previewCardWidth} />
+    </section>}
     {!preview && !loading && <section className="preward-browser" aria-label="보유 꾸미기 찾기">
       <div className="preward-browser-head"><strong>내 꾸미기 골라보기</strong><span>아이콘부터 경기 표현까지, 보유한 꾸미기를 찾아요.</span></div>
       <label htmlFor={`${prefix}-search`}>보유 보상 이름으로 찾기</label>
@@ -151,13 +201,6 @@ export function RewardEditorView({
       <p className="preward-browser-count" role="status">{matching.filter(reward => allRows.some(row => row.slot === reward.kind)).length}개 표시 · 전체 보유 목록 안에서 찾습니다.</p>
       {(collectionQuery || collectionKind !== "all" || collectionStatus !== "all") && <button type="button" className="preward-search-reset" disabled={Boolean(pending)}
         onClick={() => { setCollectionQuery(""); setCollectionKind("all"); setCollectionStatus("all"); setSpecimenId(null); }}>찾기 조건 초기화</button>}
-    </section>}
-    {specimen && <section ref={specimenRef} tabIndex={-1} className="preward-tryon" aria-label="장착 전 꾸미기 미리보기">
-      <header><div><small>장착 전 미리보기 · 현재 프로필은 그대로</small><h3>{specimen.displayName}</h3></div><button type="button" className="preward-specimen-close"
-        onClick={() => { setSpecimenId(null); specimenTrigger.current?.focus(); }}>미리보기 닫기</button></header>
-      <RewardTryOn card={card} reward={specimen} previewCardWidth={previewCardWidth} />
-      <p>{rewardPresentation(specimen, { ownedIds, equippedId: allRows.find(row => row.slot === specimen.kind)?.current?.rewardId }).description}</p>
-      <small>목록에서 해당 보상을 선택하면 실제 프로필에 장착할 수 있어요.</small>
     </section>}
     {loading ? <p className="preward-muted" role="status">보유 보상을 불러오는 중…</p> : <>
       <ul className="preward-rows">{visibleCardRows.map(renderRow)}</ul>
@@ -183,12 +226,18 @@ export function RewardEditorView({
 function RewardTryOn({ card, reward, previewCardWidth }) {
   const definition = PROFILE_CARD_SLOTS.find(slot => slot.slot === reward.kind);
   if (definition) {
+    const previewCard = { ...card, [definition.cardKey]: reward };
     const representative = Number.isFinite(previewCardWidth) && previewCardWidth > 0;
-    const specimen = <ProfileCard card={{ ...card, [definition.cardKey]: reward }} size="xl" density="full"
+    const specimen = <ProfileCard card={previewCard} size="xl" density="full"
       className={representative ? "pcard--stacked" : ""} />;
-    return representative
+    return <>{representative
       ? <div className="preward-profile-specimen" style={{ width: previewCardWidth }}>{specimen}</div>
-      : specimen;
+      : specimen}
+      <div className="preward-public-previews" aria-label="장착하면 다른 화면에 보이는 모습">
+        <div><strong>로비에서</strong><ProfileCard card={previewCard} size="md" surface="lobby" /></div>
+        <div><strong>랭킹에서</strong><ProfileCard card={previewCard} size="md" surface="ranking" /></div>
+      </div>
+    </>;
   }
   if (reward.kind === "finish_effect") return <div className="preward-finish-specimen"><FinishEffect effect={reward} /><span>실제 완주 효과 표시 · 싱글 / 1:1 승자</span></div>;
   const color = reward.kind === "path_color" ? pathColor(reward) : null;
@@ -196,14 +245,27 @@ function RewardTryOn({ card, reward, previewCardWidth }) {
   return <p>이 보상은 목록에서 획득 기록을 확인할 수 있어요.</p>;
 }
 
-export function AchievementCard({ card, ownedIds, earnedRefs = [] }) {
+/** Small, static kind specimen; never looks up a reward or manufactures ownership. */
+export function RewardThumbnail({ reward }) {
+  if (!reward) return null;
+  const definition = PROFILE_CARD_SLOTS.find(slot => slot.slot === reward.kind);
+  if (reward.kind === "profile_icon") return <ProfileAvatar card={{ nickname: "탐험가", icon: reward }} size="sm" />;
+  if (reward.kind === "title") return <span className="album-thumbnail-title">칭호</span>;
+  if (definition) return <ProfileCard card={{ nickname: "탐험가", [definition.cardKey]: reward }} size="sm" density="full" />;
+  if (reward.kind === "finish_effect") return <RewardArtSwatch kind="finish_effect" reward={reward}><span className={`preward-preview preward-preview--${finishTier(reward) || "default"}`}>✦</span></RewardArtSwatch>;
+  const color = reward.kind === "path_color" ? pathColor(reward) : null;
+  if (color) return <span className="preward-swatch" style={{ borderColor: color }} />;
+  return <span className="album-thumbnail-record">◇</span>;
+}
+
+export function AchievementCard({ card, ownedIds, earnedRefs = [], articleId }) {
   const [expanded, setExpanded] = useState(false);
   const detailsId = useId();
   const stamp = completionDecoration(card);
   const hasDetails = card.tierCount > 1 || card.earned.length > 0 || card.nextRewardRefs.length > 0 || earnedRefs.length > 0;
   const state = card.complete ? "complete" : card.unlockedTier > 0 ? "tier" : card.progress?.current > 0 ? "progress" : "waiting";
   return (
-    <article data-state={state} className={`ach-card${card.hidden ? " ach-card--hidden" : ""}${card.complete ? " ach-card--complete" : ""}`}>
+    <article id={articleId} tabIndex={articleId ? -1 : undefined} data-state={state} className={`ach-card${card.hidden ? " ach-card--hidden" : ""}${card.complete ? " ach-card--complete" : ""}`}>
       <span className="ach-card-state">{({complete:"✓ 달성 · 기록 완료",tier:"단계 완료 · 다음 기록으로",progress:"탐험 중 · 기록 진행",waiting:"미달성 · 기록을 기다려요"})[state]}</span>
       <div className="ach-card-head">
         <span className="ach-card-name">
@@ -234,7 +296,10 @@ export function AchievementCard({ card, ownedIds, earnedRefs = [] }) {
       {card.next ? (
         <div className="ach-next">
           다음 보상{card.next.tierLabel ? ` (${card.next.tierLabel})` : ""}: +{card.next.xp.toLocaleString("ko-KR")} XP
-          {card.next.rewards.length > 0 && <p className="album-next-summary">{card.next.rewards.join(" · ")}</p>}
+          {card.nextRewardRefs.length > 0 ? <div className="album-next-rewards" aria-label="다음 단계에서 받는 보상">{card.nextRewardRefs.map(reward => <div className="album-next-reward" key={reward.rewardId}>
+            <span className="album-next-thumbnail" aria-hidden="true"><RewardThumbnail reward={reward} /></span>
+            <span><small>{REWARD_KIND_LABELS[reward.kind] || "보상"}</small><strong>{reward.displayName}</strong></span>
+          </div>)}</div> : card.next.rewards.length > 0 && <p className="album-next-summary">{card.next.rewards.join(" · ")}</p>}
           {card.next.rewards.length === 0 && <small className="album-xp-only">이 단계는 XP 보상으로 기록됩니다.</small>}
         </div>
       ) : (
@@ -272,6 +337,24 @@ export function AchievementAlbumPreview({ response, ownedIds = null }) {
 }
 
 // Presentation only. ResultAchievements owns reveal order and seen processing.
+function EarnedRewardSpecimens({ rewards = [], preview }) {
+  const refs = rewards.filter(reward => reward?.rewardId);
+  if (refs.length === 0) return null;
+  const renderReward = reward => <div className="wr-earned-reward" key={reward.rewardId}>
+    <AchievementRewardPreview reward={reward} ownedIds={null} acquired />
+    {!preview && !reward.retired && <Link className="wr-reward-profile-link" to={rewardProfilePath(reward.rewardId)}
+      aria-label={`${reward.displayName} ${rewardPresentation(reward).equipSupported ? "장착 전 미리보기" : "보유 기록 확인"}`}>
+      {rewardPresentation(reward).equipSupported ? "이 보상 써보기 →" : "보유 기록에서 보기 →"}
+    </Link>}
+  </div>;
+  return <div className="wr-earned-specimens">
+    <div className="wr-earned-featured" aria-label="이번에 얻은 보상 미리보기">{renderReward(refs[0])}</div>
+    {refs.length > 1 && <details className="wr-earned-rewards"><summary>함께 얻은 보상 {refs.length - 1}개 더 보기</summary>
+      {refs.slice(1).map(renderReward)}
+    </details>}
+  </div>;
+}
+
 export function SingleAchievementCardView({ item, preview = false }) {
   return <article className={`ach-reveal-card wr-single-achievement${item.hidden ? " ach-reveal-card--hidden" : ""}`}>
     <div className="wr-single-achievement-medal" aria-hidden="true">
@@ -284,13 +367,10 @@ export function SingleAchievementCardView({ item, preview = false }) {
       <h3 className="ach-reveal-name">{item.name}{item.tierLabel && <span className="ach-tier"> {item.tierLabel}</span>}</h3>
       {item.condition && <p className="ach-reveal-condition">{item.condition}</p>}
       <span className="album-reveal-stamp">✓ 발견 기록 완료</span>
-      {item.rewards.length > 0 && <div className="ach-reveal-rewards">
+      {(item.rewards.length > 0 || item.rewardRefs?.length > 0) && <div className="ach-reveal-rewards">
         <strong>이번 해금 보상</strong>
         <ul className="wr-single-reward-chips">{item.rewards.map((reward, index) => <li key={index}>{reward}</li>)}</ul>
-        {item.rewardRefs?.length > 0 && <details className="wr-earned-rewards"><summary>보상 미리보기과 장착 위치 보기</summary>
-          {item.rewardRefs.map(reward => <AchievementRewardPreview key={reward.rewardId} reward={reward} ownedIds={null} acquired />)}
-        </details>}
-        {!preview && <Link className="wr-reward-profile-link" to="/profile">프로필에서 보유·장착 확인 →</Link>}
+        <EarnedRewardSpecimens rewards={item.rewardRefs} preview={preview} />
       </div>}
     </div>
   </article>;
@@ -313,12 +393,9 @@ export function ResultAchievementCards({ items, total, tone, presentation, reduc
         <div className="ach-reveal-head"><span className="ach-reveal-tag">{item.hidden ? `히든 업적${item.kindLabel ? ` · ${item.kindLabel}` : ""}` : "업적 달성"}</span>{item.xp > 0 && <span className="ach-reveal-xp">+{item.xp.toLocaleString("ko-KR")} XP</span>}</div>
         <div className="ach-reveal-name">{item.name}{item.tierLabel && <span className="ach-tier"> {item.tierLabel}</span>}</div>
         {item.condition && <div className="ach-reveal-condition">{item.condition}</div>}
-        {item.rewards.length > 0 && <div className="ach-reveal-rewards">
+        {(item.rewards.length > 0 || item.rewardRefs?.length > 0) && <div className="ach-reveal-rewards">
           <strong>이번 해금 보상</strong><div>{item.rewards.join(" · ")}</div>
-          {item.rewardRefs?.length > 0 && <details className="wr-earned-rewards"><summary>보상 미리보기과 장착 위치 보기</summary>
-            {item.rewardRefs.map(reward => <AchievementRewardPreview key={reward.rewardId} reward={reward} ownedIds={null} acquired />)}
-          </details>}
-          {!preview && <Link className="wr-reward-profile-link" to="/profile">프로필에서 보유·장착 확인 →</Link>}
+          <EarnedRewardSpecimens rewards={item.rewardRefs} preview={preview} />
         </div>}
       </div>
     )}

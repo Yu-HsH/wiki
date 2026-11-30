@@ -1,0 +1,22 @@
+.wr-next-reward {min-width:0;margin-top:20px;padding-top:20px;border-top:1px solid var(--wr-frame,#d9dfcf);display:grid;gap:12px;color:var(--wr-ink,#263e31)}
+.wr-next-reward-heading {display:grid;gap:6px}
+.wr-next-reward .wr-next-reward-kicker {margin:0;color:var(--wr-ink-2,#52614d);font-size:12px;letter-spacing:.07em}
+.wr-next-reward h3 {margin:0;font-size:17px;line-height:1.5}
+.wr-next-reward-specimen {min-width:0;display:grid;gap:6px;padding:14px;background:var(--wr-paper-2,#f1f3e7);border-radius:12px}
+.wr-next-reward-specimen .pcard {max-width:100%;min-width:0}
+.wr-next-reward-preview-label {font-size:12px;color:var(--wr-ink-2,#52614d)}
+.wr-next-reward-name {min-width:0;display:grid;gap:4px}
+.wr-next-reward-name>span {font-size:12px;color:var(--wr-ink-2,#52614d)}
+.wr-next-reward-name>strong {font-size:16px;overflow-wrap:anywhere}
+.wr-next-reward .wr-next-reward-condition,.wr-next-reward .wr-next-reward-note {font-size:14px;line-height:1.7;margin:0;overflow-wrap:anywhere;color:var(--wr-ink-2,#52614d)}
+.wr-next-reward-progress {display:grid;gap:8px}
+.wr-next-reward-progress>div {display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px 12px;font-size:13px;font-variant-numeric:tabular-nums}
+.wr-next-reward-progress progress {display:block;width:100%;height:8px;border:0;border-radius:20px;overflow:hidden;accent-color:var(--wr-forest,#315b42);background:#dfe6d7}
+.wr-next-reward-progress progress::-webkit-progress-bar {background:#dfe6d7;border-radius:20px}
+.wr-next-reward-progress progress::-webkit-progress-value {background:var(--wr-forest,#315b42);border-radius:20px}
+.wr-next-reward-progress progress::-moz-progress-bar {background:var(--wr-forest,#315b42);border-radius:20px}
+.wr-next-reward .wr-next-reward-action {width:fit-content;max-width:100%;min-height:44px;font-size:14px;white-space:normal;text-align:center;text-decoration:none}
+.wr-next-reward-retry {min-height:44px;padding:6px 10px;border:0;background:transparent;color:inherit;text-decoration:underline;font:inherit;cursor:pointer}
+.ach-card[id^="achievement-"] {min-width:0;scroll-margin-block:100px}
+.ach-card[id^="achievement-"]:focus {outline:3px solid var(--wr-forest,#315b42);outline-offset:5px;border-radius:12px}
+@media(max-width:420px) {.wr-next-reward-specimen {padding:12px}.wr-next-reward-specimen .pcard-name-row {flex-wrap:wrap}}

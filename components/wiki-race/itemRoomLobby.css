@@ -60,3 +60,29 @@
   .item-room-duel .item-room-kion-slot { min-height: 116px; }
   .item-room-duel .s5-kion-reaction .wr-kion-sticker { --wr-kion-size: 96px !important; }
 }
+
+@media (max-width: 480px) {
+  /* The participant identity keeps the full row even beside a large reaction.
+   * Each sender still owns a separate Kion cell below their own profile. */
+  .wr-page .wr-room--group .item-room-party .wr-roster-row:has(> .pcard.pcard--surface-lobby) {
+    grid-template-columns: minmax(0, 1fr) 92px;
+    grid-template-areas: "profile profile" "status emote";
+    gap: 8px;
+    padding: 8px;
+  }
+
+  .wr-page .wr-room--duel .item-room-duel .wr-duel-player:has(> .pcard.pcard--surface-lobby) {
+    grid-template-columns: minmax(0, 1fr) 112px;
+    grid-template-areas: "tags tags" "profile profile" "status emote";
+    gap: 8px;
+    padding: 10px;
+  }
+
+  .wr-page :is(.wr-room--group, .wr-room--duel) .item-room-kion-slot {
+    grid-area: emote;
+    justify-self: end;
+    align-self: center;
+    width: 100%;
+    max-width: 112px;
+  }
+}

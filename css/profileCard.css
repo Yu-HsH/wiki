@@ -301,6 +301,299 @@
   border: 0;
 }
 
+/* Public identity is opt-in: rankings and waiting rooms show the same equipped
+ * icon, frame, title and background. Other density contracts stay unchanged. */
+.pcard:is(.pcard--surface-lobby, .pcard--surface-ranking) {
+  box-sizing: border-box;
+  max-width: 100%;
+  min-height: 60px;
+  padding: 8px 10px;
+  gap: 12px;
+  border-radius: 10px;
+  line-height: 1.4;
+  text-align: left;
+}
+
+.pcard:is(.pcard--surface-lobby, .pcard--surface-ranking) .pcard-body {
+  flex: 1 1 auto;
+  max-width: 100%;
+  gap: 4px;
+}
+
+.pcard:is(.pcard--surface-lobby, .pcard--surface-ranking) .pcard-name-row {
+  min-width: 0;
+  max-width: 100%;
+  flex-wrap: wrap;
+  gap: 3px 6px;
+}
+
+.pcard:is(.pcard--surface-lobby, .pcard--surface-ranking) .pcard-name {
+  min-width: 0;
+  max-width: 100%;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  font-size: 15px;
+  line-height: 1.4;
+  font-weight: 700;
+}
+
+.pcard:is(.pcard--surface-lobby, .pcard--surface-ranking) .pcard-level {
+  flex: none;
+  white-space: nowrap;
+  font-size: 12px;
+  line-height: 1.5;
+  opacity: 1;
+  color: var(--wr-ink-2, inherit);
+}
+
+.pcard-name-suffix {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+}
+
+.pcard-identity-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  min-width: 0;
+  max-width: 100%;
+  gap: 3px 8px;
+}
+
+.pcard:is(.pcard--surface-lobby, .pcard--surface-ranking) .pcard-title,
+.pcard .pcard-background-label {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.5;
+  opacity: 1;
+  color: var(--wr-ink-2, inherit);
+}
+
+.pcard .pcard-background-label {
+  padding: 1px 6px;
+  border: 1px solid rgba(91, 94, 137, .22);
+  border-radius: 4px;
+  background: rgba(255, 255, 255, .55);
+}
+
+.pcard:is(.pcard--surface-lobby, .pcard--surface-ranking).pcard--backed {
+  border: 1px solid rgba(100, 104, 153, .28);
+  background: linear-gradient(135deg, rgba(99, 102, 241, .12), rgba(148, 163, 184, .16));
+}
+
+/* A static fallback ring remains legible among many public cards. */
+.pcard:is(.pcard--surface-lobby, .pcard--surface-ranking) .pcard-avatar-ring::after {
+  animation: none;
+}
+
+.wr-room--duel .pcard.pcard--surface-lobby {
+  padding: 10px;
+  gap: 12px;
+}
+
+.wr-room--duel .pcard.pcard--surface-lobby.pcard--stacked .pcard-identity-meta {
+  justify-content: center;
+}
+
+.wr-room--duel .pcard.pcard--surface-lobby .pcard-name {
+  font-size: 18px;
+  line-height: 1.4;
+}
+
+.wr-room--duel .pcard.pcard--surface-lobby :is(.pcard-title, .pcard-level) {
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Reserve room for frame edges without changing READY or Kion grid cells. */
+.wr-page .wr-room--group .wr-roster .wr-roster-row > .pcard.pcard--surface-lobby {
+  padding: 8px;
+  gap: 10px;
+}
+
+.wr-page .wr-room--group .wr-roster .pcard.pcard--surface-lobby .pcard-name-row {
+  flex-wrap: wrap;
+}
+
+.wr-page .wr-room--group .wr-roster .pcard.pcard--surface-lobby .pcard-name {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.wr-ranking .pcard.pcard--surface-ranking .pcard-name {
+  -webkit-line-clamp: 2;
+}
+
+.wr-ranking .pcard.pcard--surface-ranking .pcard-title {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+@media (max-width: 760px) {
+  .wr-room--duel .pcard.pcard--surface-lobby.pcard--stacked .pcard-identity-meta {
+    justify-content: flex-start;
+  }
+
+  .wr-room--duel .pcard.pcard--surface-lobby .pcard-name {
+    font-size: 15px;
+  }
+}
+
+@media (max-width: 480px) {
+  /* A narrow participant row gives identity its own full-width area. READY and
+   * the sender's Kion occupy the following row, including eight-seat rosters. */
+  .wr-page .wr-room--group .wr-roster > .wr-roster-row:has(> .pcard.pcard--surface-lobby) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 92px;
+    grid-template-rows: auto auto;
+    grid-template-areas: "profile profile" "status emote";
+    align-items: center;
+    gap: 8px;
+    min-height: 0;
+    padding: 8px;
+  }
+
+  .wr-page .wr-room--group .wr-roster > .wr-roster-row:has(> .pcard.pcard--surface-lobby) > .pcard {
+    grid-area: profile;
+    align-self: auto;
+    width: 100%;
+  }
+
+  .wr-page .wr-room--group .wr-roster > .wr-roster-row:has(> .pcard.pcard--surface-lobby) > .wr-status {
+    grid-area: status;
+    position: static;
+    inset: auto;
+    align-self: center;
+    justify-self: start;
+  }
+
+  .wr-page .wr-room--group .wr-roster > .wr-roster-row:has(> .pcard.pcard--surface-lobby) > .wr-kion-card {
+    grid-area: emote;
+    position: static;
+    inset: auto;
+    justify-self: end;
+    align-self: center;
+    min-height: 0;
+    max-width: 100%;
+  }
+
+  .wr-page .wr-room--duel .wr-duel-players {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .wr-page .wr-room--duel .wr-duel-player:has(> .pcard.pcard--surface-lobby) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 96px;
+    grid-template-areas: "tags tags" "profile profile" "status emote";
+    align-items: center;
+    justify-items: start;
+    gap: 8px;
+    min-height: 0;
+    padding: 10px;
+  }
+
+  .wr-page .wr-room--duel .wr-duel-player:has(> .pcard.pcard--surface-lobby) > .wr-duel-player-tags {
+    grid-area: tags;
+  }
+
+  .wr-page .wr-room--duel .wr-duel-player > .pcard.pcard--surface-lobby {
+    grid-area: profile;
+    flex-direction: row;
+    width: 100%;
+    padding: 8px;
+    gap: 10px;
+  }
+
+  .wr-page .wr-room--duel .wr-duel-player:has(> .pcard.pcard--surface-lobby) > .wr-status {
+    grid-area: status;
+    justify-self: start;
+  }
+
+  .wr-page .wr-room--duel .wr-duel-player:has(> .pcard.pcard--surface-lobby) > .wr-kion-card {
+    grid-area: emote;
+    position: static;
+    inset: auto;
+    justify-self: end;
+    max-width: 100%;
+    min-height: 0;
+  }
+
+  /* Keep the title/background readable below the avatar/name pair. */
+  .wr-page .wr-room--group .wr-roster .pcard.pcard--surface-lobby {
+    display: grid;
+    grid-template-columns: 44px minmax(0, 1fr);
+    align-items: center;
+    gap: 6px 8px;
+    padding: 6px;
+  }
+
+  .wr-page .wr-room--group .pcard.pcard--surface-lobby .pcard-body {
+    display: contents;
+  }
+
+  .wr-page .wr-room--group .pcard.pcard--surface-lobby .pcard-name-row {
+    grid-column: 2;
+  }
+
+  .wr-page .wr-room--group .pcard.pcard--surface-lobby :is(.pcard-identity-meta, .pcard-extra) {
+    grid-column: 1 / -1;
+  }
+
+  .wr-page :is(.wr-room--group, .wr-room--duel) .pcard.pcard--surface-lobby .pcard-name-row {
+    min-width: 0;
+    width: 100%;
+    padding-right: 0;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+  }
+
+  .wr-page :is(.wr-room--group, .wr-room--duel) .pcard.pcard--surface-lobby .pcard-name {
+    display: -webkit-box;
+    flex: 1 0 100%;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    max-height: 2.8em;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    font-size: 15px;
+    line-height: 1.4;
+  }
+
+  .wr-page :is(.wr-room--group, .wr-room--duel) .pcard.pcard--surface-lobby :is(.pcard-title, .pcard-background-label) {
+    box-sizing: border-box;
+    max-width: 100%;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    line-height: 1.5;
+    text-align: left;
+  }
+
+  .wr-page .wr-room--duel .pcard.pcard--surface-lobby .pcard-body {
+    align-items: flex-start;
+  }
+}
+
 /* ── 프로필 꾸미기 편집 (components/ProfileRewardEditor.jsx, 트랙 17b) ── */
 
 .preward {
