@@ -1,0 +1,92 @@
+name: S5 phase2 DB contention 76-77 isolated validation
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/s5-db-contention-isolated.yml'
+      - 'supabase/migrations/20261129150457_duel_v4_rematch_target_reset.sql'
+      - 'supabase/migrations/20261201094219_s5_phase2_presence_and_state_pressure_v1.sql'
+      - 'supabase/tests/s5_phase2_db_contention.sql'
+      - 'server-proposals/s5-db-contention-20261201/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  s5-isolated-76-77:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      CI: 'true'
+      SUPABASE_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install pinned toolchain
+        run: npm ci
+      - name: Start disposable Postgres 17 and apply all 77 local migrations
+        run: npx --no-install supabase start --yes --exclude vector
+      - name: Verify 76 history parity, 77 applied, schema ACL/owner and helper isolation
+        run: |
+          docker exec -i --user postgres supabase_db_wiki-packet13-r2-clean158 \
+            psql -Xw -U postgres -d postgres -v ON_ERROR_STOP=1 <<'SQL'
+          DO $check$
+          BEGIN
+            IF (SELECT count(*) FROM supabase_migrations.schema_migrations) <> 77 THEN
+              RAISE EXCEPTION 'S5_MIGRATION_COUNT_NOT_77';
+            END IF;
+            IF md5(pg_get_functiondef(
+              'duel_v4.run_command(duel_v4.rooms,duel_v4.members,uuid,text,jsonb,timestamp with time zone)'::regprocedure
+            )) <> 'e10637379714ae762d2731aa439e033e' THEN
+              RAISE EXCEPTION 'S5_OPERATION_MIGRATION76_PARITY_MISMATCH';
+            END IF;
+            IF has_schema_privilege('ink_product_owner','public','CREATE')
+              OR has_function_privilege('authenticated',
+                   'ink_product.touch_match_presence_v1(uuid,uuid,bigint)','EXECUTE')
+              OR (SELECT pg_get_userbyid(proowner)<>'ink_product_owner'
+                  FROM pg_proc
+                  WHERE oid='public.get_group_items_product_state_before_followup(uuid,uuid,jsonb)'::regprocedure)
+            THEN
+              RAISE EXCEPTION 'S5_SECURITY_DRIFT';
+            END IF;
+          END $check$;
+          SQL
+      - name: Open isolated admission gate for fixtures only
+        run: |
+          docker exec -i --user postgres supabase_db_wiki-packet13-r2-clean158 \
+            psql -Xw -U postgres -d postgres -v pr63_ci_database=postgres \
+            < scripts/open-pr63-ci-admission.psql
+      - name: Full pgTAP regression including SQL contract
+        run: npx --no-install supabase test db --local
+      - name: Install isolated Chromium
+        run: npx --no-install playwright install --with-deps chromium
+      - name: Baseline auth, 1v1 and 3-player rematch
+        run: node scripts/verify-integrated-finish-rematch-ci.mjs
+      - name: S5 3/4/8 player and duel v4 actual browser QA
+        run: node scripts/verify-s5-duel-v4-browser-ci.mjs
+      - name: S5 two-connection presence row-lock concurrency
+        run: |
+          set -o pipefail
+          mkdir -p test-results/s5-db-contention
+          node scripts/verify-s5-presence-concurrency-ci.mjs --local-only 2>&1 |
+            tee test-results/s5-db-contention/presence-concurrency.log
+      - name: Upload isolated test evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: s5-phase2-db-contention-76-77-evidence
+          path: |
+            test-results/integrated-finish-rematch/*.png
+            test-results/s5-v4-browser/*.png
+            test-results/s5-v4-browser/*.json
+            test-results/s5-db-contention/*.log
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Dispose isolated Postgres
+        if: always()
+        run: npx --no-install supabase stop --no-backup || true
