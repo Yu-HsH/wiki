@@ -133,10 +133,15 @@ function ProductMatch({ roomId, sessionId, participantId, ownerEpoch, actorId, b
       if (operation !== "document") throw new Error("PRODUCT_OPERATION_UNSUPPORTED");
       const documentSignal = AbortSignal.any([signal, AbortSignal.timeout(8000)]);
       const document = await rpc("get_group_items_product_document_v1", { ...bound, p_frame:payload }, accessToken, documentSignal);
+      documentSignal.throwIfAborted();
       if (!sameGroupItemsScope(document?.scope, scope)) throw new Error("TRANSPORT_SCOPE_MISMATCH");
+      const fixedDocument = productBindingMatches(binding,FIXED_PRODUCT_WIKI_BINDING);
+      const fetchSnapshot = !fixedDocument && freeWiki && !document.body.documentHtml;
+      // The remote HTML request can use its full budget. Both stages honor frame cancellation.
+      const htmlSignal = fetchSnapshot ? AbortSignal.any([signal, AbortSignal.timeout(8000)]) : documentSignal;
       const body = await loadProductWikiDocument(payload, document.body, (identity, pinnedSignal)=>{
-        if (productBindingMatches(binding,FIXED_PRODUCT_WIKI_BINDING)) return readFixedProductWikiDocument(identity,pinnedSignal);
-        if (freeWiki && !document.body.documentHtml) {
+        if (fixedDocument) return readFixedProductWikiDocument(identity,pinnedSignal);
+        if (fetchSnapshot) {
           return ensureWikiSnapshot({ ...identity, title: identity.canonicalTitle },
             { includeDocument:true, signal:pinnedSignal, s5RoomId:roomId });
         }
@@ -144,7 +149,7 @@ function ProductMatch({ roomId, sessionId, participantId, ownerEpoch, actorId, b
           pageId:document.body.pageId, revisionId:document.body.revisionId, canonicalTitle:document.body.canonicalTitle,
           snapshotId:document.body.wikiSnapshotId, documentHtml:document.body.documentHtml,
         };
-      }, documentSignal);
+      }, htmlSignal);
       return { scope:document.scope, body };
     },
   }),[scope,roomId,sessionId,binding,freeWiki]);
