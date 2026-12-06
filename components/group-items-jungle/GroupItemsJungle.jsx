@@ -55,7 +55,7 @@ function supplyDeadline(startedAt, supply) {
   return nextRound === 0 ? startedAt : startedAt + (20 + (nextRound - 1) * 25) * 1000;
 }
 
-function PlayingGroup({ scope, transport, journal, makeRequestId, loadDocument, prepareLink, startTitle, target, warningWindowMs, refreshMs, onPulse, subscribe, itemPresentation, kionDock, players = [], roomRoster, matchClock, roomActions, explorationHints, gameAudioRoute, audioControls, lifecycle, enteredFromLobby, connectionFailure, onAuthFailure, onRoomRefresh, onItemReady }) {
+function PlayingGroup({ scope, transport, journal, makeRequestId, loadDocument, prepareLink, startTitle, target, warningWindowMs, refreshMs, onPulse, subscribe, itemPresentation, kionDock, players = [], roomRoster, matchClock, roomActions, explorationHints, gameAudioRoute, audioControls, lifecycle, enteredFromLobby, startCueActive = false, connectionFailure, onAuthFailure, onRoomRefresh, onItemReady }) {
   const product = isProductS4Scope(scope);
   const s5 = isS5Scope(scope);
   const [moveMotion, approveMoveMotion] = useRaceMotion();
@@ -88,6 +88,8 @@ function PlayingGroup({ scope, transport, journal, makeRequestId, loadDocument, 
   const [warningToolbar, setWarningToolbar] = useState(null);
   const active = useRef(null);
   const preparingLink = useRef(false);
+  const [openedRace, setOpenedRace] = useState(false);
+  const gameplayAudioReady = useRef(!s5);
 
   const finalAssets = s5 && itemPresentation?.finalAssets;
   useEffect(() => {
@@ -102,14 +104,6 @@ function PlayingGroup({ scope, transport, journal, makeRequestId, loadDocument, 
   const endAt = Math.min(deadlineAt, lifecycle?.grace_ends_at ? Date.parse(lifecycle.grace_ends_at) : Infinity);
   const supplySeconds = Number.isFinite(supplyAt) && view && supplyAt < endAt
     ? Math.max(0, Math.ceil((supplyAt - view.now) / 1000)) : null;
-  const suppliedGrant = useItemSupplyArrival(finalAssets && view && {
-    round:supply?.lastClosedRound, initialRound:supply?.lastClosedRound==='0',
-    outcome:supply?.outcome, grantId:supply?.lastClosedRound===supply?.round ? supply?.grantId : null,
-    observedAt:view.now, dueAt:Date.parse(supply?.logicalDueAt), revision:Number(view.view.inventoryVersion),
-    inventory:view.view.inventory.filter(Boolean).map(item=>item.grantId),
-    live:!disconnected && !view.view.viewer.readOnly,
-  },scope.sessionId,enteredFromLobby);
-
   useEffect(() => {
     const session = createGroupItemsSession({ scope, transport, journal, makeRequestId });
     const presentation = createS25InkPresentation({ useReactionClock: s5 });
@@ -162,7 +156,9 @@ function PlayingGroup({ scope, transport, journal, makeRequestId, loadDocument, 
       else for (const result of state.presentation.projection.results) {
         if (!/^[0-9]+$/.test(result.eventSeq) || BigInt(result.eventSeq)<=resultCursor) continue;
         resultCursor = BigInt(result.eventSeq);
-        if (streamConnected && !self.viewer.readOnly) itemPresentation?.playResult?.(result,scope.participantId,frame.now);
+        if (gameplayAudioReady.current && streamConnected && !self.viewer.readOnly) {
+          itemPresentation?.playResult?.(result,scope.participantId,frame.now);
+        }
         if (result.targetParticipantId !== scope.participantId) continue;
         const event = { type:"attack_resolved", eventId:"result:"+result.eventSeq, childId:result.childId,
           recipientId:scope.participantId, outcome:result.outcome, at:Date.parse(result.resolvedAt) };
@@ -172,7 +168,7 @@ function PlayingGroup({ scope, transport, journal, makeRequestId, loadDocument, 
       if (shownResult && frame.now - shownResult.at > (product ? productCueDuration(shownResult) : 1600)) shownResult = null;
       for (const pulse of frame.pulseEvents) {
         onPulse?.(pulse,display);
-        itemPresentation?.playPulse(pulse,display);
+        if (gameplayAudioReady.current) itemPresentation?.playPulse(pulse,display);
       }
       const itemEffects = state.itemEffects ?? [];
       const censoredPages = s4CensoredPageIds(itemEffects,frame.now);
@@ -188,7 +184,7 @@ function PlayingGroup({ scope, transport, journal, makeRequestId, loadDocument, 
       } : display;
       const stunned = Boolean(stun);
       setView({ ...frame, view:visible, self:state.self, supply:state.supply, defense:shownResult,
-        finalVisual:itemPresentation?.observe?.(state,frame,streamConnected),
+         finalVisual:gameplayAudioReady.current ? itemPresentation?.observe?.(state,frame,streamConnected) : null,
         censoredPages, trapArmed:state.trapArmed, stunned, stunSource:stun?.source, sealed, s5:state.s5,
         cues:itemPresentation?.effects(itemEffects,frame.now,{censored:censoredPages.length>0,stunned}) });
     }
@@ -273,6 +269,23 @@ function PlayingGroup({ scope, transport, journal, makeRequestId, loadDocument, 
   const progressVersion = product ? view?.self?.progressVersion : undefined;
   const article = document && document.pageId === pageId && document.revisionId === revisionId &&
     (!product || (document.snapshotId === snapshotId && document.progressVersion === progressVersion)) ? document : null;
+  const frame = view?.view;
+  const readOnly = disconnected || (frame?.viewer.readOnly ?? true);
+  const waitingForPlay = s5 && (startCueActive || !article || Boolean(documentFailure));
+  const gameplayReady = !s5 || openedRace || (!waitingForPlay && !readOnly);
+  gameplayAudioReady.current = gameplayReady;
+  useEffect(() => {
+    if (s5 && gameplayReady && !openedRace) setOpenedRace(true);
+  }, [s5, gameplayReady, openedRace]);
+
+  const suppliedGrant = useItemSupplyArrival(finalAssets && view && gameplayReady && {
+    round:supply?.lastClosedRound, initialRound:supply?.lastClosedRound==='0',
+    outcome:supply?.outcome, grantId:supply?.lastClosedRound===supply?.round ? supply?.grantId : null,
+    observedAt:view.now, dueAt:Date.parse(supply?.logicalDueAt), revision:Number(view.view.inventoryVersion),
+    inventory:view.view.inventory.filter(Boolean).map(item=>item.grantId),
+    live:!readOnly,
+  },scope.sessionId,enteredFromLobby);
+
   useEffect(() => {
     setDocumentFailure(false);
     if (!pageId || !revisionId) return;
@@ -323,6 +336,10 @@ function PlayingGroup({ scope, transport, journal, makeRequestId, loadDocument, 
   function run(operation, input) {
     const entry = active.current;
     if (!entry || roomPaused.current || itemPaused.current) return;
+    const snapshot = entry.session.snapshot();
+    if (s5 && (waitingForPlay || readOnly ||
+        snapshot?.self?.progressVersion !== article.progressVersion ||
+        snapshot?.self?.currentSnapshotId !== article.snapshotId)) return;
     const panelCommand = s5 && ['search_execute','joker_claim','reward_claim','reward_discard'].includes(operation);
     if (s5 && operation!=='correction' && (view?.stunned || (view?.sealed && operation!=='normal_link'))) return;
     if (panelCommand && s5Pending) return;
@@ -334,7 +351,6 @@ function PlayingGroup({ scope, transport, journal, makeRequestId, loadDocument, 
     }
     if (panelCommand) setS5Pending(true);
     if (operation === "trap_options") setTrapChoices(null);
-    const snapshot = entry.session.snapshot();
     const warningItem = operation === "parry" ? snapshot?.warnings?.find(warning=>warning.childId===input.childId)?.itemId : null;
     const itemId = snapshot?.inventory?.find(grant=>grant.grantId===input.grantId)?.itemId;
     setFailure("");
@@ -387,16 +403,14 @@ function PlayingGroup({ scope, transport, journal, makeRequestId, loadDocument, 
     return { ok:true };
   }
 
-  const frame = view?.view;
   const names = new Map(players.map(player => [player.participantId, player.nickname || player.name]));
   const itemFrame = frame && {
     ...frame,
     targets:frame.targets.map(target => ({ ...target, displayName:names.get(target.participantId) || target.displayName })),
     warnings:frame.warnings.map(warning => ({ ...warning, sourceLabel:names.get(warning.sourceParticipantId) || warning.sourceLabel })),
   };
-  const readOnly = disconnected || (frame?.viewer.readOnly ?? true);
   useGameAudio({ identity: "s5:" + scope.sessionId + ":" + scope.actorId, route: gameAudioRoute,
-    playing: Boolean(gameAudioRoute && !readOnly), ended: Boolean(frame?.viewer.readOnly),
+    playing: Boolean(gameAudioRoute && gameplayReady && !readOnly), ended: Boolean(frame?.viewer.readOnly),
     connection: gameAudioRoute && disconnected ? "lost" : null });
   const ownPath = players.find(player => player.participantId === scope.participantId)?.pathTitles ?? [];
   const roster = roomRoster ? <ParticipantRoster entries={roomRoster.entries} counts={roomRoster.counts} myUserId={scope.participantId} />
@@ -415,6 +429,7 @@ function PlayingGroup({ scope, transport, journal, makeRequestId, loadDocument, 
   const censoredTitles = (article?.links ?? []).filter(link=>censoredPages.has(link.pageId))
     .map(link=>link.canonicalTitle ?? link.title);
   const onLinkClick = async title => {
+    if (s5 && (waitingForPlay || readOnly)) return;
     const matches = article?.links.filter(row=>normalizeTitle(row.canonicalTitle ?? row.title) === normalizeTitle(title));
     const link = matches?.[0];
     if (matches?.some(row=>row.pageId!==link.pageId)) return;
@@ -435,11 +450,13 @@ function PlayingGroup({ scope, transport, journal, makeRequestId, loadDocument, 
       }
     }
   };
+  const documentLoading = !article && !documentFailure && (Boolean(pageId) || (s5 && !frame?.viewer.readOnly));
+  const pauseReason = waitingForPlay && !disconnected
+    ? startCueActive ? "시작 연출이 끝나면 아이템을 사용할 수 있어요." : "문서를 확인한 뒤 아이템을 사용할 수 있어요."
+    : undefined;
   return <div className="group-items-jungle">
     <RaceFrame mode="group" label="그룹 아이템 경기" motion={moveMotion}>
-      <ItemRaceStart matchKey={scope.sessionId} startedAt={lifecycle?.started_at}
-        now={view?.now} enteredFromLobby={enteredFromLobby}
-        documentReady={Boolean(article)} documentError={documentFailure || disconnected}
+      <ItemRaceStart active={startCueActive} startedAt={lifecycle?.started_at}
         startTitle={startTitle ?? article?.title} targetTitle={target?.title} />
       <RaceHud>
         <HudBrand mode="그룹 아이템전"/>
@@ -466,10 +483,11 @@ function PlayingGroup({ scope, transport, journal, makeRequestId, loadDocument, 
       </RaceHud>
       {roomRoster && <MobileRouteNotes path={ownPath} />}
       {s5 && frame && !readOnly && <S5Panels state={view.s5} inventory={frame.inventory.filter(Boolean)} now={view.now} slots={frame.inventory.filter(slot=>!slot).length}
-        inputsDisabled={s5Pending || view.stunned || view.sealed || !article} movementDisabled={view.stunned || !article}
+        inputsDisabled={s5Pending || view.stunned || view.sealed || waitingForPlay}
+        movementDisabled={view.stunned || waitingForPlay}
         onAct={run} onLink={onLinkClick} censoredPages={censoredPages} lastReceipt={lastReceipt}/>}
       {frame && !readOnly && trapChoices && <div className="s5-panels" role="group" aria-label="깜짝상자 링크 선택">
-        {trapChoices.options.map(option=><button key={option.pageId} type="button"
+        {trapChoices.options.map(option=><button key={option.pageId} type="button" disabled={waitingForPlay}
           onClick={()=>run("trap_install",{ ...trapChoices.input, selectionToken:option.selectionToken })}>
           {article?.links.find(link => link.pageId === option.pageId)?.title ?? option.pageId}
         </button>)}
@@ -482,10 +500,11 @@ function PlayingGroup({ scope, transport, journal, makeRequestId, loadDocument, 
           {roomRoster && <RouteRail path={ownPath} currentTitle={article?.title} />}</aside>}
         <div className="gip-document" data-product-vfx={product && !finalAssets} data-s5-priority-vfx={finalAssets ? true : undefined}>
           <main className="wr-race-main" aria-label="문서 읽기 영역">
-            {roomRoster && pageId && !article && !documentFailure && <PageLoadingOverlay />}
+            {roomRoster && documentLoading && <PageLoadingOverlay />}
             <WikiViewer target={roomRoster ? targetBrief : target} currentTitle={article?.title ?? ""} currentSummary="" currentDocumentHtml={article?.html ?? ""}
-              links={article?.links ?? []} isLoading={Boolean(pageId && !article && !documentFailure)}
-              censoredTitles={censoredTitles} authorizedSearchQuery={s5 ? verifiedSearchQuery : undefined} onLinkClick={onLinkClick} readOnly={readOnly || !article || Boolean(documentFailure) || view?.stunned} showTargetBrief={Boolean(roomRoster)}/>
+              links={article?.links ?? []} isLoading={documentLoading}
+              censoredTitles={censoredTitles} authorizedSearchQuery={s5 ? verifiedSearchQuery : undefined} onLinkClick={onLinkClick}
+              readOnly={readOnly || waitingForPlay || !article || Boolean(documentFailure) || view?.stunned} showTargetBrief={Boolean(roomRoster)}/>
             {documentFailure && <div>
               <p role="status">{documentFailure === "connection" ? "현재 문서를 불러오지 못했어요." : itemRaceFailureMessage({ kind:documentFailure })}</p>
               <button type="button" onClick={()=>setDocumentAttempt(attempt=>attempt+1)}>문서 다시 불러오기</button>
@@ -513,7 +532,8 @@ function PlayingGroup({ scope, transport, journal, makeRequestId, loadDocument, 
           .filter(scene=>scene.key.startsWith("recipient:") && scene.kind === "thief-loss").map(scene=>scene.label).join(" · ")}</span>}
         {finalAssets && <div className="s5-dock-warnings" ref={setWarningToolbar}/>}
         <div className="s5-dock-content">
-        <PlaytestItemsHud view={itemFrame} numberSlots={s5} visible={Boolean(frame) && (finalAssets || !readOnly)} paused={disconnected} enhancedFeedback running warningWindowMs={warningWindowMs} parryPending={parryPending}
+        <PlaytestItemsHud view={itemFrame} numberSlots={s5} visible={Boolean(frame) && (finalAssets || !readOnly)}
+          paused={disconnected || waitingForPlay} pauseReason={pauseReason} enhancedFeedback running warningWindowMs={warningWindowMs} parryPending={parryPending}
           toolbar={finalAssets ? itemToolbar : null} warningToolbar={warningToolbar} supplySeconds={supplySeconds} suppliedGrant={suppliedGrant} rewardGrants={rewardGrants}
           onParry={warning=>run("parry",{ childId:warning.childId })} onReturn={rightId=>run("bookmark_return",{ rightId })}
           onUse={input=>run(input.action,input)}/>
