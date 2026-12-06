@@ -178,28 +178,21 @@ try {
   assert.equal(select('.countdown-number').textContent,'3');
   await review.scheduled({roomId:'review-room',startsAt:new Date(now+3000).toISOString(),serverObservedAt:new Date(now+3100).toISOString(),
     startTitle:'출발 문서',targetTitle:'목표 문서'});
-  assert.equal(select('[data-countdown-stage="handoff"] .countdown-number').textContent,'출발 준비');
+  assert.equal(select('[data-countdown-stage="handoff"] .countdown-number').textContent,'시작 확인 중');
   assert.ok(review.calls.some(call=>call[0]==='boundary'));
-  checked('Countdown reaches an explicit server handoff on the same surface without an ellipsis screen.');
+  await review.scheduled({roomId:'review-room',startsAt:new Date(now+3000).toISOString(),serverObservedAt:new Date(now+1000).toISOString()});
+  assert.equal(select('[data-countdown-stage="handoff"] .countdown-number').textContent,'시작 확인 중');
+  assert.equal(select('[data-countdown-stage="handoff"] .wr-start-kicker'),null);
+  checked('An adjusted display clock cannot bring back preparation after the server handoff.');
 
-  const start={matchKey:'race-1',enteredFromLobby:true,startedAt:new Date(now).toISOString(),now:now+5000,documentReady:false,
+  const start={active:true,startedAt:new Date(now).toISOString(),
     startTitle:'출발 문서',targetTitle:'목표 문서'};
-  await review.start({...start,now:undefined});
-  assert.equal(select('.item-race-go .countdown-number').textContent,'시작!');
   await review.start(start);
   assert.equal(select('.item-race-go .countdown-number').textContent,'시작!');
-  assert.equal(select('.item-race-go').getAttribute('aria-busy'),'true');
-  await review.start({...start,documentReady:true,now:now+6000});
+  assert.equal(select('.item-race-go').hasAttribute('aria-busy'),false);
+  await review.start({...start,active:false});
   assert.equal(select('.item-race-go'),null);
-  await review.start({...start,documentReady:false,now:now+7000});
-  assert.equal(select('.item-race-go'),null);
-  checked('A slow first document keeps the start surface; readiness removes it without a new timer or later navigation replay.');
-
-  await review.start({...start,matchKey:'race-error',documentError:true});
-  assert.equal(select('.item-race-go'),null);
-  await review.start({...start,matchKey:'race-restored',enteredFromLobby:false});
-  assert.equal(select('.item-race-go'),null);
-  checked('Document/connection errors and restored sessions do not hide recovery behind a start overlay.');
+  checked('The confirmed start renderer follows its presentation flag independently of the document.');
   assert.deepEqual(errors,[]);
   console.log(JSON.stringify({passed:reports.length,checks:reports,scope:'React/JSDOM interaction only; real browser layout and live multiplayer were not exercised.'},null,2));
 } finally {

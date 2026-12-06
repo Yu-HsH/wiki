@@ -13,6 +13,11 @@ on:
       - 'supabase/tests/duel_v4_*.sql'
       - 'pages/DuelV4Page.jsx'
       - 'components/group-items-jungle/**'
+      - 'components/wiki-race/race/ItemRaceStart.jsx'
+      - 'components/wiki-race/race/ScheduledItemCountdown.jsx'
+      - 'components/wiki-race/race/itemRaceSlots.css'
+      - 'components/group-items-playtest/PlaytestItemsHud.jsx'
+      - 'scripts/verify-s5-start-animation-ci.mjs'
       - 'scripts/verify-s5-duel-v4-browser-ci.mjs'
       - 'scripts/verify-s5-live-recovery-check.mjs'
       - 'scripts/verify-s5-presence-concurrency-ci.mjs'
@@ -88,6 +93,8 @@ jobs:
           echo "PASS S5 strict time rejection, diagnostic LOG and rolled-back fixture"
       - name: Install isolated Chromium
         run: npx --no-install playwright install --with-deps chromium
+      - name: S5 start handoff and first-document browser regression
+        run: node scripts/verify-s5-start-animation-ci.mjs
       - name: Real-browser 1:1 and 3-player base-mode finish/rematch regression
         run: node scripts/verify-integrated-finish-rematch-ci.mjs
       - name: Verify S5 and duel v4 multi-account browser runner syntax

@@ -5,7 +5,7 @@ import ItemRaceSlots, { ItemRaceDescription } from "../wiki-race/race/ItemRaceSl
 import { groupItemUseReason, itemRaceActionLabel } from "../wiki-race/race/itemRaceGuidance.js";
 
 /** Small presenter only: availability, effect outcomes and deadlines come from C. */
-export default function PlaytestItemsHud({view,visible=true,onUse,onParry,onReturn,enhancedFeedback=false,running=false,warningWindowMs,numberSlots=false,toolbar,warningToolbar,supplySeconds,suppliedGrant,rewardGrants,parryPending=false,paused=false}){
+export default function PlaytestItemsHud({view,visible=true,onUse,onParry,onReturn,enhancedFeedback=false,running=false,warningWindowMs,numberSlots=false,toolbar,warningToolbar,supplySeconds,suppliedGrant,rewardGrants,parryPending=false,paused=false,pauseReason}){
  const id=useId(),panel=useRef(null),toggle=useRef(null),opener=useRef(null);
  const [open,setOpen]=useState(false),[grantId,setGrantId]=useState(null),[targetIds,setTargetIds]=useState([]);
  const selected=view?.inventory?.find(item=>item&&item.grantId===grantId);
@@ -24,7 +24,7 @@ export default function PlaytestItemsHud({view,visible=true,onUse,onParry,onRetu
  const close=()=>{setOpen(false);requestAnimationFrame(()=>(opener.current&&!opener.current.disabled?opener.current:toggle.current)?.focus());};
  const show=event=>{opener.current=event.currentTarget;setOpen(true);};
  const readOnly=paused || view.viewer.readOnly;
- const readOnlyReason=paused ? "경기 연결을 확인한 뒤 아이템을 사용할 수 있어요."
+ const readOnlyReason=paused ? pauseReason ?? "경기 연결을 확인한 뒤 아이템을 사용할 수 있어요."
    : view.status==="finished" ? "경기 종료 · 아이템 사용이 끝났어요."
    : view.viewer.status==="finished" ? "완주 · 아이템 사용이 끝났어요." : undefined;
  const slots=[view.inventory?.[0]||null,view.inventory?.[1]||null];

@@ -87,7 +87,6 @@
   height:auto; min-height:0;
 }
 .item-race-intro .departure { visibility:hidden !important; }
-.item-race-start-check { position: absolute; inset: auto 1rem 1rem; text-align: center; color:#465d50; font-size:.9rem; }
 .duel-v4 .page-loading-overlay, .group-items-jungle .page-loading-overlay,
 .s5-spectator-document .page-loading-overlay { pointer-events:none; z-index:15; }
 .wr-start-overlay:is(.item-race-go, .item-race-countdown) { z-index: 1000; background:rgb(228 235 221 / 98%); }
