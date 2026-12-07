@@ -10,6 +10,8 @@
   border-radius: 14px; box-shadow: 0 8px 24px rgba(36, 52, 48, .16);
   background: var(--wr-paper, #FAFBF7);
   color: var(--wr-ink, #243430);
+  /* Decorative reactions must never intercept item buttons underneath. */
+  pointer-events: none;
 }
 .wr-race-emotes__title {
   font-size: 12px; font-weight: 800; letter-spacing: .025em;
@@ -34,7 +36,7 @@
 .wr-race-emotes__empty {
   font-size: 11px; color: #68776E; white-space: nowrap;
 }
-.wr-race-emotes__actions { display: inline-flex; align-items: center; gap: 6px; flex: none; }
+.wr-race-emotes__actions { display: inline-flex; align-items: center; gap: 6px; flex: none; pointer-events: auto; }
 .wr-race-emotes__mute {
   display: inline-block; background: transparent; color: #55695D;
   border: 1px solid transparent; border-radius: 8px;
@@ -82,5 +84,17 @@
 @media(prefers-reduced-motion: reduce) {
   .wr-race-emotes *, .wr-race-emotes *::before, .wr-race-emotes *::after {
     animation: none !important; transition: none !important;
+  }
+}
+/* The 1:1 item dock spans the viewport around tablet widths. Keep Kion\n   compact so its background does not visually cover usable item slots. */
+@media (max-width: 900px) {
+  .wr-race--duel .wr-race-emotes {
+    width: max-content;
+    max-width: calc(100vw - 20px);
+  }
+  .wr-race--duel .wr-race-emotes__title { display: none; }
+  .wr-race--duel .wr-race-emotes__reactions {
+    flex: 0 1 auto;
+    max-width: min(120px, 25vw);
   }
 }
