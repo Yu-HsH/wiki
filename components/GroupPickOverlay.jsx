@@ -90,14 +90,23 @@ function VisibleGroupPickOverlay({ startTitle, targetTitle, players = [], sceneK
       completeRef.current?.(false);
       return undefined;
     }
-    if (sequence) return undefined;
-    // The fallback for reduced motion or an explicit skip also displays both documents.
+    if (sequence) {
+      // An occluded window can stop receiving frames before the visibility event.
+      // Release the presentation without marking unpainted documents after a bounded wait.
+      const timer = setTimeout(() => completeRef.current?.(presented.current), presentationDuration + 3000);
+      return () => clearTimeout(timer);
+    }
+    // Reduced motion and skip show the same documents in a static frame.
+    let second;
+    const first = requestAnimationFrame(() => { second = requestAnimationFrame(rememberCourse); });
     const timer = setTimeout(() => {
-      if (document.hidden) return;
-      rememberCourse();
-      completeRef.current?.(presented.current);
+      if (!document.hidden) completeRef.current?.(presented.current);
     }, presentationDuration);
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+      cancelAnimationFrame(first);
+      cancelAnimationFrame(second);
+    };
   }, [presentationDuration, seenOnMount, confirmed, sequence]);
 
   if (seenOnMount) return null;

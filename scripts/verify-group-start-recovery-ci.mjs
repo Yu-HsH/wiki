@@ -73,7 +73,7 @@ const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
 async function openPlayer(key, width, fixture, trace, decodeDelay) {
   const mobile = width < 400;
   const player = await context(key, { width, height:mobile ? 844 : 900, mobile,
-    local:{ "wiki-race-audio-v1":{ bgm:0, sfx:.75, muted:false } },
+    local:{ "wiki-race-audio-v1":{ bgm:0, sfx:.75, muted:false }, "wiki-race-group-debug":1 },
     onRealtime:channel => {
       if (channel !== "group-game") return;
       fixture.joins++;
@@ -83,6 +83,12 @@ async function openPlayer(key, width, fixture, trace, decodeDelay) {
   await player.ctx.route(/https:\/\/(cdn\.jsdelivr\.net|img\.cafe24\.com|hangeul\.pstatic\.net)\//,
     route => route.fulfill({ contentType:"text/css", body:"" }));
   await captureStart(player.ctx, decodeDelay);
+  player.page.on("console", message => {
+    const args = message.text();
+    if (message.type() !== "debug" || !args.startsWith("[group-result] ")) return;
+    const { event, phase, status } = JSON.parse(args.slice("[group-result] ".length));
+    if (event === "ui-state") trace.record({type:"react",phase,server:status,browser:key === "me" ? "player" : "teammate"});
+  });
   await player.page.emulateMedia({ reducedMotion:"no-preference" });
   return player;
 }
@@ -127,6 +133,7 @@ async function trial(name, width) {
           await expect(link(second)).toBeVisible({timeout:12000});
           await second.mouse.click(10,100);
           guests.push({ page:second });
+          await page.bringToFront();
         }
       }
     } else {
