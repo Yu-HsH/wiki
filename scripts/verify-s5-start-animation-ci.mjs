@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { chromium, expect } from "@playwright/test";
 import { createServer } from "vite";
+import { captureStart, expectCourse, expectSilentBackground, switchTab, timeline } from "./start-presentation-probe.mjs";
 import { recoveryScope as scope, recoveryState } from "../tests/helpers/groupItemRecoveryFixture.js";
 
 // Deliberately unserved. The browser answers every API and Realtime call with a local fixture.
@@ -10,7 +11,9 @@ const id = n => "99000000-0000-4000-8000-" + String(n).padStart(12, "0");
 const roomId = id(9);
 const routePath = "/multiplayer/group-items/" + roomId;
 const iso = ms => new Date(ms).toISOString();
-const account = { id:scope.actorId, email:"s5-fixture@example.invalid", user_metadata:{ nickname:"검증 탐험가" } };
+const viewer = index => !index ? scope : { ...scope, actorId:id(200+index), participantId:id(300+index) };
+const accountFor = index => ({ id:viewer(index).actorId, email:"s5-fixture@example.invalid",
+  user_metadata:{ nickname:"검증 참가자 " + (index+1) } });
 const lifecycle = start => ({ started_at:iso(start), deadline_at:iso(start + 1200000), grace_ends_at:null });
 
 const wait = (ms) => new Promise(resolve => setTimeout(resolve, ms));
@@ -25,25 +28,28 @@ function html(doc) {
     encodeURIComponent(doc.link) + '">' + doc.link + '</a></p></div>';
 }
 
-function fixture({ remoteHtml, playerCount = 2, fast = false }) {
-  let schedule, confirmed, moves = 0, firstGrantAt = null;
+function fixture({ remoteHtml, playerCount = 2, fast = false, firstPlaying = false, old = false, trace }) {
+  let schedule = firstPlaying ? iso(Date.now() - (old ? 90000 : 0)) : null, confirmed = firstPlaying, firstGrantAt = null;
+  const moves = new Map(), settled = new Map();
+  const roomActions = [];
+  let lastRoomResponse, confirmedAt = firstPlaying ? Date.now() : null;
   const counts = { state:0, descriptor:0, html:0, actions:[] };
-  const roster = [
-    { participantId:scope.participantId, name:"검증 탐험가", profileId:scope.actorId, ready:true, host:true, status:"playing" },
-    { participantId:id(4), name:"참가자", ready:true, host:false, status:"playing" },
-  ];
-  for (let index = roster.length; index < playerCount; index++) {
-    roster.push({ participantId:id(300 + index), name:"참가자 " + index, ready:true, host:false, status:"playing" });
-  }
+  const roster = Array.from({ length:playerCount }, (_, index) => ({
+    participantId:viewer(index).participantId, name:accountFor(index).user_metadata.nickname,
+    profileId:viewer(index).actorId, ready:true, host:index === 0, status:"playing",
+  }));
   const course = { pageId:"1", revisionId:"10", title:"출발 문서" };
 
-  function room() {
+  function room(index) {
+    const scope = viewer(index);
+    const role = settled.has(index) ? "spectator" : "player";
     return {
       mode:"group_items", protocol:scope.protocol, testOnly:false, roomId, actorId:scope.actorId, binding:scope.binding,
-      version:confirmed ? "3" : schedule ? "2" : "1", phase:confirmed ? "playing" : "waiting", role:"player",
+      version:confirmed ? String(3+settled.size) : schedule ? "2" : "1", phase:confirmed ? "playing" : "waiting", role,
       sessionId:confirmed ? scope.sessionId : null, participantId:scope.participantId, ownerEpoch:scope.ownerEpoch,
-      players:roster, actions:confirmed ? ["leave"] : ["start","leave"],
-      followupActions:confirmed ? [] : ["start_scheduled"], scheduledStartAt:confirmed ? null : schedule ?? null,
+      players:roster.map((player,i) => ({ ...player, ...settled.get(i), moveCount:moves.get(i) ?? 0 })),
+      actions:role === "spectator" ? [] : confirmed || index ? ["leave"] : ["start","leave"],
+      followupActions:confirmed || index ? [] : ["start_scheduled"], scheduledStartAt:confirmed ? null : schedule ?? null,
       serverObservedAt:iso(Date.now()), lifecycle:confirmed ? lifecycle(Date.parse(schedule)) : null,
       startDocument:course, target:{ pageId:"3", revisionId:"10", title:"목표 문서" },
       minimumPlayers:2, maximumPlayers:8, warningWindowMs:1500, freeWiki:remoteHtml,
@@ -52,8 +58,15 @@ function fixture({ remoteHtml, playerCount = 2, fast = false }) {
   }
 
   return {
-    counts, confirm:() => { confirmed = true; },
-    async handle(path, input) {
+    counts, roomActions, get confirmedAt() { return confirmedAt; },
+    confirm() {
+      confirmed = true;
+      confirmedAt = Date.now();
+      if (schedule === null) schedule = iso(confirmedAt);
+      trace?.record({ type:"server", phase:"playing" });
+    },
+    async handle(path, input, index) {
+      const scope = viewer(index), account = accountFor(index);
       if (path === "/auth/v1/user") return account;
       if (path === "/functions/v1/wiki-snapshot") {
         const doc = documentFor(input.pageId);
@@ -65,21 +78,40 @@ function fixture({ remoteHtml, playerCount = 2, fast = false }) {
           snapshotId:doc.snapshot, documentHtml:input.includeDocument ? html(doc) : "" };
       }
       switch (path.split("/").at(-1)) {
-        case "get_group_items_product_room_v1": return room();
-        case "act_group_items_product_room_v1":
-          assert.equal(input.p_operation, "start_scheduled");
-          schedule = iso(Date.now() + (playerCount >= 3 ? 6900 : 3300));
-          if (fast) {
-            schedule = iso(Date.now());
-            confirmed = true;
+        case "get_group_items_product_room_v1": {
+          const projection = room(index);
+          const phase = projection.scheduledStartAt ? "scheduled" : projection.phase;
+          if (phase !== lastRoomResponse) {
+            lastRoomResponse = phase;
+            trace?.record({ type:"room-response", phase });
           }
-          return { ok:true, actorId:scope.actorId, requestId:input.p_request, operation:"start_scheduled",
+          return projection;
+        }
+        case "act_group_items_product_room_v1": {
+          const operation = input.p_operation;
+          if (operation === "leave") {
+            roomActions.push("leave");
+            settled.set(index,{status:"left",elapsedSeconds:12,pathTitles:["출발 문서"]});
+          } else {
+            assert.equal(operation, "start_scheduled");
+            schedule = iso(Date.now() + (playerCount >= 3 ? 6900 : 3300));
+            trace?.record({ type:"server", phase:fast ? "playing" : "scheduled" });
+            if (fast) {
+              schedule = iso(Date.now());
+              confirmed = true;
+              confirmedAt = Date.now();
+            }
+          }
+          return { ok:true, actorId:scope.actorId, requestId:input.p_request, operation,
             protocol:scope.protocol, testOnly:false, binding:scope.binding, roomId };
+        }
         case "get_group_items_product_state_v1": {
           assert.ok(confirmed, "game state must wait for the server room phase");
           counts.state++;
           firstGrantAt ??= Date.now();
-          const state = recoveryState({ moves });
+          const state = recoveryState({ moves:moves.get(index) ?? 0 });
+          state.scope = scope;
+          state.body.self.participantId = scope.participantId;
           state.body.inventory[0].itemId = "shield";
           state.body.supply.logicalDueAt = iso(firstGrantAt);
           return state;
@@ -94,7 +126,12 @@ function fixture({ remoteHtml, playerCount = 2, fast = false }) {
         }
         case "act_group_items_product_v1": {
           counts.actions.push(input.p_operation);
-          if (input.p_operation === "normal_link") moves++;
+          if (input.p_operation === "normal_link") {
+            const next = (moves.get(index) ?? 0)+1;
+            moves.set(index,next);
+            if (next === 2) settled.set(index,{status:"finished",rank:1,elapsedSeconds:15,
+              pathTitles:["출발 문서","경유 문서","목표 문서"]});
+          }
           return { scope, body:{ ok:true, requestId:input.p_request, receiptId:"fixture-" + counts.actions.length,
             code:input.p_operation === "normal_link" ? "MOVED" : "PROTECTED" } };
         }
@@ -107,7 +144,8 @@ function fixture({ remoteHtml, playerCount = 2, fast = false }) {
 }
 
 const server = await createServer({
-  configFile:false, envFile:false, envPrefix:"S5_START_TEST_UNUSED_", logLevel:"error",
+  configFile:false, envDir:false, envPrefix:"S5_START_TEST_UNUSED_", logLevel:"error",
+  cacheDir:".temp/s5-start-vite-cache",
   server:{ host:"127.0.0.1", port:0 },
   define:{
     "import.meta.env.VITE_SUPABASE_URL":JSON.stringify(api),
@@ -130,7 +168,7 @@ const server = await createServer({
 let browser;
 const results = [];
 
-async function isolatedPage(mock, mobile, origin) {
+async function isolatedPage(mock, mobile, origin, { index = 0, decodeDelay = 0, trace, drive = true } = {}) {
   const context = await browser.newContext({
     viewport:mobile ? { width:390, height:844 } : { width:1280, height:860 },
     isMobile:mobile, hasTouch:mobile, serviceWorkers:"block",
@@ -146,18 +184,30 @@ async function isolatedPage(mock, mobile, origin) {
     };
     if (route.request().method() === "OPTIONS") return route.fulfill({ status:204, headers });
     try {
-      const data = await mock.handle(url.pathname, route.request().postDataJSON() ?? {});
+      const data = await mock.handle(url.pathname, route.request().postDataJSON() ?? {}, index);
       await route.fulfill({ json:data, headers });
     } catch (error) {
       errors.push(error.message);
       await route.fulfill({ status:500, json:{ message:"fixture failed" }, headers }).catch(() => {});
     }
   });
+  const sockets = new Set(), roomSubscriptions = new Map();
+  let joins = 0;
   await context.routeWebSocket(/.*/, socket => {
     if (new URL(socket.url()).host !== new URL(api).host) return socket.close();
+    sockets.add(socket);
+    socket.onClose(() => {
+      roomSubscriptions.delete(socket);
+      sockets.delete(socket);
+    });
     socket.onMessage(raw => {
       const [joinRef, ref, topic, event, payload] = JSON.parse(String(raw));
       const changes = (payload?.config?.postgres_changes ?? []).map((change, index) => ({ ...change, id:index + 1 }));
+      if (event === "phx_join" && topic.includes("group-items-signals:")) {
+        joins++;
+        roomSubscriptions.set(socket,{ topic, ids:changes.map(change => change.id) });
+        trace?.record({type:"realtime", action:"joined game channel"});
+      }
       socket.send(JSON.stringify([joinRef, ref, topic, "phx_reply", {
         status:"ok", response:event === "phx_join" ? { postgres_changes:changes } : {},
       }]));
@@ -185,11 +235,26 @@ async function isolatedPage(mock, mobile, origin) {
       const loading = Boolean(document.querySelector("main[aria-label='문서 읽기 영역'] .page-loading-overlay"));
       window.__startTestMarks.push({ visible, at:performance.now(), width:rect?.width, height:rect?.height, loading });
     }).observe(document, { childList:true, subtree:true });
-  }, account);
+  }, accountFor(index));
+  await captureStart(context, decodeDelay);
   const page = await context.newPage();
   page.on("pageerror", error => errors.push(error.message));
-  await page.goto(origin + routePath);
-  return { context, page, errors };
+  if (drive) await page.goto(origin + routePath);
+  return { context, page, errors, get joins() { return joins; },
+    signal() {
+      for (const [socket,{ topic, ids }] of roomSubscriptions) {
+        socket.send(JSON.stringify([null,null,topic,"postgres_changes",{ids,data:{
+          schema:"ink_product_events",table:"signals_v1",type:"UPDATE",commit_timestamp:iso(Date.now()),
+          columns:[],record:{room_id:roomId,recipient_id:viewer(index).actorId},old_record:{},errors:null,
+        }}]));
+      }
+    },
+    disconnect() {
+      const count = sockets.size;
+      for (const socket of sockets) socket.close({ code:1012, reason:"fixture restart" });
+      return count;
+    },
+  };
 }
 
 const sound = (page, name) => page.evaluate(value => window.__startTestSounds.filter(s=>s.name===value).length, name);
@@ -200,12 +265,13 @@ const article = page => page.getByRole("main", { name:"문서 읽기 영역" });
 const slot = page => page.locator(".item-race-slot[data-item-id='shield']");
 const countdown = page => page.locator(".item-race-countdown");
 
-async function schedule(page) {
+async function schedule(page, afterClick) {
   await page.getByRole("button", { name:"경기 시작", exact:true }).click();
-  for (const tick of ["3","2","1"]) {
-    await expect(countdown(page).locator(".countdown-number")).toHaveText(tick);
-  }
-  await expect(countdown(page)).toHaveAttribute("data-countdown-stage", "handoff");
+  afterClick?.();
+  await expect(countdown(page)).toHaveAttribute("data-countdown-stage", "handoff",{timeout:15000});
+  const ticks = await page.evaluate(() => [...new Set(window.startTimeline
+    .filter(event => event.phase === "countdown").map(event => event.countdown))].filter(tick => /^[123]$/.test(tick)));
+  assert.deepEqual(ticks,["3","2","1"]);
   await expect(countdown(page)).toContainText("시작 확인 중");
   await expect(countdown(page).getByText(/출발 준비/)).toHaveCount(0);
 }
@@ -221,10 +287,21 @@ async function expectBoundedCue(page, mobile = false) {
 }
 
 async function desktop(origin) {
-  const mock = fixture({ remoteHtml:false, playerCount:4 });
-  const { context, page, errors } = await isolatedPage(mock, false, origin);
+  const trace = timeline();
+  trace.record({ type:"server", phase:"waiting" });
+  const mock = fixture({ remoteHtml:false, playerCount:3, trace });
+  const host = await isolatedPage(mock, false, origin, {trace});
+  const { context, page, errors } = host;
+  const teammates = [];
   try {
-    await schedule(page);
+    for (const index of [1,2]) {
+      const teammate = await isolatedPage(mock, index === 2, origin, {index,trace});
+      teammates.push(teammate);
+      await expect(teammate.page.getByRole("button",{name:"방 나가기",exact:true})).toBeVisible({timeout:15000});
+      await teammate.page.mouse.click(10,110);
+      await expect.poll(() => teammate.joins).toBeGreaterThan(0);
+    }
+    await schedule(page, () => teammates.forEach(teammate => teammate.signal()));
     assert.equal(await played(page,"reveal"),2, JSON.stringify(await page.evaluate(() => window.__startAudio)));
     assert.equal(await played(page,"tick"),3);
     await wait(1650);
@@ -234,8 +311,10 @@ async function desktop(origin) {
     assert.deepEqual([mock.counts.state,mock.counts.descriptor,mock.counts.actions.length], [0,0,0]);
 
     mock.confirm();
+    for (const browser of [host,...teammates]) browser.signal();
     await expect(go(page)).toHaveText(/시작!/);
     await expect(article(page).getByText("출발 문서 검증 본문")).toBeVisible();
+    await expectCourse(page);
     await expect(slot(page)).toBeDisabled();
     const startingLink = article(page).locator('a[data-wiki-title="경유 문서"]');
     await expect(startingLink).toHaveAttribute("aria-disabled","true");
@@ -256,15 +335,40 @@ async function desktop(origin) {
     assert.equal(await sound(page,"go"),1);
     await expect(go(page)).toHaveCount(0);
     assert.deepEqual(errors,[]);
-    return {viewport:"desktop",cueMs, checks:["delayed server confirmation", "fast first document", "input and sound order"]};
+    for (const [index,teammate] of teammates.entries()) {
+      await expect(slot(teammate.page)).toBeEnabled();
+      await expectCourse(teammate.page);
+      assert.equal(await played(teammate.page,"go"),1);
+      assert.deepEqual(teammate.errors,[]);
+      await trace.collect(teammate.page,"teammate-"+(index+1));
+    }
+    await article(page).getByRole("link",{name:"목표 문서"}).click();
+    host.signal();
+    await expect(page.getByRole("heading",{name:"1위 완주"})).toBeVisible({timeout:12000});
+    assert.deepEqual(mock.counts.actions,["normal_link","normal_link"]);
+    const leaving = teammates[1].page;
+    await leaving.getByText("경기 설정",{exact:true}).click();
+    await leaving.getByRole("button",{name:"경기 포기"}).click();
+    await leaving.getByRole("button",{name:"이탈하기",exact:true}).click();
+    await expect(leaving.getByRole("heading",{name:"리타이어",exact:true})).toBeVisible({timeout:10000});
+    await leaving.reload();
+    await expect(leaving.getByRole("heading",{name:"리타이어",exact:true})).toBeVisible({timeout:12000});
+    assert.deepEqual(mock.roomActions,["leave"]);
+    return {viewport:"desktop",cueMs, players:3, checks:["delayed server confirmation", "fast first document",
+      "input and sound order","finish","one retirement with reload"]};
   } finally {
+    await trace.collect(page);
+    await trace.write("s5-ordered-1280");
+    for (const teammate of teammates) await teammate.context.close();
     await context.close();
   }
 }
 
 async function mobile(origin) {
-  const mock = fixture({ remoteHtml:true });
-  const { context, page, errors } = await isolatedPage(mock, true, origin);
+  const trace = timeline();
+  trace.record({ type:"server", phase:"waiting" });
+  const mock = fixture({ remoteHtml:true, trace });
+  const { context, page, errors } = await isolatedPage(mock, true, origin, {trace});
   try {
     await schedule(page);
     mock.confirm();
@@ -290,6 +394,7 @@ async function mobile(origin) {
     await expect(page.getByRole("button",{name:"다시 확인",exact:true})).toHaveCount(0);
     await expect(go(page)).toHaveCount(0);
     assert.equal(await sound(page,"go"),1);
+    await trace.collect(page);
     await page.reload();
     await expect(article(page).getByText("출발 문서 검증 본문")).toBeVisible({ timeout:8000 });
     await expect(slot(page)).toBeEnabled();
@@ -299,8 +404,10 @@ async function mobile(origin) {
     assert.equal(await sound(page,"itemReveal"),0);
     assert.deepEqual(mock.counts.actions,[]);
     assert.deepEqual(errors,[]);
+    await trace.collect(page,"reload");
     return {viewport:"mobile-390x844",cueMs, checks:["slow remote HTML", "loading replaces the cue", "reconnect and reload without replay"]};
   } finally {
+    await trace.write("s5-ordered-390");
     await context.close();
   }
 }
@@ -335,12 +442,101 @@ async function fastHandoff(origin, mobile, playerCount) {
   }
 }
 
+const s5RecoveryCases = ["first-playing","old-reconnect","realtime","hidden","locked","late-decode","expired-decode"];
+
+async function startRecovery(origin, mobile, name) {
+  const trace = timeline();
+  const firstPlaying = ["first-playing","old-reconnect","realtime"].includes(name);
+  const decodeDelay = name === "late-decode" ? 525 : name === "expired-decode" ? 1700 : 0;
+  const mock = fixture({ playerCount:3, firstPlaying, old:name === "old-reconnect", trace });
+  trace.record({ type:"server", phase:firstPlaying ? "playing" : "waiting" });
+  const player = await isolatedPage(mock, mobile, origin, {decodeDelay,trace});
+  const { context, page, errors } = player;
+  const pick = page.locator(".group-pick-overlay");
+  let captured = false;
+  try {
+    if (firstPlaying) {
+      await expect(article(page).getByText("출발 문서 검증 본문")).toBeVisible({timeout:15000});
+      await page.mouse.click(10,110);
+      if (name === "realtime") {
+        await expect(pick).toBeVisible();
+        await expect.poll(() => player.joins).toBeGreaterThan(0);
+        trace.record({type:"realtime",action:"socket closed during picking"});
+        assert.ok(player.disconnect() >= 1);
+        await expect.poll(() => player.joins).toBeGreaterThan(1);
+      }
+    } else {
+      await expect(page.getByRole("button",{name:"경기 시작",exact:true})).toBeVisible({timeout:15000});
+      await expect.poll(() => player.joins).toBeGreaterThan(0);
+      if (decodeDelay) await page.mouse.click(10,110);
+      const other = name === "hidden" ? await context.newPage() : null;
+      if (other) await switchTab(page,other,true,trace);
+      mock.confirm();
+      player.signal();
+      if (other) {
+        await expect(article(page)).toBeAttached({timeout:15000});
+        await wait(3800);
+        await expectSilentBackground(page);
+        await expect(pick).toHaveCount(0);
+        await switchTab(page,other,false,trace);
+        await page.mouse.click(10,110);
+      }
+      if (name === "locked") {
+        await expect(go(page)).toBeVisible({timeout:12000});
+        await page.mouse.click(10,110);
+      }
+    }
+
+    await expect(slot(page)).toBeEnabled({timeout:15000});
+    await expect(pick).toHaveCount(0);
+    if (name !== "old-reconnect") {
+      await expectCourse(page);
+      if (name === "expired-decode") {
+        await wait(500);
+        assert.equal(await played(page,"go"),0);
+      } else {
+        assert.equal(await played(page,"go"),1);
+        const cueAt = await page.evaluate(() => window.startTimeline.find(event=>event.type==="sfx" && event.sound==="go").wall);
+        assert.ok(cueAt>=mock.confirmedAt);
+      }
+      if (name !== "locked") assert.equal(await played(page,"reveal"),2);
+    } else {
+      assert.equal(await played(page,"go"),0);
+    }
+
+    await trace.collect(page);
+    captured = true;
+    await page.reload();
+    await expect(slot(page)).toBeEnabled({timeout:15000});
+    await expect(pick).toHaveCount(0);
+    assert.equal(await played(page,"go"),0);
+    assert.deepEqual(errors,[]);
+    await trace.collect(page,"reload");
+    console.log("PASS S5",name,mobile ? 390 : 1280);
+  } catch (error) {
+    if (!captured) await trace.collect(page);
+    console.error("FAIL S5",name,mobile ? 390 : 1280,error.message);
+    process.exitCode=1;
+  } finally {
+    await trace.write("s5-"+name+"-"+(mobile?390:1280));
+    await context.close();
+  }
+}
 try {
   await server.listen();
   const origin = "http://127.0.0.1:" + server.httpServer.address().port;
-  const channel = process.platform === "win32" && !existsSync(chromium.executablePath()) ? "msedge" : undefined;
-  browser = await chromium.launch({ headless:true, channel });
-  if (process.argv.includes("--fast-only")) {
+  const executablePath = process.env.JUNGLE65_BROWSER_PATH;
+  const channel = !executablePath && process.platform === "win32" && !existsSync(chromium.executablePath()) ? "msedge" : undefined;
+  browser = await chromium.launch({ headless:true, channel, executablePath });
+  const recoveryFilter = process.argv.indexOf("--recovery");
+  if (recoveryFilter !== -1) {
+    const selected = process.argv.slice(recoveryFilter+1);
+    for (const mobile of [false,true]) {
+      for (const name of s5RecoveryCases) {
+        if (!selected.length || selected.includes(name)) await startRecovery(origin,mobile,name);
+      }
+    }
+  } else if (process.argv.includes("--fast-only")) {
     results.push(await fastHandoff(origin,false,3));
     results.push(await fastHandoff(origin,true,8));
   } else {
@@ -349,7 +545,7 @@ try {
     results.push(await fastHandoff(origin,false,3));
     results.push(await fastHandoff(origin,true,8));
   }
-  console.log(JSON.stringify({ result:"PASS", browser:browser.version(), fixtures:results },null,2));
+  console.log(JSON.stringify({ result:process.exitCode === 1 ? "FAIL" : "PASS", browser:browser.version(), fixtures:results },null,2));
 } finally {
   await browser?.close();
   await server.close();

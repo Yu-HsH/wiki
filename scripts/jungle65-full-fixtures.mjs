@@ -129,6 +129,12 @@ const setPlayer = (roomId, userId, patch) => Object.assign(players.get(roomId).f
 
 // ── Realtime websocket fixture ─────────────────────────────────
 const sockets = new Set();
+function disconnectRealtime(roomId) {
+  const affected = [...sockets].filter(socket => [...socket.topics.keys()].some(topic => topic.includes(roomId)));
+  for (const { ws } of affected) ws.close({ code:1012, reason:"fixture restart" });
+  return affected.length;
+}
+
 function notify(roomId, table = null) {
   setTimeout(() => {
     for (const s of sockets) for (const [topic, sub] of s.topics) {
@@ -294,8 +300,10 @@ async function launch(){
   });
 }
 async function close(){await browser?.close();await server.close();}
-async function context(userKey, { width = 1440, height = 1000, local = {}, guest = false, anonymous = false } = {}) {
-  const ctx = await browser.newContext({ viewport: { width, height },reducedMotion:"reduce",serviceWorkers:"block",hasTouch:width<=390 });
+async function context(userKey, { width = 1440, height = 1000, local = {}, guest = false, anonymous = false,
+  mobile = false, onRealtime } = {}) {
+  const ctx = await browser.newContext({ viewport: { width, height },reducedMotion:"reduce",serviceWorkers:"block",
+    hasTouch:width<=390, isMobile:mobile });
   await ctx.route("**/*", async (route) => {
     const url = new URL(route.request().url());
     if (url.origin === base || url.origin === api) return route.continue();
@@ -313,6 +321,7 @@ async function context(userKey, { width = 1440, height = 1000, local = {}, guest
       if (event === "phx_join") {
         const bindings = (payload?.config?.postgres_changes ?? []).map((b, i) => ({ ...b, id: 7000 + i }));
         entry.topics.set(topic, { bindings });
+        onRealtime?.(topic.split(":")[1]);
         return ws.send(JSON.stringify([joinRef, ref, topic, "phx_reply", { status: "ok", response: { postgres_changes: bindings } }]));
       }
       if (event === "phx_leave") entry.topics.delete(topic);
@@ -409,4 +418,4 @@ function finalizeGroup(id, members, spec) {
   return Object.fromEntries(results.map((r) => [r.user_id, r]));
 }
 
-export {before,base,api,output,checks,check,consoleErrors,rpcCalls,fontNetwork,USERS,START,MIDDLE,TARGET,OTHER,MANY,graph,pageId,htmlOf,linksOf,rooms,players,itemStates,events,singleRuns,ledger,unlocks,ledgerRow,achievement,duelRoom,groupRoom,finishedDuel,finalizeGroup,notify,context,shot,noOverflow,stat,json,iso,now,extendApi,launch,close};
+export {before,base,api,output,checks,check,consoleErrors,rpcCalls,fontNetwork,USERS,START,MIDDLE,TARGET,OTHER,MANY,graph,pageId,htmlOf,linksOf,rooms,players,itemStates,events,singleRuns,ledger,unlocks,ledgerRow,achievement,duelRoom,groupRoom,finishedDuel,finalizeGroup,notify,disconnectRealtime,context,shot,noOverflow,stat,json,iso,now,extendApi,launch,close};

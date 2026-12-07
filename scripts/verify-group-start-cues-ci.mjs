@@ -110,8 +110,14 @@ async function trial({ name, size, width, fast = false, handoff = false, warm = 
       assert.deepEqual(await effects(page), []);
       return;
     }
+    if (policy === "hidden") {
+      await expect(page.locator("a[data-wiki-title]").first()).toBeAttached();
+      await expect(pick(page)).toHaveCount(0);
+      assert.deepEqual(await effects(page), []);
+      return;
+    }
     await expect(pick(page)).toBeVisible();
-    if (policy === "reduced" || policy === "hidden") {
+    if (policy === "reduced") {
       await expect(pick(page)).not.toHaveClass(/is-group-sequence/);
       await expect(pick(page)).toContainText(START);
       await expect(pick(page)).toContainText(TARGET);

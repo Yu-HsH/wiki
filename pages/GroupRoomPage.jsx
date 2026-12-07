@@ -17,7 +17,8 @@ import {
 } from "../services/groupMultiplayerService";
 import { fetchPageSummary, searchWikiTitleCandidates } from "../services/wikiService";
 import { ensureWikiSnapshot } from "../services/wikiSnapshotService";
-import { createGroupEntryMarker } from "../utils/groupGameFlow";
+import { createGroupEntryMarker, isGroupPlayerFinished, isGroupPlayerInactive } from "../utils/groupGameFlow";
+import { isRecentGroupStart } from "../utils/groupStartPresentation.js";
 import UserProfileModal from "../components/UserProfileModal"; // 1. 모달 import
 import ExpeditionDialog from "../components/wiki-race/ExpeditionDialog.jsx";
 import ProfileCard from "../components/ProfileCard";
@@ -38,6 +39,12 @@ import {
 } from "../components/wiki-race/LobbyParts";
 
 const GROUP_RULES = "3–8명 · 20분 · 무아이템 · 동일 코스";
+const GAME_ROOM_STATUSES = ["starting", "playing", "grace_period"];
+
+function newestRoom(current, incoming) {
+    return current?.id === incoming.id && Number(current.state_version) > Number(incoming.state_version)
+        ? current : incoming;
+}
 const nameOfPlayer = (player) =>
     resolveDisplayName(buildProfileCard({ nickname: player?.nickname_snapshot }), NAME_FALLBACK.PARTICIPANT);
 
@@ -123,20 +130,27 @@ export default function GroupRoomPage() {
                 setPending(true);
                 setSubmitError("");
 
-                const roomData = await fetchGroupRoom(roomId);
+                let roomData = await fetchGroupRoom(roomId);
                 if (roomData.status === "expired") {
                     throw new Error("장시간 활동이 없어 만료된 대기방입니다. 새로운 방을 선택해 주세요.");
                 }
 
                 if (roomData.status === "waiting") {
                     // Never render a fake waiting lobby when server rejects an expired or full room.
-                    await joinGroupRoom(roomId);
+                    try {
+                        await joinGroupRoom(roomId);
+                    } catch (error) {
+                        // The start may commit after the waiting-room read but before join.
+                        const latest = await fetchGroupRoom(roomId);
+                        if (!GAME_ROOM_STATUSES.includes(latest.status)) throw error;
+                        roomData = latest;
+                    }
                 }
 
                 const playerData = await fetchGroupRoomPlayers(roomId);
                 observeLobbyAudio({ room: roomData, players: playerData });
 
-                setRoom(roomData);
+                setRoom((current) => newestRoom(current, roomData));
                 setPlayers(playerData);
             } catch (error) {
                 setSubmitError(
@@ -170,7 +184,7 @@ export default function GroupRoomPage() {
                     try {
                         const latestRoom = await fetchGroupRoom(roomId);
                         observeLobbyAudio({ room: latestRoom }, true);
-                        setRoom(latestRoom);
+                        setRoom((current) => newestRoom(current, latestRoom));
                     } catch (error) {
                         console.error("group room refresh failed:", error);
                     }
@@ -208,17 +222,21 @@ export default function GroupRoomPage() {
     }, [roomId]);
 
     useEffect(() => {
-        if (room?.status === "waiting") {
+        if (pending || room?.id !== roomId) return;
+        if (room.status === "waiting") {
             observedWaitingRoom.current = roomId;
             return;
         }
-        if (!["starting", "playing", "grace_period"].includes(room?.status)) return;
+        if (!GAME_ROOM_STATUSES.includes(room.status)) return;
 
-        const fresh = observedWaitingRoom.current === roomId;
+        const opening = observedWaitingRoom.current === roomId || room.status === "starting" ||
+            isRecentGroupStart(room.game_starts_at || room.started_at);
+        const fresh = opening && myPlayer && !isGroupPlayerInactive(myPlayer) &&
+            !isGroupPlayerFinished(myPlayer) && !Number(myPlayer.move_count);
         observedWaitingRoom.current = null;
         const entryToken = fresh ? createGroupEntryMarker({ roomId, storage: sessionStorage }) : null;
         navigate(`/multiplayer/group/game/${roomId}`, { state: { groupEntryToken: entryToken } });
-    }, [room, roomId, navigate]);
+    }, [room, roomId, myPlayer, navigate, pending]);
 
     // 제출된 후보가 바뀔 때만 복원한다. 참가자 목록 재조회마다 다시 쓰면 "다시 선택"이 되돌아간다.
     const mySubmittedTitle = myPlayer?.submitted_target_title;

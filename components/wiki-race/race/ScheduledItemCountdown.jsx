@@ -1,14 +1,14 @@
-import React, { cloneElement, useEffect, useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { CountdownJournal } from "../../CountdownOverlay.jsx";
 import { useDisplayNow } from "../../group-items-playtest/useDisplayNow.js";
 import { audioManager } from "../../../services/audioManager.js";
 import { GROUP_PICK_CATCHUP_MS, GROUP_START_SOUND_MAX_AGE_MS } from "../../../utils/groupStartPresentation.js";
+import useDocumentVisible from "../../../hooks/useDocumentVisible.js";
 
 const introMs = GROUP_PICK_CATCHUP_MS;
-const holdMs = 400;
 const countdownMs = 3000;
 
-export default function ScheduledItemCountdown({ roomId, startsAt, serverObservedAt, clockAnchor, startTitle, targetTitle, onBoundary, intro }) {
+export default function ScheduledItemCountdown({ roomId, startsAt, serverObservedAt, clockAnchor, startTitle, targetTitle, onBoundary, intro, groupStart = false }) {
   const deadline = Date.parse(startsAt);
   const countKey = `item-count:${roomId}:${startsAt}`;
   const [passedDeadline, setPassedDeadline] = useState(() => {
@@ -18,26 +18,28 @@ export default function ScheduledItemCountdown({ roomId, startsAt, serverObserve
   const remaining = deadline - now;
   const seconds = Math.ceil(remaining / 1000);
   const reached = passedDeadline || seconds <= 0;
-  const inIntro = Boolean(!reached && intro && remaining > countdownMs);
-  const [introOffset] = useState(() => introMs + holdMs + countdownMs - remaining);
+  const visible = useDocumentVisible();
+  const [introStarted, setIntroStarted] = useState(false);
+  const canStartIntro = Boolean(intro && !reached && remaining >= countdownMs + introMs);
+  useEffect(() => {
+    if (!visible) setIntroStarted(false);
+    else if (canStartIntro) setIntroStarted(true);
+  }, [visible, canStartIntro]);
+  const inIntro = Boolean(visible && !reached && introStarted && intro && remaining > countdownMs);
   const tick = !reached && seconds >= 1 && seconds <= 3 ? seconds : null;
   const callback = useRef(onBoundary);
   callback.current = onBoundary;
 
   useEffect(() => {
-    if (tick === null || document.hidden || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (tick === null || !visible || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const controller = new AbortController();
     queueMicrotask(() => {
       if (controller.signal.aborted) return;
-      try {
-        const last = Number(sessionStorage.getItem(countKey) ?? 4);
-        if (tick >= last) return;
-        sessionStorage.setItem(countKey, String(tick));
-      } catch { /* Audio preferences still apply. */ }
-      void audioManager.play("tick", { key: `${countKey}:${tick}`, maxAge: GROUP_START_SOUND_MAX_AGE_MS, signal: controller.signal });
+      void audioManager.play("tick", { key: `${countKey}:${tick}`, maxAge: GROUP_START_SOUND_MAX_AGE_MS,
+        signal: controller.signal, waitForUnlock:groupStart });
     });
     return () => controller.abort();
-  }, [countKey, tick]);
+  }, [countKey, tick, groupStart, visible]);
 
   useEffect(() => {
     if (!reached) return;
@@ -48,13 +50,11 @@ export default function ScheduledItemCountdown({ roomId, startsAt, serverObserve
     return () => clearInterval(interval);
   }, [reached, countKey]);
 
+  if (groupStart && !visible) return null;
+
   return <div className="countdown-overlay wr-page wr-start-overlay item-race-countdown" aria-live="assertive" aria-atomic="true"
     data-server-start-at={deadline} data-countdown-stage={inIntro ? "intro" : reached ? "handoff" : tick ? "countdown" : "waiting"}>
-    {inIntro ? <div className="item-race-intro">{cloneElement(intro, {
-      presentationDuration:introMs,
-      scheduledElapsedMs:introOffset,
-      motionEligible:introOffset < introMs,
-    })}</div> : <CountdownJournal value={reached ? "시작 확인 중" : tick ?? "출발 준비"}
+    {inIntro ? <div className="item-race-intro">{intro}</div> : <CountdownJournal value={reached ? "시작 확인 중" : tick ?? "출발 준비"}
       startTitle={startTitle} targetTitle={targetTitle} sequence arrival={reached} />}
   </div>;
 }

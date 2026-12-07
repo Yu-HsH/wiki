@@ -1,6 +1,6 @@
 // Crossing detector driven ONLY by the animation's existing clock. No timers.
 // A late initial mount, frame stall, skip, hide or restored scene consumes past cues.
-export function createAudioTimeline() {
+export function createAudioTimeline({ visibleFrame = false } = {}) {
   let previous = null;
   const fired = new Set();
   return (ms, cues, enabled = true) => {
@@ -9,7 +9,8 @@ export function createAudioTimeline() {
     for (const cue of cues) {
       if (fired.has(cue.id) || ms < cue.at) continue;
       fired.add(cue.id);
-      if (enabled && from < cue.at && ms - cue.at <= 120 && (from < 0 ? ms <= 120 : ms - from <= 250)) result.push(cue);
+      const timely = visibleFrame || (ms - cue.at <= 120 && (from < 0 ? ms <= 120 : ms - from <= 250));
+      if (enabled && from < cue.at && timely) result.push(cue);
     }
     return result;
   };

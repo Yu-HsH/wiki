@@ -12,7 +12,7 @@ export function readAudioSettings(raw) {
   } catch { return { ...DEFAULT_AUDIO_SETTINGS }; }
 }
 
-/** One lazy Web Audio graph. Effects never queue across unlock, decoding, hide or routes. */
+/** One lazy Web Audio graph. A timed cue can wait for a gesture within its display window. */
 export class AudioManager {
   constructor(host = typeof window === 'undefined' ? null : window) {
     this.host = host;
@@ -207,7 +207,8 @@ export class AudioManager {
       this.voices.delete(voice);
     }
   }
-  beginScope(scope) {
+  beginScope(scope, { resume = false } = {}) {
+    if (resume) this.cancelledScopes.delete(scope);
     // A tail may outlive its cover, but never a new sequence of the same kind.
     const family = scope.slice(0, scope.indexOf(':') + 1);
     for (const voice of this.voices) if (voice.completedScope && voice.completedScope !== scope && voice.completedScope.startsWith(family)) {
@@ -262,20 +263,50 @@ export class AudioManager {
     } catch { return false; }
     finally { this.uiPending = false; }
   }
-  async play(name, { key, maxAge = 180, signal } = {}) {
-    if (!this.claim(key)) return false;
+  waitForUnlock(maxAge, signal) {
+    return new Promise(resolve => {
+      const finish = ready => {
+        clearTimeout(timer);
+        unsubscribe();
+        signal?.removeEventListener('abort', cancel);
+        resolve(ready);
+      };
+      const cancel = () => finish(false);
+      const unsubscribe = this.subscribe(() => {
+        if (this.unlocked && this.context?.state === 'running') finish(true);
+      });
+      const timer = setTimeout(cancel, maxAge);
+      signal?.addEventListener('abort', cancel, { once: true });
+    });
+  }
+  async play(name, { key, maxAge = 180, signal, waitForUnlock = false } = {}) {
+    if (!key || this.claims.has(key) || this.claims.size >= 2048) return false;
     if (signal?.aborted || [...this.cancelledScopes].some(scope => key.startsWith(`${scope}:`))) {
       this.log('sfx-skip', { sound: name, reason: 'cancelled' }); return false;
     }
     const asset = AUDIO_ASSETS[name], start = this.host?.performance.now(), epoch = this.epoch;
-    if (!asset || !this.unlocked || this.context?.state !== 'running' || this.settings.muted || !this.settings.sfx || this.host.document.hidden) { this.log('sfx-skip', {sound:name,reason:this.host?.document.hidden?'hidden':this.settings.muted||!this.settings.sfx?'muted':'locked'}); return false; }
-    const buffer = await this.load(name), nowMs = this.host.performance.now();
-    const cancelled = signal?.aborted || epoch !== this.epoch || [...this.cancelledScopes].some(scope => key.startsWith(`${scope}:`))
-      || this.host.document.hidden || this.settings.muted || !this.settings.sfx || this.context.state !== 'running';
-    const reason = cancelled ? 'cancelled' : !buffer ? 'unavailable' : nowMs - start > maxAge ? 'expired' : null;
+    if (!asset || !this.host) return false;
+    if (this.host.document.hidden || this.settings.muted || !this.settings.sfx) {
+      this.log('sfx-skip', { sound:name, reason:this.host.document.hidden ? 'hidden' : 'muted' });
+      return false;
+    }
+    if ((!this.unlocked || this.context?.state !== 'running') &&
+      (!waitForUnlock || !await this.waitForUnlock(maxAge, signal))) {
+      this.log('sfx-skip', { sound:name, reason:signal?.aborted || epoch !== this.epoch ? 'cancelled' : 'locked' });
+      return false;
+    }
+    const cancelled = () => signal?.aborted || epoch !== this.epoch ||
+      [...this.cancelledScopes].some(scope => key.startsWith(`${scope}:`)) ||
+      this.host.document.hidden || this.settings.muted || !this.settings.sfx || this.context?.state !== 'running';
+    if (cancelled()) return false;
+    let buffer = await this.load(name);
+    if (!buffer && waitForUnlock && !cancelled() && this.host.performance.now() - start < maxAge) {
+      buffer = await this.load(name);
+    }
+    const nowMs = this.host.performance.now();
+    const reason = cancelled() ? 'cancelled' : !buffer ? 'unavailable' : nowMs - start > maxAge ? 'expired' : null;
     if (reason) { this.log('sfx-skip', { sound:name, reason }); return false; }
-    if (nowMs - (this.lastPlay.get(name) ?? -Infinity) < 70) return false;
-    this.lastPlay.set(name, nowMs);
+    if (this.claims.has(key) || this.claims.size >= 2048 || nowMs - (this.lastPlay.get(name) ?? -Infinity) < 70) return false;
     const at = this.context.currentTime;
     // Rewards yield the long arrival jingle; no delayed reward queue after navigation.
     if (asset.category === 'reward') for (const voice of this.voices) if (voice.category === 'result') {
@@ -299,7 +330,19 @@ export class AudioManager {
       this.voices.delete(voice); source.disconnect(); gain.disconnect();
       if (voice.category === 'result') void this.syncBgm();
     };
-    source.start(at, 0, length); this.log('sfx', { sound: name, category: asset.category || 'effect' }); return true;
+    try {
+      source.start(at, 0, length);
+    } catch {
+      this.voices.delete(voice);
+      source.disconnect();
+      gain.disconnect();
+      this.log('sfx-skip', { sound:name, reason:'unavailable' });
+      return false;
+    }
+    this.lastPlay.set(name, nowMs);
+    this.claim(key);
+    this.log('sfx', { sound: name, category: asset.category || 'effect' });
+    return true;
   }
 }
 export const audioManager = new AudioManager();
