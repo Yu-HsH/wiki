@@ -114,6 +114,8 @@ export class AudioManager {
     if (this.scene?.startsWith('/multiplayer/game/')) this.prepare(['impact','tick','go','navigate','ink','seal','shield','reflect','move','itemReveal','win','loss','retire','denied','connectionLost','connectionRestored']);
     else if (this.scene === '/game') this.prepare(['open','flip','reveal','tick','go','navigate','finish','connectionLost','connectionRestored']);
     else if (this.scene?.startsWith('/multiplayer/group/game/')) this.prepare(['open','reveal','tick','go','navigate','finish','personalArrival','connectionLost','connectionRestored']);
+    else if (this.scene?.startsWith('/multiplayer/group/room/')) this.prepare(['join','ready','denied','open','reveal','tick','go']);
+    else if (this.scene?.startsWith('/multiplayer/group-items/')) this.prepare(['open','reveal','tick','go','itemReveal','denied']);
     else if (/^\/multiplayer\/(group\/)?room\//.test(this.scene || '')) this.prepare(['join','ready','denied']);
     else if (this.scene?.startsWith('/profile')) this.prepare(['saved','denied']);
   }
@@ -260,15 +262,18 @@ export class AudioManager {
     } catch { return false; }
     finally { this.uiPending = false; }
   }
-  async play(name, { key, maxAge = 180 } = {}) {
+  async play(name, { key, maxAge = 180, signal } = {}) {
     if (!this.claim(key)) return false;
-    if ([...this.cancelledScopes].some(scope => key.startsWith(`${scope}:`))) {
+    if (signal?.aborted || [...this.cancelledScopes].some(scope => key.startsWith(`${scope}:`))) {
       this.log('sfx-skip', { sound: name, reason: 'cancelled' }); return false;
     }
     const asset = AUDIO_ASSETS[name], start = this.host?.performance.now(), epoch = this.epoch;
     if (!asset || !this.unlocked || this.context?.state !== 'running' || this.settings.muted || !this.settings.sfx || this.host.document.hidden) { this.log('sfx-skip', {sound:name,reason:this.host?.document.hidden?'hidden':this.settings.muted||!this.settings.sfx?'muted':'locked'}); return false; }
     const buffer = await this.load(name), nowMs = this.host.performance.now();
-    if (!buffer || epoch !== this.epoch || [...this.cancelledScopes].some(scope => key.startsWith(`${scope}:`)) || nowMs - start > maxAge || this.host.document.hidden || this.settings.muted || !this.settings.sfx || this.context.state !== 'running') { this.log('sfx-skip',{sound:name,reason:!buffer?'unavailable':nowMs-start>maxAge?'expired':'cancelled'}); return false; }
+    const cancelled = signal?.aborted || epoch !== this.epoch || [...this.cancelledScopes].some(scope => key.startsWith(`${scope}:`))
+      || this.host.document.hidden || this.settings.muted || !this.settings.sfx || this.context.state !== 'running';
+    const reason = cancelled ? 'cancelled' : !buffer ? 'unavailable' : nowMs - start > maxAge ? 'expired' : null;
+    if (reason) { this.log('sfx-skip', { sound:name, reason }); return false; }
     if (nowMs - (this.lastPlay.get(name) ?? -Infinity) < 70) return false;
     this.lastPlay.set(name, nowMs);
     const at = this.context.currentTime;

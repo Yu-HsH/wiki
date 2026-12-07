@@ -60,6 +60,22 @@ test('slow decoding expires a sound rather than firing late', async () => {
   const host=fakeHost(),m=new AudioManager(host); await m.unlock();
   host.fetch=async()=>{host.tick(220);return {ok:true,arrayBuffer:async()=>new ArrayBuffer(2)};};
   assert.equal(await m.play('go',{key:'late'}),false);
+  assert.equal(host.events.at(-1).reason,'expired');
+});
+test('group cue keeps its bounded decode window and never queues after cancellation', async () => {
+  const host=fakeHost(), m=new AudioManager(host);
+  await m.unlock();
+  host.fetch=async()=>{ host.tick(240); return { ok:true, arrayBuffer:async()=>new ArrayBuffer(2) }; };
+  assert.equal(await m.play('reveal',{ key:'group-reveal', maxAge:350 }),true);
+  let release;
+  host.fetch=()=>new Promise(resolve=>{ release=resolve; });
+  const abort=new AbortController();
+  const pending=m.play('go',{ key:'group-go', maxAge:350, signal:abort.signal });
+  abort.abort();
+  host.tick(400);
+  release({ ok:true, arrayBuffer:async()=>new ArrayBuffer(2) });
+  assert.equal(await pending,false);
+  assert.equal(host.events.at(-1).reason,'cancelled');
 });
 test('autoplay rejection safely recovers on a later gesture', async () => {
   const host=fakeHost(),m=new AudioManager(host); await m.unlock();

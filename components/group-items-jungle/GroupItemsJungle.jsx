@@ -55,7 +55,7 @@ function supplyDeadline(startedAt, supply) {
   return nextRound === 0 ? startedAt : startedAt + (20 + (nextRound - 1) * 25) * 1000;
 }
 
-function PlayingGroup({ scope, transport, journal, makeRequestId, loadDocument, prepareLink, startTitle, target, warningWindowMs, refreshMs, onPulse, subscribe, itemPresentation, kionDock, players = [], roomRoster, matchClock, roomActions, explorationHints, gameAudioRoute, audioControls, lifecycle, enteredFromLobby, startCueActive = false, connectionFailure, onAuthFailure, onRoomRefresh, onItemReady }) {
+function PlayingGroup({ scope, transport, journal, makeRequestId, loadDocument, prepareLink, startTitle, target, warningWindowMs, refreshMs, onPulse, subscribe, itemPresentation, kionDock, players = [], roomRoster, matchClock, roomActions, explorationHints, gameAudioRoute, audioControls, lifecycle, enteredFromLobby, startCueActive = false, startIntro, connectionFailure, onAuthFailure, onRoomRefresh, onItemReady }) {
   const product = isProductS4Scope(scope);
   const s5 = isS5Scope(scope);
   const [moveMotion, approveMoveMotion] = useRaceMotion();
@@ -456,8 +456,8 @@ function PlayingGroup({ scope, transport, journal, makeRequestId, loadDocument, 
     : undefined;
   return <div className="group-items-jungle">
     <RaceFrame mode="group" label="그룹 아이템 경기" motion={moveMotion}>
-      <ItemRaceStart active={startCueActive} startedAt={lifecycle?.started_at}
-        startTitle={startTitle ?? article?.title} targetTitle={target?.title} />
+      {startIntro || <ItemRaceStart active={startCueActive} startedAt={lifecycle?.started_at}
+        startTitle={startTitle ?? article?.title} targetTitle={target?.title} />}
       <RaceHud>
         <HudBrand mode="그룹 아이템전"/>
         <div className="product-item-race-course">

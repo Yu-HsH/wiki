@@ -53,7 +53,9 @@ import {
     countGroupStandings,
 } from "../utils/resultPresentation.js";
 import WikiViewer from "../components/WikiViewer";
-import CountdownOverlay from "../components/CountdownOverlay";
+import CountdownOverlay, { CountdownJournal, GROUP_COUNTDOWN_MS } from "../components/CountdownOverlay";
+import { GROUP_PICK_CATCHUP_MS, GROUP_PICK_MS, GROUP_START_SOUND_MAX_AGE_MS, groupCourseScene, isGroupServerPlaying } from "../utils/groupStartPresentation.js";
+import { hasSeenScene } from "../utils/resultJournal.js";
 import {
     ConnectionDot,
     HudArrow,
@@ -154,6 +156,10 @@ export default function GroupGamePage() {
     }
 
     const [phase, setPhase] = useState(initialEntryRef.current.phase);
+    const [showGroupGo, setShowGroupGo] = useState(false);
+    const courseSceneKey = `${roomId}:${user?.id}`;
+    const startPresentationRef = useRef(null);
+    const pickDurationRef = useRef(GROUP_PICK_MS);
     const resultRecoveredRef = useRef(false);
     const finalResultRecoveredRef = useRef(false);
     const [room, setRoom] = useState(null);
@@ -503,9 +509,34 @@ export default function GroupGamePage() {
         showFinalGroupRoom,
     ]);
 
+    const completeGroupStart = useCallback(() => {
+        if (startPresentationRef.current === "picking") return;
+        if (startPresentationRef.current === "countdown" && !document.hidden) setShowGroupGo(true);
+        startPresentationRef.current = null;
+        setPhase((previous) => [GROUP_GAME_PHASE.PICKING, GROUP_GAME_PHASE.COUNTDOWN].includes(previous)
+            ? GROUP_GAME_PHASE.PLAYING : previous);
+    }, []);
+
+    useEffect(() => {
+        if (!showGroupGo) return;
+        const controller = new AbortController();
+        if (!document.hidden && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+            void audioManager.play("go", {
+                key: `group-go:${courseSceneKey}`, maxAge: GROUP_START_SOUND_MAX_AGE_MS, signal: controller.signal,
+            });
+        }
+        const timer = setTimeout(() => setShowGroupGo(false), 500);
+        return () => {
+            clearTimeout(timer);
+            controller.abort();
+        };
+    }, [courseSceneKey, showGroupGo]);
+
     const recoverGame = useCallback(async (entryPhase = GROUP_GAME_PHASE.RECOVERING) => {
         if (!roomId || !user?.id || leavingRef.current) return;
         recoveringRef.current = true;
+        startPresentationRef.current = null;
+        setShowGroupGo(false);
 
         setTarget((previous) => previous.sourceRoomId === roomId
             ? previous
@@ -568,15 +599,16 @@ export default function GroupGamePage() {
 
             if (recoveryGenerationRef.current !== generation) return;
 
-            if (!initialValidationCompletedRef.current) {
-                consumeGroupEntryMarker(initialEntryRef.current, sessionStorage);
-                initialValidationCompletedRef.current = true;
-            }
-
             const { session, page } = restored;
             if (!snapshotGuardRef.current.accept(read, session.room, session.players)) {
                 trace("discard-response", { read, source: "recovery" });
                 return;
+            }
+            const freshHandoff = !initialValidationCompletedRef.current &&
+                initialEntryRef.current.phase === GROUP_GAME_PHASE.INITIALIZING;
+            if (!initialValidationCompletedRef.current) {
+                consumeGroupEntryMarker(initialEntryRef.current, sessionStorage);
+                initialValidationCompletedRef.current = true;
             }
             roomRef.current = session.room;
             playersRef.current = session.players;
@@ -619,8 +651,14 @@ export default function GroupGamePage() {
                 return;
             }
 
-            const restoredPhase = getRestoredGroupPhase(session, saved);
-            const enteredPlaying = restoredPhase === GROUP_GAME_PHASE.PLAYING;
+            const enteredPlaying = isGroupServerPlaying(session.room);
+            const showPick = freshHandoff && !hasSeenScene(window.localStorage, groupCourseScene(courseSceneKey));
+            if (showPick) {
+                startPresentationRef.current = "picking";
+                pickDurationRef.current = enteredPlaying ? GROUP_PICK_CATCHUP_MS : GROUP_PICK_MS;
+            }
+            const restoredPhase = showPick ? GROUP_GAME_PHASE.PICKING
+                : enteredPlaying ? GROUP_GAME_PHASE.PLAYING : GROUP_GAME_PHASE.COUNTDOWN;
             resultRecoveredRef.current = false;
             finalResultRecoveredRef.current = false;
 
@@ -673,6 +711,7 @@ export default function GroupGamePage() {
         fetchGroupRoomSnapshot,
         finalizeExpiredRoom,
         clearLocalGameState,
+        courseSceneKey,
         loadLocalGameState,
         saveLocalGameState,
         syncServerTarget,
@@ -715,22 +754,13 @@ export default function GroupGamePage() {
         setPlayers(session.players);
         syncServerTarget(session.room, session.players);
 
-        const serverIsPlaying =
-            session.outcome === "active" &&
-            ["playing", "grace_period"].includes(session.room.status);
+        const serverIsPlaying = session.outcome === "active" && isGroupServerPlaying(session.room);
 
         if (serverIsPlaying) {
-            // 다른 참가자가 먼저 활성화했거나 F5로 복구한 경우에도
-            // 로컬 카운트다운을 다시 재생하지 않고 서버 상태를 따른다.
             activationCompletedRef.current = true;
             saveLocalGameState({ enteredPlaying: true });
             setRemainingSeconds(getGroupRemainingSeconds(session.room));
-            setPhase((previous) => [
-                GROUP_GAME_PHASE.PICKING,
-                GROUP_GAME_PHASE.COUNTDOWN,
-            ].includes(previous)
-                ? GROUP_GAME_PHASE.PLAYING
-                : previous);
+            completeGroupStart();
         }
 
         if (session.outcome !== "active") {
@@ -763,6 +793,7 @@ export default function GroupGamePage() {
         }
     }, [
         roomId,
+        completeGroupStart,
         fetchGroupRoomSnapshot,
         finalizeExpiredRoom,
         loadLocalGameState,
@@ -1247,15 +1278,17 @@ export default function GroupGamePage() {
             try {
                 const activatedRoom = await activateGroupRoomGame(roomId);
 
+                if (leavingRef.current || roomRef.current?.status === "finished") return;
                 if (!["playing", "grace_period"].includes(activatedRoom?.status)) {
                     throw new Error("서버가 경기 활성화 상태를 반환하지 않았습니다.");
                 }
 
                 activationCompletedRef.current = true;
-                setRoom((previous) => ({ ...previous, ...activatedRoom }));
+                roomRef.current = { ...roomRef.current, ...activatedRoom };
+                setRoom(roomRef.current);
                 saveLocalGameState({ enteredPlaying: true });
                 setRecovery(null);
-                setPhase(GROUP_GAME_PHASE.PLAYING);
+                completeGroupStart();
             } catch (error) {
                 const normalized = normalizeOnlineGameError(
                     error,
@@ -1274,11 +1307,25 @@ export default function GroupGamePage() {
 
         activationInFlightRef.current = activationPromise;
         return activationPromise;
-    }, [roomId, saveLocalGameState]);
+    }, [roomId, saveLocalGameState, completeGroupStart]);
+
+    const handlePickComplete = () => {
+        if (startPresentationRef.current !== "picking") return;
+        startPresentationRef.current = "countdown";
+        if (activationCompletedRef.current) completeGroupStart();
+        else setPhase(GROUP_GAME_PHASE.COUNTDOWN);
+    };
+
+    useEffect(() => {
+        if (phase !== GROUP_GAME_PHASE.COUNTDOWN || startPresentationRef.current) return;
+        // Keep the preparation window on recovery without replaying the scene.
+        const timer = setTimeout(() => void handleCountdownComplete(), GROUP_PICK_MS + GROUP_COUNTDOWN_MS);
+        return () => clearTimeout(timer);
+    }, [phase, handleCountdownComplete]);
 
     const handleMove = async (nextTitle) => {
         if (!canGroupPlayerMove({
-            phase,
+            phase: isGroupServerPlaying(roomRef.current) && !showGroupGo ? phase : null,
             isLoading,
             moveInFlight: moveInFlightRef.current,
             hasFinished: finishedRef.current || myPlayer?.has_finished,
@@ -1858,20 +1905,23 @@ export default function GroupGamePage() {
                 <GroupPickOverlay
                     candidates={candidates}
                     players={players.filter((player) => !isGroupPlayerInactive(player))}
-                    sceneKey={roomId}
-                    startedAt={room?.started_at}
-                    motionEligible={initialEntryRef.current.phase === GROUP_GAME_PHASE.INITIALIZING}
+                    sceneKey={courseSceneKey}
+                    presentationDuration={pickDurationRef.current}
                     startTitle={room?.group_start_title}
                     targetTitle={room?.group_target_title}
-                    onComplete={() => setPhase(GROUP_GAME_PHASE.COUNTDOWN)}
+                    onComplete={handlePickComplete}
                 />
             )}
 
-            {phase === GROUP_GAME_PHASE.COUNTDOWN && (
-                <CountdownOverlay
-                    sceneKey={roomId} mode="group"
-                    onComplete={handleCountdownComplete}
-                />
+            {phase === GROUP_GAME_PHASE.COUNTDOWN && (startPresentationRef.current
+                ? <CountdownOverlay sceneKey={roomId} mode="group" awaitServer onComplete={handleCountdownComplete} />
+                : <div className="countdown-overlay wr-page wr-start-overlay" role="status">
+                    <CountdownJournal value="시작 확인 중" arrival />
+                </div>)}
+            {phase === GROUP_GAME_PHASE.PLAYING && showGroupGo && (
+                <div className="countdown-overlay wr-page wr-start-overlay" role="status">
+                    <CountdownJournal value="시작!" arrival />
+                </div>
             )}
 
             <RaceFrame motion={moveMotion} mode="group" label="그룹 레이스">

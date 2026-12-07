@@ -2,8 +2,9 @@ import React, { cloneElement, useEffect, useRef, useState } from "react";
 import { CountdownJournal } from "../../CountdownOverlay.jsx";
 import { useDisplayNow } from "../../group-items-playtest/useDisplayNow.js";
 import { audioManager } from "../../../services/audioManager.js";
+import { GROUP_PICK_CATCHUP_MS, GROUP_START_SOUND_MAX_AGE_MS } from "../../../utils/groupStartPresentation.js";
 
-const introMs = 3500;
+const introMs = GROUP_PICK_CATCHUP_MS;
 const holdMs = 400;
 const countdownMs = 3000;
 
@@ -25,12 +26,17 @@ export default function ScheduledItemCountdown({ roomId, startsAt, serverObserve
 
   useEffect(() => {
     if (tick === null || document.hidden || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    try {
-      const last = Number(sessionStorage.getItem(countKey) ?? 4);
-      if (tick >= last) return;
-      sessionStorage.setItem(countKey, String(tick));
-    } catch { /* Audio preferences still apply. */ }
-    void audioManager.play("tick", { key: `${countKey}:${tick}` });
+    const controller = new AbortController();
+    queueMicrotask(() => {
+      if (controller.signal.aborted) return;
+      try {
+        const last = Number(sessionStorage.getItem(countKey) ?? 4);
+        if (tick >= last) return;
+        sessionStorage.setItem(countKey, String(tick));
+      } catch { /* Audio preferences still apply. */ }
+      void audioManager.play("tick", { key: `${countKey}:${tick}`, maxAge: GROUP_START_SOUND_MAX_AGE_MS, signal: controller.signal });
+    });
+    return () => controller.abort();
   }, [countKey, tick]);
 
   useEffect(() => {

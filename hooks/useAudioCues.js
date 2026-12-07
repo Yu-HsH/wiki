@@ -23,7 +23,7 @@ export default function useAudioCues(identity, cues) {
       owner.enabled = enabled;
       if (ms < 0) return;
       for (const cue of owner.step(ms, cuesRef.current, enabled && !document.hidden)) {
-        void audioManager.play(cue.sound, { key: `${identity}:${cue.id}` });
+        void audioManager.play(cue.sound, { key: `${identity}:${cue.id}`, maxAge: cue.maxAge });
       }
     };
     frame.complete = finishSounds => {
