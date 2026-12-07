@@ -126,6 +126,7 @@ async function trial(name, width) {
         assert.equal(await cueCount(page,"go"),0);
       } else {
         await expect(pick(page)).toBeVisible({timeout:12000});
+        await expect(page.getByRole("button",{name:/연출 건너뛰기/})).toHaveCount(0);
         await page.mouse.click(10,100);
         if (name === "second-window") {
           const second = await ctx.newPage();
@@ -173,6 +174,7 @@ async function trial(name, width) {
       } else {
         await start(page).click();
         await expect(pick(page)).toBeVisible({timeout:12000});
+        await expect(page.getByRole("button",{name:/연출 건너뛰기/})).toHaveCount(0);
         if (name === "online-during-pick") {
           trace.record({ type:"network", action:"online during picking" });
           await page.evaluate(() => window.dispatchEvent(new Event("online")));
