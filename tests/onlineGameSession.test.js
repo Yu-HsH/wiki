@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { getGroupRetirementResult, getRestoredGroupPhase, GROUP_GAME_PHASE } from "../utils/groupGameFlow.js";
 
 import {
   OnlineGameSessionError,
@@ -27,6 +28,25 @@ const groupPlayer = {
   move_count: 1,
   has_finished: false,
 };
+
+test("복구는 서버 리타이어를 개인 결과로 읽고 종료된 방은 최종 결과로 읽는다", () => {
+  const room = { ...groupRoom, game_starts_at:"2026-07-15T00:00:10.000Z" };
+  const player = { ...groupPlayer, player_status:"retired", retired_at:"2026-07-15T00:02:15.900Z",
+    elapsed_seconds:null, rank:1, xp:100 };
+  const input = { room, players:[player], userId:player.user_id };
+  const session = validateGroupGameSession(input);
+  assert.equal(getRestoredGroupPhase(session, { viewMode:"spectating" }), GROUP_GAME_PHASE.RETIRED);
+  assert.deepEqual(getGroupRetirementResult(room, player), {
+    current_title:"한반도", move_count:1, path_titles:["대한민국", "한반도"], elapsed_seconds:125,
+  });
+  assert.equal(getRestoredGroupPhase(validateGroupGameSession({
+    ...input, room:{ ...room, status:"finished" },
+  })), GROUP_GAME_PHASE.ENDED);
+  assert.equal(getGroupRetirementResult(room, { ...player, player_status:"kicked" }), null);
+  assert.equal(getGroupRetirementResult(room, { ...player, retired_at:null }), null);
+  assert.equal(getGroupRetirementResult({ ...room, game_starts_at:null }, player).elapsed_seconds, null);
+  assert.equal(getGroupRetirementResult(room, { ...player, elapsed_seconds:7 }).elapsed_seconds, 7);
+});
 
 test("단체 게임 복구는 localStorage가 아닌 서버 진행 상태를 반환한다", () => {
   const result = validateGroupGameSession({

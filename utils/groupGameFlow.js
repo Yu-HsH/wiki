@@ -5,6 +5,7 @@ export const GROUP_GAME_PHASE = Object.freeze({
   COUNTDOWN: "countdown",
   PLAYING: "playing",
   FINISHED: "finished",
+  RETIRED: "retired",
   SPECTATING: "spectating",
   ENDED: "ended",
   FATAL_ERROR: "fatalError",
@@ -117,6 +118,20 @@ export function shouldRetireGroupPlayer(room, player) {
   );
 }
 
+export function getGroupRetirementResult(room, player) {
+  const retiredAt = Date.parse(player?.retired_at);
+  if (player?.player_status !== "retired" || !Number.isFinite(retiredAt)) return null;
+  const startedAt = Date.parse(room?.game_starts_at);
+  return {
+    current_title: player.current_title,
+    move_count: player.move_count,
+    path_titles: player.path_titles,
+    elapsed_seconds: player.elapsed_seconds ?? (Number.isFinite(startedAt)
+      ? Math.max(0, Math.floor((retiredAt - startedAt) / 1000))
+      : null),
+  };
+}
+
 export function getGroupEntryPhase({ hasInitialEntryToken }) {
   return hasInitialEntryToken
     ? GROUP_GAME_PHASE.INITIALIZING
@@ -141,6 +156,7 @@ export function getGroupLoadingState(
 
 export function getRestoredGroupPhase(session, savedState = {}) {
   if (session?.outcome === "ended") return GROUP_GAME_PHASE.ENDED;
+  if (session?.outcome === "retired") return GROUP_GAME_PHASE.RETIRED;
 
   if (session?.outcome === "finished") {
     return savedState.viewMode === "spectating"

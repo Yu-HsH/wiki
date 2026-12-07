@@ -35,8 +35,7 @@ test("grace_period 참가자는 유효한 그룹 경기 세션으로 인정한�
 });
 
 test("retired 참가자는 경기 중 pending 세션으로 재진입하지 못한다", () => {
-  assert.throws(
-    () => validateGroupGameSession({
+  const session = validateGroupGameSession({
       room: { ...baseRoom, status: "playing" },
       players: [{
         user_id: "user-1",
@@ -45,9 +44,9 @@ test("retired 참가자는 경기 중 pending 세션으로 재진입하지 못�
         has_finished: false,
       }],
       userId: "user-1",
-    }),
-    (error) => error.code === "PARTICIPANT_INACTIVE"
-  );
+  });
+  assert.equal(session.outcome, "retired");
+  assert.equal(session.currentTitle, undefined);
 });
 
 test("finished 방에서는 retired 참가자도 최종 결과 화면을 복원할 수 있다", () => {

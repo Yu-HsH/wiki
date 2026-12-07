@@ -235,6 +235,7 @@ export function GroupResultA({ result, size, finishedCount, pendingCount, deadli
         <div className="wr-result-row wr-result-stats">
           <div><span className="wr-hud-label">시간</span><strong>{time}</strong></div>
           <div><span className="wr-hud-label">이동</span><strong>{moves}</strong></div>
+          {retired && result?.current_title && <div className="is-wide"><span className="wr-hud-label">마지막 문서</span><strong>{result.current_title}</strong></div>}
           <div className="is-wide"><span className="wr-hud-label">공통 코스</span><span className="wr-result-course">{startTitle || "출발"} <span aria-hidden="true">▸</span> <b>{targetTitle || "목표"}</b></span></div>
         </div>
         <div className="wr-result-row wr-result-route">

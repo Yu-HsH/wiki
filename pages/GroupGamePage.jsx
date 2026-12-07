@@ -101,6 +101,7 @@ import {
     canGroupPlayerMove,
     consumeGroupEntryMarker,
     getGroupLoadingState,
+    getGroupRetirementResult,
     getPendingGroupPlayers,
     getRestoredGroupPhase,
     GROUP_GAME_PHASE,
@@ -189,7 +190,7 @@ export default function GroupGamePage() {
     useGameAudio({ identity: `group:${roomId}:${user?.id}`, route: `/multiplayer/group/game/${roomId}`,
         playing: phase === GROUP_GAME_PHASE.PLAYING && !recovery && !leaving,
         connection: phase === GROUP_GAME_PHASE.PLAYING && !recovery ? 'ok' : recovery?.mode === 'retryable' ? 'lost' : null,
-        ended: room?.status === 'finished' || leaving || [GROUP_GAME_PHASE.FINISHED, GROUP_GAME_PHASE.SPECTATING, GROUP_GAME_PHASE.ENDED].includes(phase) });
+        ended: room?.status === 'finished' || leaving || [GROUP_GAME_PHASE.FINISHED, GROUP_GAME_PHASE.RETIRED, GROUP_GAME_PHASE.SPECTATING, GROUP_GAME_PHASE.ENDED].includes(phase) });
     const [connectionVersion, setConnectionVersion] = useState(0);
     const channelClosedRef = useRef(false);
     const [selectedSpectatorId, setSelectedSpectatorId] = useState(null);
@@ -519,12 +520,13 @@ export default function GroupGamePage() {
         const generation = recoveryGenerationRef.current + 1;
         recoveryGenerationRef.current = generation;
         const read = snapshotGuardRef.current.begin();
-        const loadingState = getGroupLoadingState(entryPhase);
-        setPhase(loadingState.phase);
-        setRecovery({
-            mode: loadingState.mode,
-            message: loadingState.message,
-        });
+        const previousPlayer = playersRef.current.find((player) => player.user_id === user.id);
+        const preservingRetirement = Boolean(getGroupRetirementResult(roomRef.current, previousPlayer));
+        if (!preservingRetirement) {
+            const loadingState = getGroupLoadingState(entryPhase);
+            setPhase(loadingState.phase);
+            setRecovery({ mode: loadingState.mode, message: loadingState.message });
+        }
 
         try {
             const saved = loadLocalGameState() || {};
@@ -589,6 +591,16 @@ export default function GroupGamePage() {
                 activationCompletedRef.current = true;
             }
 
+            if (session.outcome === "retired") {
+                finishedRef.current = true;
+                resultReadErrorRef.current = false;
+                setRecovery(null);
+                setResultReadError(false);
+                setPhase(GROUP_GAME_PHASE.RETIRED);
+                if (channelClosedRef.current) setConnectionVersion((prev) => prev + 1);
+                return;
+            }
+
             if (session.outcome !== "active") {
                 resultRecoveredRef.current = true;
                 finalResultRecoveredRef.current = session.outcome === "ended";
@@ -648,6 +660,11 @@ export default function GroupGamePage() {
             if (channelClosedRef.current) setConnectionVersion((prev) => prev + 1);
         } catch (error) {
             if (recoveryGenerationRef.current !== generation || !snapshotGuardRef.current.isCurrent(read)) return;
+            if (preservingRetirement) {
+                resultReadErrorRef.current = true;
+                setResultReadError(true);
+                return;
+            }
             const normalized = normalizeOnlineGameError(
                 error,
                 "일시적으로 게임 연결을 복구하지 못했습니다."
@@ -731,6 +748,13 @@ export default function GroupGamePage() {
             ].includes(previous)
                 ? GROUP_GAME_PHASE.PLAYING
                 : previous);
+        }
+
+        if (session.outcome === "retired") {
+            finishedRef.current = true;
+            setRecovery(null);
+            setPhase(GROUP_GAME_PHASE.RETIRED);
+            return;
         }
 
         if (session.outcome !== "active") {
@@ -989,7 +1013,7 @@ export default function GroupGamePage() {
     // One scheduled request at a time, paused hidden/
     // offline, stopped on final result, leave or unmount. Failures back off to 30s.
     useEffect(() => {
-        if (![GROUP_GAME_PHASE.PLAYING, GROUP_GAME_PHASE.FINISHED, GROUP_GAME_PHASE.SPECTATING].includes(phase) || leaving) return;
+        if (![GROUP_GAME_PHASE.PLAYING, GROUP_GAME_PHASE.FINISHED, GROUP_GAME_PHASE.RETIRED, GROUP_GAME_PHASE.SPECTATING].includes(phase) || leaving) return;
         let stopped = false, busy = false, timer, failures = 0;
         const check = async (source) => {
             clearTimeout(timer);
@@ -1224,6 +1248,7 @@ export default function GroupGamePage() {
             GROUP_GAME_PHASE.ENDED,
             GROUP_GAME_PHASE.PLAYING,
             GROUP_GAME_PHASE.FINISHED,
+            GROUP_GAME_PHASE.RETIRED,
             GROUP_GAME_PHASE.SPECTATING,
         ].includes(phase)) return;
         setRetiredHold(false);
@@ -1277,6 +1302,7 @@ export default function GroupGamePage() {
     }, [roomId, saveLocalGameState]);
 
     const handleMove = async (nextTitle) => {
+        if (leavingRef.current || recoveringRef.current) return;
         if (!canGroupPlayerMove({
             phase,
             isLoading,
@@ -1388,21 +1414,15 @@ export default function GroupGamePage() {
     };
 
     const handleReturnToLobby = async (retireReason = "forfeited") => {
-        if (leaving) return;
+        if (leavingRef.current || moveInFlightRef.current) return false;
         setLeaving(true);
         leavingRef.current = true;
         snapshotGuardRef.current.cancel();
         recoveryGenerationRef.current += 1;
+        recoveringRef.current = false;
 
-        if (timerRef.current) clearInterval(timerRef.current);
-        if (realtimeChannelRef.current) {
-            const channel = realtimeChannelRef.current;
-            realtimeChannelRef.current = null;
-            await supabase.removeChannel(channel).catch(() => { });
-        }
-
-        let currentRoom = room;
-        let currentPlayer = myPlayer;
+        let currentRoom = roomRef.current;
+        let currentPlayer = playersRef.current.find((player) => player.user_id === user?.id);
 
         if ((!currentRoom || !currentPlayer) && roomId && user?.id) {
             try {
@@ -1425,18 +1445,34 @@ export default function GroupGamePage() {
                     mode: normalized.recoverable ? "retryable" : "fatal",
                     message: normalized.message,
                 });
-                return;
+                return false;
             }
+        }
+
+        if (shouldRetireGroupPlayer(currentRoom, currentPlayer)) {
+            try {
+                await leaveGroupGame(roomId, user.id, {
+                    roomStatus: currentRoom.status,
+                    reason: retireReason,
+                });
+            } catch {
+                // The request may have committed before the connection dropped.
+                // Read the recorded player state before offering another action.
+            } finally {
+                leavingRef.current = false;
+                setLeaving(false);
+            }
+            await recoverGame();
+            // An attempted route change must stop at the personal result too.
+            return false;
         }
 
         const isFinishedExplicitLeave =
             currentPlayer?.player_status === "finished" &&
             [GROUP_GAME_PHASE.FINISHED, GROUP_GAME_PHASE.SPECTATING, GROUP_GAME_PHASE.ENDED].includes(phase);
-        const shouldNotifyServer =
-            shouldRetireGroupPlayer(currentRoom, currentPlayer) || isFinishedExplicitLeave;
 
         try {
-            if (shouldNotifyServer) {
+            if (isFinishedExplicitLeave) {
                 await leaveGroupGame(roomId, user.id, {
                     roomStatus: currentRoom.status,
                     reason: retireReason,
@@ -1451,7 +1487,14 @@ export default function GroupGamePage() {
                 mode: "retryable",
                 message: "게임 이탈 상태를 서버에 저장하지 못했습니다. 연결을 확인한 뒤 다시 시도해 주세요.",
             });
-            return;
+            return false;
+        }
+
+        if (timerRef.current) clearInterval(timerRef.current);
+        if (realtimeChannelRef.current) {
+            const channel = realtimeChannelRef.current;
+            realtimeChannelRef.current = null;
+            await supabase.removeChannel(channel).catch(() => { });
         }
 
         saveLocalGameState({
@@ -1468,6 +1511,8 @@ export default function GroupGamePage() {
             phase === GROUP_GAME_PHASE.COUNTDOWN ||
             phase === GROUP_GAME_PHASE.PLAYING ||
             phase === GROUP_GAME_PHASE.SPECTATING,
+        confirmDisabled: leaving || isLoading,
+        message: "진행 중인 경기에서 이탈하면 서버에 기록된 개인 결과를 확인할 수 있습니다.",
         onConfirm: () => handleReturnToLobby("forfeited"),
     });
 
@@ -1555,15 +1600,17 @@ export default function GroupGamePage() {
         );
     }
 
-    if (phase === GROUP_GAME_PHASE.FINISHED) {
-        const myResult =
-            results.find((result) => result.user_id === user?.id) ||
-            (finishResult?.user_id === user?.id ? finishResult : null) ||
-            players.find((player) => player.user_id === user?.id);
+    if (phase === GROUP_GAME_PHASE.FINISHED || phase === GROUP_GAME_PHASE.RETIRED) {
+        const retired = phase === GROUP_GAME_PHASE.RETIRED;
+        const myResult = retired
+            ? getGroupRetirementResult(room, myPlayer)
+            : results.find((result) => result.user_id === user?.id) ||
+                (finishResult?.user_id === user?.id ? finishResult : null) ||
+                myPlayer;
         const pendingCount = getPendingGroupPlayers(players).length;
         const myPath = Array.isArray(myResult?.path_titles) && myResult.path_titles.length
             ? myResult.path_titles
-            : pathTitles;
+            : retired ? [] : pathTitles;
 
         // Result A — 완주 · 경기 진행 중. 관전은 "관전하기"를 눌렀을 때만 시작한다.
         return (
@@ -1574,6 +1621,7 @@ export default function GroupGamePage() {
                     motionEligible={!resultRecoveredRef.current}
                     syncMessage={resultReadError ? "서버 결과를 확인하지 못했습니다. 연결이 돌아오면 다시 확인합니다." : room?.status === "finished" ? "경기는 종료됐습니다. 서버가 확정한 최종 결과를 불러오고 있습니다." : "최종 순위는 경기가 끝난 뒤 확정됩니다. 서버 상태를 주기적으로 확인합니다."}
                     result={myResult}
+                    retired={retired}
                     size={players.length}
                     finishedCount={rosterCounts.finished}
                     pendingCount={pendingCount}
@@ -1775,11 +1823,14 @@ export default function GroupGamePage() {
         const ownResult = finalStandings.find((entry) => entry.user_id === user?.id) || null;
         const ownRetired = ownResult?.result_status === "retired";
         const view = ownRetired && !finalStandingsOpen ? "retired" : "standings";
-        const outcome = buildGroupOwnOutcome(ownResult, { view });
+        const retirement = ownRetired && getGroupRetirementResult(room, myPlayer);
+        const outcome = buildGroupOwnOutcome(retirement && ownResult.elapsed_seconds == null
+            ? { ...ownResult, elapsed_seconds: retirement.elapsed_seconds } : ownResult, { view });
         const standingRows = buildGroupStandingRows(finalStandings, user?.id);
         const standingCounts = countGroupStandings(finalStandings);
         const ownResultRowId = results.find((entry) => entry.user_id === user?.id)?.id ?? null;
         const ownPath = Array.isArray(ownResult?.path_titles) ? ownResult.path_titles.filter(Boolean) : [];
+        const lastTitle = ownResult?.current_title || ownPath.at(-1);
 
         return (
             <>
@@ -1804,7 +1855,7 @@ export default function GroupGamePage() {
                         {view === "retired" ? (
                             <ResultRoute
                                 title="내 경로"
-                                meta={ownPath.length ? `마지막 도달 문서 · ${ownPath[ownPath.length - 1]}` : null}
+                                meta={lastTitle ? `마지막 도달 문서 · ${lastTitle}` : null}
                                 path={ownPath}
                                 tail="목표 미도달"
                             />
