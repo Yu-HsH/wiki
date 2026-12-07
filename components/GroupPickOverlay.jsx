@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import ProfileAvatar from "./ProfileAvatar.jsx";
-import { CinematicStage, CinematicSkip, CourseSlots } from "./cinematic/CinematicParts.jsx";
+import { CinematicStage, CourseSlots } from "./cinematic/CinematicParts.jsx";
 import useProfileCards from "../hooks/useProfileCards.js";
 import useSceneSequence from "../hooks/useSceneSequence.js";
 import useCinematicFrame from "../hooks/useCinematicFrame.js";
@@ -52,12 +52,11 @@ function VisibleGroupPickOverlay({ startTitle, targetTitle, players = [], sceneK
   presentedRef.current = onPresented;
   const identity = groupCourseScene(sceneKey);
   const [seenOnMount] = useState(() => hasSeenScene(window.localStorage, identity));
-  const [skipped, setSkipped] = useState(false);
   const presented = useRef(false), lastFrameRevealed = useRef(false);
   const cards = useProfileCards(players.map(p => p.user_id));
   const confirmed = Boolean(startTitle && targetTitle);
   const sequence = useSceneSequence(identity, { eligible: !seenOnMount, confirmed: confirmed && players.length >= 3,
-    duration:presentationDuration, stopped:skipped, claimOnStart:false, autoStop:false });
+    duration:presentationDuration, claimOnStart:false, autoStop:false });
   const pace = GROUP_PICK_MS / presentationDuration;
   const audio = GROUP_START_AUDIO.map(cue => ({ ...cue, at: cue.at / pace }));
   const soundFrame = useAudioCues(!seenOnMount && sceneKey && `group-start:${sceneKey}`, audio, { resume:true, visibleFrame:true });
@@ -96,7 +95,7 @@ function VisibleGroupPickOverlay({ startTitle, targetTitle, players = [], sceneK
       const timer = setTimeout(() => completeRef.current?.(presented.current), presentationDuration + 3000);
       return () => clearTimeout(timer);
     }
-    // Reduced motion and skip show the same documents in a static frame.
+    // Reduced motion shows the same documents in a static frame.
     let second;
     const first = requestAnimationFrame(() => { second = requestAnimationFrame(rememberCourse); });
     const timer = setTimeout(() => {
@@ -117,6 +116,5 @@ function VisibleGroupPickOverlay({ startTitle, targetTitle, players = [], sceneK
       </ul>
       <CourseSlots startTitle={startTitle} targetTitle={targetTitle} />
     </section>
-    {sequence && <div className="stage-bottom"><CinematicSkip onClick={() => setSkipped(true)} /></div>}
   </CinematicStage>;
 }
