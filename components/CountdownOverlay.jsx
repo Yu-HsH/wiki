@@ -2,8 +2,12 @@ import React, { useEffect, useRef, useState } from "react";
 import StartCourse from "./StartCourse.jsx";
 import useSceneSequence from "../hooks/useSceneSequence.js";
 import { audioManager } from '../services/audioManager.js';
+import { GROUP_START_SOUND_MAX_AGE_MS } from "../utils/groupStartPresentation.js";
 
 const STEPS = [3, 2, 1, "시작!"];
+const STEP_MS = 700;
+const HANDOFF_MS = 500;
+export const GROUP_COUNTDOWN_MS = 3 * STEP_MS + HANDOFF_MS;
 
 export function CountdownJournal({ value, startTitle, targetTitle, sequence = false, arrival = false }) {
   return <div className={`countdown-journal${startTitle && targetTitle ? " has-course" : ""}${sequence ? " is-start-sequence" : ""}`}>
@@ -14,7 +18,7 @@ export function CountdownJournal({ value, startTitle, targetTitle, sequence = fa
   </div>;
 }
 
-export default function CountdownOverlay({ onComplete, startTitle, targetTitle, sceneKey = null, mode = "", motionEligible = true }) {
+export default function CountdownOverlay({ onComplete, startTitle, targetTitle, sceneKey = null, mode = "", motionEligible = true, awaitServer = false }) {
   const sequence = useSceneSequence(sceneKey && `scene:start:${mode}:${sceneKey}`, { eligible: motionEligible, confirmed: Boolean(startTitle && targetTitle) });
   const [stepIndex, setStepIndex] = useState(0);
   const onCompleteRef = useRef(onComplete);
@@ -27,10 +31,17 @@ export default function CountdownOverlay({ onComplete, startTitle, targetTitle, 
     return () => { document.removeEventListener('visibilitychange', hidden); media.removeEventListener('change', stop); };
   }, []);
   useEffect(() => {
-    if (sceneKey && stepIndex < STEPS.length && freshSound.current) {
-      void audioManager.play(stepIndex === 3 ? 'go' : 'tick', { key: `count:${mode}:${sceneKey}:${stepIndex}` });
-    }
-  }, [sceneKey, mode, stepIndex]);
+    if (!sceneKey || !freshSound.current || stepIndex >= (awaitServer ? 3 : STEPS.length)) return;
+    const controller = awaitServer ? new AbortController() : null;
+    const play = () => audioManager.play(stepIndex === 3 ? 'go' : 'tick', {
+      key: `count:${mode}:${sceneKey}:${stepIndex}`,
+      maxAge: awaitServer ? GROUP_START_SOUND_MAX_AGE_MS : undefined,
+      signal: controller?.signal,
+    });
+    if (controller) queueMicrotask(() => { if (!controller.signal.aborted) void play(); });
+    else void play();
+    return () => controller?.abort();
+  }, [sceneKey, mode, stepIndex, awaitServer]);
 
   useEffect(() => {
     onCompleteRef.current = onComplete;
@@ -42,7 +53,7 @@ export default function CountdownOverlay({ onComplete, startTitle, targetTitle, 
       return;
     }
 
-    const delay = stepIndex === STEPS.length - 1 ? 500 : 700;
+    const delay = stepIndex === STEPS.length - 1 ? HANDOFF_MS : STEP_MS;
     const timer = setTimeout(() => {
       setStepIndex((prev) => prev + 1);
     }, delay);
@@ -50,11 +61,12 @@ export default function CountdownOverlay({ onComplete, startTitle, targetTitle, 
     return () => clearTimeout(timer);
   }, [stepIndex]);
 
-  if (stepIndex >= STEPS.length) return null;
+  if (stepIndex >= STEPS.length && !awaitServer) return null;
+  const pending = awaitServer && stepIndex >= 3;
 
   return (
     <div className="countdown-overlay wr-page wr-start-overlay" aria-live="assertive" aria-atomic="true">
-      <CountdownJournal value={STEPS[stepIndex]} startTitle={startTitle} targetTitle={targetTitle} sequence={sequence} />
+      <CountdownJournal value={pending ? "시작 확인 중" : STEPS[stepIndex]} startTitle={startTitle} targetTitle={targetTitle} sequence={sequence} arrival={pending} />
     </div>
   );
 }

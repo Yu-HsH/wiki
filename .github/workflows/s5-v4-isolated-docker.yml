@@ -18,6 +18,7 @@ on:
       - 'components/wiki-race/race/itemRaceSlots.css'
       - 'components/group-items-playtest/PlaytestItemsHud.jsx'
       - 'scripts/verify-s5-start-animation-ci.mjs'
+      - 'scripts/verify-group-start-cues-ci.mjs'
       - 'scripts/verify-s5-duel-v4-browser-ci.mjs'
       - 'scripts/verify-s5-live-recovery-check.mjs'
       - 'scripts/verify-s5-presence-concurrency-ci.mjs'
@@ -95,6 +96,8 @@ jobs:
         run: npx --no-install playwright install --with-deps chromium
       - name: S5 start handoff and first-document browser regression
         run: node scripts/verify-s5-start-animation-ci.mjs
+      - name: Group start and audio browser regression
+        run: node scripts/verify-group-start-cues-ci.mjs
       - name: Real-browser 1:1 and 3-player base-mode finish/rematch regression
         run: node scripts/verify-integrated-finish-rematch-ci.mjs
       - name: Verify S5 and duel v4 multi-account browser runner syntax

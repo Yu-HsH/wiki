@@ -99,6 +99,7 @@ export default function GroupRoomPage() {
     const previousHostRef = useRef(null);
     // 초기 로드(직접 진입 시 join 포함)의 진행 중 promise. 이동/로그아웃의 leave는 이것이 끝난 뒤에 보낸다.
     const initialLoadRef = useRef(null);
+    const observedWaitingRoom = useRef(null);
     players.forEach((player) => seenNamesRef.current.set(player.user_id, nameOfPlayer(player)));
 
     // 방장 승계는 서버 trigger가 한다. 화면은 host_user_id가 바뀐 것을 알리기만 한다.
@@ -207,15 +208,16 @@ export default function GroupRoomPage() {
     }, [roomId]);
 
     useEffect(() => {
-        if (!room || room.status !== "starting") return;
+        if (room?.status === "waiting") {
+            observedWaitingRoom.current = roomId;
+            return;
+        }
+        if (!["starting", "playing", "grace_period"].includes(room?.status)) return;
 
-        const entryToken = createGroupEntryMarker({
-            roomId,
-            storage: sessionStorage,
-        });
-        navigate(`/multiplayer/group/game/${roomId}`, {
-            state: { groupEntryToken: entryToken },
-        });
+        const fresh = observedWaitingRoom.current === roomId;
+        observedWaitingRoom.current = null;
+        const entryToken = fresh ? createGroupEntryMarker({ roomId, storage: sessionStorage }) : null;
+        navigate(`/multiplayer/group/game/${roomId}`, { state: { groupEntryToken: entryToken } });
     }, [room, roomId, navigate]);
 
     // 제출된 후보가 바뀔 때만 복원한다. 참가자 목록 재조회마다 다시 쓰면 "다시 선택"이 되돌아간다.

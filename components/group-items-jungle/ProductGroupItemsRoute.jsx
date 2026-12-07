@@ -35,6 +35,8 @@ import { ITEM_RACE_START_CUE_MS } from "../wiki-race/race/ItemRaceStart.jsx";
 import { GroupStandings, ResultActions, ResultCard, ResultCourse, ResultOutcome, ResultScene, ResultScreen, ResultStats, ResultXpRow } from "../wiki-race/result/ResultParts.jsx";
 import { GroupResultA, RouteCompare } from "../wiki-race/race/GroupRaceParts.jsx";
 import GroupPickOverlay from "../GroupPickOverlay.jsx";
+import { GROUP_PICK_CATCHUP_MS, GROUP_START_SOUND_MAX_AGE_MS, groupCourseScene } from "../../utils/groupStartPresentation.js";
+import { hasSeenScene } from "../../utils/resultJournal.js";
 import ResultXp from "../ResultXp.jsx";
 import FinishEffect from "../FinishEffect.jsx";
 import useMatchExpression from "../../hooks/useMatchExpression.js";
@@ -87,7 +89,7 @@ function useRoomActions(binding, actorId) {
   return { pending, error, act };
 }
 
-function ProductMatch({ roomId, sessionId, participantId, ownerEpoch, actorId, binding, warningWindowMs, startTitle, target, subscribe, players, roster, matchClock, roomActions, lifecycle, enteredFromLobby, startCueActive, freeWiki, connectionFailure, onRoomRefresh, onItemReady }) {
+function ProductMatch({ roomId, sessionId, participantId, ownerEpoch, actorId, binding, warningWindowMs, startTitle, target, subscribe, players, roster, matchClock, roomActions, lifecycle, enteredFromLobby, startCueActive, startIntro, freeWiki, connectionFailure, onRoomRefresh, onItemReady }) {
   const { pathname } = useLocation();
   const previewAudio = import.meta.env.VITE_GROUP_ITEMS_INK_PREVIEW === "1";
   const fixedAudio = productBindingMatches(binding,FIXED_PRODUCT_WIKI_BINDING);
@@ -166,7 +168,8 @@ function ProductMatch({ roomId, sessionId, participantId, ownerEpoch, actorId, b
     }}/></label>}</div>;
   return <GroupItemsJungle room={room} supported={room} scope={scope} {...adapters} journal={journal} makeRequestId={makeRequestId}
       prepareLink={freeWiki ? prepareFreeWikiDestination : undefined} startTitle={startTitle} target={target} warningWindowMs={warningWindowMs} subscribe={subscribe} itemPresentation={itemPresentation}
-      lifecycle={lifecycle} enteredFromLobby={enteredFromLobby} startCueActive={startCueActive} connectionFailure={connectionFailure}
+      lifecycle={lifecycle} enteredFromLobby={enteredFromLobby} startCueActive={startCueActive} startIntro={startIntro}
+      connectionFailure={connectionFailure}
       onAuthFailure={checkItemRaceSession} onRoomRefresh={onRoomRefresh} onItemReady={onItemReady}
       players={players} roomRoster={roster} explorationHints={<ExplorationHintPanel mode="group_items" roomId={roomId} />} matchClock={matchClock} roomActions={roomActions} gameAudioRoute={pathname} audioControls={audioControls}
       kionDock={<S5KionDock roomId={roomId} actorId={actorId} players={players} disabled={Boolean(connectionFailure)}/>}/>;
@@ -180,6 +183,7 @@ function matchItemsPaused(room, read) {
 function ProductRoom({ roomId, user, logout }) {
   const navigate = useNavigate();
   const actorId = user.id;
+  const courseKey = `s5:${roomId}:${actorId}`;
   const [room, setRoom] = useState(null);
   const [startCue, setStartCue] = useState(null);
   const [failure, setFailure] = useState(null);
@@ -199,6 +203,7 @@ function ProductRoom({ roomId, user, logout }) {
   }), [actorId, binding, roomVersion]);
   const roomRef = useRef(null), reloadRef = useRef(null), itemListeners = useRef(new Set());
   const enteredFromLobby = useRef(false);
+  const courseSeenAtJoin = useRef(false);
   const sawRace = useRef(false);
   const liveRef = useRef(false);
   const { pending: actionPending, error, act } = useRoomActions(binding, actorId);
@@ -219,10 +224,22 @@ function ProductRoom({ roomId, user, logout }) {
   },[]);
 
   useEffect(() => {
-    if (!startCue) return;
-    const timer = setTimeout(() => setStartCue(null), Math.max(0, startCue.expiresAt - performance.now()));
-    return () => clearTimeout(timer);
-  }, [startCue]);
+    if (!startCue || room?.phase !== "playing" || room.role !== "player" || room.sessionId !== startCue.sessionId) return;
+    const controller = new AbortController();
+    if (!startCue.picking && !document.hidden && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      void audioManager.play("go", { key: `item-race-go:${startCue.sessionId}`,
+        maxAge: GROUP_START_SOUND_MAX_AGE_MS, signal: controller.signal });
+    }
+    const duration = startCue.picking
+      ? Math.max(0, startCue.pickEndsAt - performance.now()) : ITEM_RACE_START_CUE_MS;
+    const timer = setTimeout(() => setStartCue(current => {
+      if (current !== startCue) return current;
+      return startCue.picking && !document.hidden
+        ? { sessionId: startCue.sessionId, picking: false }
+        : null;
+    }), duration);
+    return () => { clearTimeout(timer); controller.abort(); };
+  }, [startCue, room?.phase, room?.role, room?.sessionId]);
 
   useEffect(()=>{
     const abort = new AbortController();
@@ -242,12 +259,17 @@ function ProductRoom({ roomId, user, logout }) {
         const local = performance.now();
         const server = serverClock.observe(Date.parse(parsed.serverObservedAt), local - sent, local);
         const next = parsed === previous || server === null ? parsed : { ...parsed, clockAnchor:{ local, server } };
+        if (!previous && next.phase === "waiting") {
+          courseSeenAtJoin.current = hasSeenScene(window.localStorage, groupCourseScene(courseKey));
+        }
         if (next.phase === "playing" && next.role === "player") {
           sawRace.current = true;
           // Only an observed lobby-to-match transition owns a start cue.
           if (previous?.phase === "waiting" && !document.hidden) {
-            setStartCue({ sessionId:next.sessionId, expiresAt:local + ITEM_RACE_START_CUE_MS });
-            void audioManager.play("go", { key:`item-race-go:${next.sessionId}` });
+            const picking = next.players.length >= 3 && Boolean(next.startDocument?.title && next.target?.title)
+              && !matchMedia("(prefers-reduced-motion: reduce)").matches
+              && !hasSeenScene(window.localStorage, groupCourseScene(courseKey));
+            setStartCue({ sessionId:next.sessionId, picking, pickEndsAt:picking ? local + GROUP_PICK_CATCHUP_MS : null });
           }
         }
         if (next.phase === "waiting" && !next.scheduledStartAt && !enteredFromLobby.current) {
@@ -282,7 +304,10 @@ function ProductRoom({ roomId, user, logout }) {
       const trailing = ["websocket", "resume", "subscribed"].includes(source);
       for (const listener of itemListeners.current) listener(recovering, canRead, trailing);
     }
-    const visibility = ()=>{ if (!document.hidden) invalidate("resume", true); };
+    const visibility = () => {
+      if (document.hidden) setStartCue(null);
+      else invalidate("resume", true);
+    };
     reloadRef.current = load;
     void load("initial");
     const channel = supabase.channel("group-items-signals:"+roomId+":"+actorId)
@@ -331,7 +356,7 @@ function ProductRoom({ roomId, user, logout }) {
       document.removeEventListener("visibilitychange",visibility);
       void supabase.removeChannel(channel);
     };
-  },[roomId,actorId]);
+  },[roomId,actorId,courseKey]);
 
   const ownPlayer = room?.players.find(player => player.participantId === room.participantId);
   const personalFinish = room?.phase === "playing" && ownPlayer?.status === "finished";
@@ -381,16 +406,21 @@ function ProductRoom({ roomId, user, logout }) {
   const matchClock = room.lifecycle && (room.phase2Policy
     ? <Phase2Countdown lifecycle={room.lifecycle} serverObservedAt={room.serverObservedAt}/>
     : <p aria-label="아이템전 경기 기한">최대 20분 · 3위 완주 후 최대 2분 유예{room.lifecycle.grace_ends_at && " · 유예 진행 중"}</p>);
+  const courseIntro = <GroupPickOverlay sceneKey={courseKey}
+    startTitle={room.startDocument?.title} targetTitle={room.target?.title}
+    presentationDuration={GROUP_PICK_CATCHUP_MS}
+    players={room.players.map(player => ({ user_id:player.profileId ?? player.participantId,
+      nickname_snapshot:player.nickname || player.name }))} />;
   let content;
   if (room.phase === "playing" && room.role === "player") {
-    const startCueActive = startCue?.sessionId === room.sessionId && performance.now() < startCue.expiresAt;
+    const startCueActive = startCue?.sessionId === room.sessionId;
     content = <ProductMatch roomId={roomId} sessionId={room.sessionId}
       participantId={room.participantId} ownerEpoch={room.ownerEpoch} actorId={actorId} binding={binding}
       warningWindowMs={room.warningWindowMs} startTitle={room.startDocument?.title} target={room.target} subscribe={subscribe} players={room.players}
       roster={roster} matchClock={matchClock} roomActions={<>{actions}{actionError}</>} connectionFailure={failure}
       onRoomRefresh={() => void reloadRef.current?.()} onItemReady={onItemReady}
       freeWiki={room.freeWiki} lifecycle={room.lifecycle} enteredFromLobby={enteredFromLobby.current}
-      startCueActive={startCueActive}/>;
+      startCueActive={startCueActive} startIntro={startCueActive && startCue.picking ? courseIntro : null}/>;
   } else if (room.phase === "playing" && (!watch || ownPlayer?.status === "left")) {
     const result = roster.entries.find(({ player }) => player.user_id === room.participantId)?.player;
     const endAt = Date.parse(room.lifecycle?.grace_ends_at || room.lifecycle?.deadline_at);
@@ -452,10 +482,7 @@ function ProductRoom({ roomId, user, logout }) {
   } else if (room.scheduledStartAt) {
     content = <ScheduledItemCountdown key={room.scheduledStartAt} roomId={roomId} startsAt={room.scheduledStartAt}
       serverObservedAt={room.serverObservedAt} clockAnchor={room.clockAnchor} startTitle={room.startDocument?.title} targetTitle={room.target?.title}
-      intro={enteredFromLobby.current && <GroupPickOverlay sceneKey={`s5:${roomId}:${room.scheduledStartAt}:${actorId}`}
-        startTitle={room.startDocument?.title} targetTitle={room.target?.title}
-        players={room.players.map(player => ({ user_id:player.profileId ?? player.participantId,
-          nickname_snapshot:player.nickname || player.name }))} />}
+      intro={!courseSeenAtJoin.current && courseIntro}
       onBoundary={() => void reloadRef.current?.("scheduled-start")}/>;
   } else {
     const leaveLobby = room.actions.includes("leave");

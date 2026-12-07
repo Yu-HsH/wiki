@@ -7,7 +7,7 @@ export default function useSceneSequence(identity, { eligible = true, confirmed 
   const decision = useRef(null);
   useEffect(() => {
     setActive(false);
-    if (!identity || !confirmed) return undefined;
+    if (!identity || !confirmed || duration <= 0) return undefined;
     const media = window.matchMedia("(prefers-reduced-motion: reduce)");
     if (decision.current?.identity !== identity) {
       let claimed = false;
