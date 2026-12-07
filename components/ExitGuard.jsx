@@ -11,6 +11,7 @@ import { useBlocker } from "react-router-dom";
  */
 export function useExitGuard({ enabled, onConfirm, confirmDisabled = false, message = '지금 나가면 현재 경기에서 이탈 처리됩니다. 새로고침하면 진행 중인 경기로 돌아올 수 있습니다.' }) {
   const bypassRef = useRef(false);
+  const confirmingRef = useRef(false);
   const blocker = useBlocker(() => enabled && !bypassRef.current);
   const [isOpen, setIsOpen] = useState(false);
 
@@ -24,6 +25,8 @@ export function useExitGuard({ enabled, onConfirm, confirmDisabled = false, mess
   };
 
   const confirm = async () => {
+    if (confirmDisabled || confirmingRef.current) return;
+    confirmingRef.current = true;
     setIsOpen(false);
     bypassRef.current = true;
     try {
@@ -36,6 +39,7 @@ export function useExitGuard({ enabled, onConfirm, confirmDisabled = false, mess
       // proceed()가 완료되면 컴포넌트가 사라지지만, 네비게이션 실패에도
       // 다음 이탈 시 guard가 다시 작동하도록 원복한다.
       bypassRef.current = false;
+      confirmingRef.current = false;
     }
   };
 

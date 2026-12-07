@@ -4,13 +4,14 @@ on:
     branches: [main]
     paths:
       - 'scripts/verify-integrated-finish-rematch-ci.mjs'
+      - 'scripts/verify-group-retire-result-ci.mjs'
       - '.github/workflows/integrated-finish-rematch.yml'
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   full-e2e:
-    name: Real full result screen to private rematch with two and three users
+    name: Group retirement, final results and private rematches
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
@@ -30,6 +31,7 @@ jobs:
           docker exec -i --user postgres supabase_db_wiki-packet13-r2-clean158 \
             psql -Xw -U postgres -d postgres -v pr63_ci_database=postgres < scripts/open-pr63-ci-admission.psql
       - run: npx --no-install playwright install --with-deps chromium
+      - run: node scripts/verify-group-retire-result-ci.mjs
       - run: node scripts/verify-integrated-finish-rematch-ci.mjs
       - name: Upload actual result/rematch screenshots
         if: always()

@@ -1,3 +1,5 @@
+import { getGroupRetirementResult } from "./groupGameFlow.js";
+
 const TRANSIENT_ERROR_CODES = new Set([
   "CHANNEL_ERROR",
   "CONNECTION_ERROR",
@@ -143,6 +145,10 @@ export function validateGroupGameSession({ room, players, userId, now = Date.now
 
   if (room.status === "finished") {
     return { outcome: "ended", room, players, me };
+  }
+
+  if (getGroupRetirementResult(room, me)) {
+    return { outcome: "retired", room, players, me };
   }
 
   if (isInactivePlayer(me, { includeLegacyDnf: false })) {

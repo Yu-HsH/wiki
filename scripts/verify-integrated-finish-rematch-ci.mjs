@@ -7,7 +7,7 @@ import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { spawn } from "node:child_process";
 import assert from "node:assert/strict";
-import { chromium } from "@playwright/test";
+import { chromium, expect } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
 import { repoRoot, runPsql } from "./supabase-runtime-common.mjs";
 import { itemRaceBrowserRuntime } from "./item-race-review-runtime.mjs";
@@ -206,14 +206,18 @@ async function finishRoomAndRematch(roomId,mode,actors) {
   await host.screenshot({path:path.join(folder,mode+"-real-finish-rematch.png"),animations:"disabled"});
   log(mode+" actual finish -> real result UI buttons -> private waiting rematch; immutable XP/results");
 }
-async function group(actors){
-  const r=await matchRoom("group",actors[0].user,3);
-  for(const other of actors.slice(1))await rpc(other.user,"join_group_room",{p_room_id:r.id});
-  await writeGroupReady(r.id,actors.map(x=>x.user));
-  await rpc(actors[0].user,"start_group_room_game_v2",{p_room_id:r.id});
+async function startGroup(users){
+  const r=await matchRoom("group",users[0],users.length);
+  for(const user of users.slice(1))await rpc(user,"join_group_room",{p_room_id:r.id});
+  await writeGroupReady(r.id,users);
+  await rpc(users[0],"start_group_room_game_v2",{p_room_id:r.id});
   const room=await roomRow(r.id);
   assert.ok(room.status==="starting"||room.status==="playing","group entered starting/playing");
-  if(room.status==="starting")await rpc(actors[0].user,"activate_group_room_game",{p_room_id:r.id});
+  if(room.status==="starting")await rpc(users[0],"activate_group_room_game",{p_room_id:r.id});
+  return r;
+}
+async function group(actors){
+  const r=await startGroup(actors.map(({user}) => user));
   for(const a of actors)await browserOpen(a,"/multiplayer/group/game/"+r.id);
   const live=await roomRow(r.id);
   assert.ok(live.status==="playing"||live.status==="grace_period");
@@ -232,6 +236,40 @@ async function group(actors){
   }
   await finishRoomAndRematch(r.id,"group",actors);
   for(const a of actors)assert.equal(a.errors.length,0,"group browser errors: "+a.errors.join(";"));
+}
+
+async function groupRetire(users){
+  const r=await startGroup(users);
+  const player=await actor(users.at(-1));
+  await browserOpen(player,"/multiplayer/group/game/"+r.id);
+  const page=player.page;
+  await page.getByRole("button",{name:"나가기",exact:true}).click();
+  await page.getByRole("button",{name:"이탈하기",exact:true}).click();
+  const personal=page.getByRole("main",{name:"리타이어"});
+  await expect(personal).toBeVisible();
+  await expect(personal.locator(".wr-result-stats")).toContainText("마지막 문서");
+  await expect(personal.getByTestId("result-xp")).toHaveCount(0);
+  await page.reload();
+  await expect(personal).toBeVisible();
+
+  const resultFilter=" where room_id="+sqlQuote(r.id)+" and user_id="+sqlQuote(player.user.id);
+  const recorded=()=>JSON.parse(sql(
+    "select jsonb_build_object('results',(select count(*) from public.group_match_results"+resultFilter+
+    " and result_status='retired' and rank is null),'events',(select count(*) from public.room_events"+
+    resultFilter+" and event_type='player_retired'),'time',(select retired_at from public.group_match_results"+
+    resultFilter+"))::text;"));
+  const first=recorded();
+  assert.equal(first.results,1);
+  assert.equal(first.events,1);
+  assert.ok(first.time);
+  await rpc(player.user,"leave_group_player",{p_room_id:r.id,p_retire_reason:"forfeited"});
+  assert.deepEqual(recorded(),first);
+  await page.getByRole("button",{name:"그룹 로비로",exact:true}).click();
+  await page.waitForURL(browserUrl+"/multiplayer");
+  assert.deepEqual(recorded(),first);
+  assert.equal(player.errors.length,0);
+  await player.context.close();
+  log("group "+users.length+" real accounts: personal result, reload and exactly one persisted retirement");
 }
 async function duel(actors){
   const r=await matchRoom("duel",actors[0].user);
@@ -258,16 +296,17 @@ async function duel(actors){
 }
 try{
   makeFixture();
-  for(let i=0;i<3;i++)await addUser(i+1);
+  for(let i=0;i<8;i++)await addUser(i+1);
   const env={...process.env,VITE_SUPABASE_URL:api,VITE_SUPABASE_ANON_KEY:publicKey,VITE_MAINTENANCE:""};
   server=spawn(process.execPath,[path.join(repoRoot,"node_modules","vite","bin","vite.js"),"--host","127.0.0.1","--port",browserPort,"--strictPort"],
     {cwd:repoRoot,env,stdio:"ignore"});
   await waitForServer();
   browser=await chromium.launch({headless:true});
   const groupActors=[];
-  for(const user of people)groupActors.push(await actor(user));
+  for(const user of people.slice(0,3))groupActors.push(await actor(user));
   await group(groupActors);
   for(const c of contexts.splice(0))await c.close();
+  for(const size of [3,4,8])await groupRetire(people.slice(0,size));
   const duelActors=[];
   for(const user of people.slice(0,2))duelActors.push(await actor(user));
   await duel(duelActors);
