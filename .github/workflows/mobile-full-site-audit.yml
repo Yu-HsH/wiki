@@ -7,6 +7,7 @@ on:
       - 'scripts/jungle65-full-smoke.mjs'
       - 'scripts/jungle65-full-fixtures.mjs'
       - 'components/RoomLobbyEmotes.css'
+      - 'components/RaceRoomEmotes.css'
       - 'css/jungle65Expedition.css'
       - 'css/wikiRaceLobby.css'
   workflow_dispatch:
