@@ -37,6 +37,7 @@ export default function CountdownOverlay({ onComplete, startTitle, targetTitle, 
       key: `count:${mode}:${sceneKey}:${stepIndex}`,
       maxAge: awaitServer ? GROUP_START_SOUND_MAX_AGE_MS : undefined,
       signal: controller?.signal,
+      waitForUnlock: awaitServer,
     });
     if (controller) queueMicrotask(() => { if (!controller.signal.aborted) void play(); });
     else void play();

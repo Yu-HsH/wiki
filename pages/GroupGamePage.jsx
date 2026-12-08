@@ -54,7 +54,11 @@ import {
 } from "../utils/resultPresentation.js";
 import WikiViewer from "../components/WikiViewer";
 import CountdownOverlay, { CountdownJournal, GROUP_COUNTDOWN_MS } from "../components/CountdownOverlay";
-import { GROUP_PICK_CATCHUP_MS, GROUP_PICK_MS, GROUP_START_SOUND_MAX_AGE_MS, groupCourseScene, isGroupServerPlaying } from "../utils/groupStartPresentation.js";
+import {
+    GROUP_GO_MS, GROUP_GO_SOUND_MAX_AGE_MS, GROUP_PICK_CATCHUP_MS, GROUP_PICK_MS,
+    groupCourseScene, isGroupServerPlaying, isRecentGroupStart,
+} from "../utils/groupStartPresentation.js";
+import useDocumentVisible from "../hooks/useDocumentVisible.js";
 import { hasSeenScene } from "../utils/resultJournal.js";
 import {
     ConnectionDot,
@@ -157,6 +161,7 @@ export default function GroupGamePage() {
 
     const [phase, setPhase] = useState(initialEntryRef.current.phase);
     const [showGroupGo, setShowGroupGo] = useState(false);
+    const visible = useDocumentVisible();
     const courseSceneKey = `${roomId}:${user?.id}`;
     const startPresentationRef = useRef(null);
     const pickDurationRef = useRef(GROUP_PICK_MS);
@@ -509,34 +514,44 @@ export default function GroupGamePage() {
         showFinalGroupRoom,
     ]);
 
-    const completeGroupStart = useCallback(() => {
-        if (startPresentationRef.current === "picking") return;
-        if (startPresentationRef.current === "countdown" && !document.hidden) setShowGroupGo(true);
-        startPresentationRef.current = null;
+    const completeGroupStart = useCallback((presented = true) => {
+        const stage = startPresentationRef.current;
+        if (stage === "picking") return;
+        if (stage === "countdown") {
+            const showGo = presented && !document.hidden;
+            startPresentationRef.current = showGo ? "go" : null;
+            if (showGo) setShowGroupGo(true);
+        }
         setPhase((previous) => [GROUP_GAME_PHASE.PICKING, GROUP_GAME_PHASE.COUNTDOWN].includes(previous)
             ? GROUP_GAME_PHASE.PLAYING : previous);
     }, []);
 
     useEffect(() => {
         if (!showGroupGo) return;
+        const stop = () => {
+            if (startPresentationRef.current === "go") startPresentationRef.current = null;
+            setShowGroupGo(false);
+        };
+        if (!visible) { stop(); return undefined; }
         const controller = new AbortController();
-        if (!document.hidden && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
-            void audioManager.play("go", {
-                key: `group-go:${courseSceneKey}`, maxAge: GROUP_START_SOUND_MAX_AGE_MS, signal: controller.signal,
+        if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+            queueMicrotask(() => {
+                if (!controller.signal.aborted) void audioManager.play("go", {
+                    key: `group-go:${courseSceneKey}`, maxAge: GROUP_GO_SOUND_MAX_AGE_MS,
+                    signal: controller.signal, waitForUnlock:true,
+                });
             });
         }
-        const timer = setTimeout(() => setShowGroupGo(false), 500);
+        const timer = setTimeout(stop, GROUP_GO_MS);
         return () => {
             clearTimeout(timer);
             controller.abort();
         };
-    }, [courseSceneKey, showGroupGo]);
+    }, [courseSceneKey, showGroupGo, visible]);
 
     const recoverGame = useCallback(async (entryPhase = GROUP_GAME_PHASE.RECOVERING) => {
         if (!roomId || !user?.id || leavingRef.current) return;
         recoveringRef.current = true;
-        startPresentationRef.current = null;
-        setShowGroupGo(false);
 
         setTarget((previous) => previous.sourceRoomId === roomId
             ? previous
@@ -551,11 +566,11 @@ export default function GroupGamePage() {
         recoveryGenerationRef.current = generation;
         const read = snapshotGuardRef.current.begin();
         const loadingState = getGroupLoadingState(entryPhase);
-        setPhase(loadingState.phase);
-        setRecovery({
-            mode: loadingState.mode,
-            message: loadingState.message,
-        });
+        // An authoritative reread must not unmount a course or reset its countdown.
+        if (!startPresentationRef.current) {
+            setPhase(loadingState.phase);
+            setRecovery({ mode: loadingState.mode, message: loadingState.message });
+        }
 
         try {
             const saved = loadLocalGameState() || {};
@@ -604,9 +619,9 @@ export default function GroupGamePage() {
                 trace("discard-response", { read, source: "recovery" });
                 return;
             }
-            const freshHandoff = !initialValidationCompletedRef.current &&
-                initialEntryRef.current.phase === GROUP_GAME_PHASE.INITIALIZING;
-            if (!initialValidationCompletedRef.current) {
+            const firstValidation = !initialValidationCompletedRef.current;
+            const freshHandoff = firstValidation && initialEntryRef.current.phase === GROUP_GAME_PHASE.INITIALIZING;
+            if (firstValidation) {
                 consumeGroupEntryMarker(initialEntryRef.current, sessionStorage);
                 initialValidationCompletedRef.current = true;
             }
@@ -622,6 +637,8 @@ export default function GroupGamePage() {
             }
 
             if (session.outcome !== "active") {
+                startPresentationRef.current = null;
+                setShowGroupGo(false);
                 resultRecoveredRef.current = true;
                 finalResultRecoveredRef.current = session.outcome === "ended";
                 finishedRef.current = true;
@@ -652,12 +669,14 @@ export default function GroupGamePage() {
             }
 
             const enteredPlaying = isGroupServerPlaying(session.room);
-            const showPick = freshHandoff && !hasSeenScene(window.localStorage, groupCourseScene(courseSceneKey));
-            if (showPick) {
+            const opening = session.room.status === "starting" || (session.room.status === "playing" &&
+                (freshHandoff || isRecentGroupStart(session.room.game_starts_at || session.room.started_at)));
+            if (firstValidation && opening && session.moveCount === 0 &&
+                !hasSeenScene(window.localStorage, groupCourseScene(courseSceneKey))) {
                 startPresentationRef.current = "picking";
                 pickDurationRef.current = enteredPlaying ? GROUP_PICK_CATCHUP_MS : GROUP_PICK_MS;
             }
-            const restoredPhase = showPick ? GROUP_GAME_PHASE.PICKING
+            const restoredPhase = startPresentationRef.current === "picking" ? GROUP_GAME_PHASE.PICKING
                 : enteredPlaying ? GROUP_GAME_PHASE.PLAYING : GROUP_GAME_PHASE.COUNTDOWN;
             resultRecoveredRef.current = false;
             finalResultRecoveredRef.current = false;
@@ -683,6 +702,7 @@ export default function GroupGamePage() {
 
             setRecovery(null);
             setPhase(restoredPhase);
+            if (enteredPlaying) completeGroupStart();
             if (channelClosedRef.current) setConnectionVersion((prev) => prev + 1);
         } catch (error) {
             if (recoveryGenerationRef.current !== generation || !snapshotGuardRef.current.isCurrent(read)) return;
@@ -693,6 +713,8 @@ export default function GroupGamePage() {
             console.error("group game recovery failed:", normalized.cause || error);
 
             if (!normalized.recoverable) {
+                startPresentationRef.current = null;
+                setShowGroupGo(false);
                 setPhase(GROUP_GAME_PHASE.FATAL_ERROR);
                 clearLocalGameState();
             }
@@ -711,6 +733,7 @@ export default function GroupGamePage() {
         fetchGroupRoomSnapshot,
         finalizeExpiredRoom,
         clearLocalGameState,
+        completeGroupStart,
         courseSceneKey,
         loadLocalGameState,
         saveLocalGameState,
@@ -764,6 +787,8 @@ export default function GroupGamePage() {
         }
 
         if (session.outcome !== "active") {
+            startPresentationRef.current = null;
+            setShowGroupGo(false);
             finishedRef.current = true;
             trace("results-start", { read, status: session.room.status });
             const latestResults = await fetchGroupResults(roomId).catch(error => {
@@ -981,7 +1006,7 @@ export default function GroupGamePage() {
                     if (roomRef.current?.status === "finished" || leavingRef.current) return;
                     interrupted = true;
                     console.error("group game realtime disconnected:", status, error);
-                    setPhase(GROUP_GAME_PHASE.RECOVERING);
+                    if (!startPresentationRef.current) setPhase(GROUP_GAME_PHASE.RECOVERING);
                     setRecovery({
                         mode: "retryable",
                         message: "실시간 연결이 끊겼습니다. 서버 상태를 다시 확인해 주세요.",
@@ -1004,7 +1029,8 @@ export default function GroupGamePage() {
         const handleReconnectOpportunity = () => recoverGame();
         const handleVisibility = () => {
             trace("visibility", { state: document.visibilityState });
-            if (document.visibilityState === "visible") recoverGame();
+            if (!document.hidden) recoverGame();
+            else if (startPresentationRef.current === "countdown") startPresentationRef.current = null;
         };
 
         window.addEventListener("online", handleReconnectOpportunity);
@@ -1309,23 +1335,25 @@ export default function GroupGamePage() {
         return activationPromise;
     }, [roomId, saveLocalGameState, completeGroupStart]);
 
-    const handlePickComplete = () => {
+    const handlePickComplete = (presented) => {
         if (startPresentationRef.current !== "picking") return;
-        startPresentationRef.current = "countdown";
-        if (activationCompletedRef.current) completeGroupStart();
+        startPresentationRef.current = presented ? "countdown" : null;
+        if (activationCompletedRef.current) completeGroupStart(presented);
         else setPhase(GROUP_GAME_PHASE.COUNTDOWN);
     };
 
     useEffect(() => {
-        if (phase !== GROUP_GAME_PHASE.COUNTDOWN || startPresentationRef.current) return;
-        // Keep the preparation window on recovery without replaying the scene.
+        const waitingForStart = phase === GROUP_GAME_PHASE.COUNTDOWN ||
+            (!visible && phase === GROUP_GAME_PHASE.PICKING);
+        if (!waitingForStart || (visible && startPresentationRef.current)) return;
+        // A hidden player can still confirm the server start without running a local scene.
         const timer = setTimeout(() => void handleCountdownComplete(), GROUP_PICK_MS + GROUP_COUNTDOWN_MS);
         return () => clearTimeout(timer);
-    }, [phase, handleCountdownComplete]);
+    }, [phase, visible, handleCountdownComplete]);
 
     const handleMove = async (nextTitle) => {
         if (!canGroupPlayerMove({
-            phase: isGroupServerPlaying(roomRef.current) && !showGroupGo ? phase : null,
+            phase: isGroupServerPlaying(roomRef.current) && !showGroupGo && !recoveringRef.current ? phase : null,
             isLoading,
             moveInFlight: moveInFlightRef.current,
             hasFinished: finishedRef.current || myPlayer?.has_finished,
@@ -1913,12 +1941,12 @@ export default function GroupGamePage() {
                 />
             )}
 
-            {phase === GROUP_GAME_PHASE.COUNTDOWN && (startPresentationRef.current
+            {visible && phase === GROUP_GAME_PHASE.COUNTDOWN && (startPresentationRef.current
                 ? <CountdownOverlay sceneKey={roomId} mode="group" awaitServer onComplete={handleCountdownComplete} />
                 : <div className="countdown-overlay wr-page wr-start-overlay" role="status">
                     <CountdownJournal value="시작 확인 중" arrival />
                 </div>)}
-            {phase === GROUP_GAME_PHASE.PLAYING && showGroupGo && (
+            {visible && phase === GROUP_GAME_PHASE.PLAYING && showGroupGo && (
                 <div className="countdown-overlay wr-page wr-start-overlay" role="status">
                     <CountdownJournal value="시작!" arrival />
                 </div>

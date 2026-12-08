@@ -23,16 +23,39 @@ test('audio settings validate malformed storage and clamp independent buses', ()
   assert.deepEqual(readAudioSettings('broken'), {muted:false,bgm:.28,sfx:.75});
   assert.deepEqual(readAudioSettings('{"muted":"false","bgm":2,"sfx":-1}'), {muted:false,bgm:1,sfx:0});
 });
-test('effects before unlock are consumed and never replayed after gesture', async () => {
-  const m=new AudioManager(fakeHost()); assert.equal(await m.play('go',{key:'early'}),false);
-  await m.unlock(); assert.equal(await m.play('go',{key:'early'}),false);
-  assert.equal(await m.play('go',{key:'fresh'}),true);
+test('locked effects are silent and an explicit attempt can reuse the unplayed key', async () => {
+  const host=fakeHost(), m=new AudioManager(host);
+  assert.equal(await m.play('go',{key:'early'}),false);
+  await m.unlock();
+  assert.equal(host.events.filter(event=>event.type==='sfx').length,0);
+  assert.equal(await m.play('go',{key:'early'}),true);
+  assert.equal(await m.play('go',{key:'early'}),false);
 });
-test('muting and zero SFX consume events, settings persist independently', async () => {
+
+test('concurrent start attempts waiting for unlock play once within the cue window', async () => {
+  const host=fakeHost(), m=new AudioManager(host);
+  const options={key:'start', waitForUnlock:true, maxAge:500};
+  const attempts=[m.play('go',options), m.play('go',options)];
+  await m.unlock();
+  assert.deepEqual(await Promise.all(attempts),[true,false]);
+  assert.equal(host.events.filter(event=>event.type==='sfx').length,1);
+});
+
+test('a failed Web Audio start is retryable with the original key', async () => {
+  const host=fakeHost(), m=new AudioManager(host);
+  await m.unlock();
+  const create=m.context.createBufferSource.bind(m.context);
+  m.context.createBufferSource=()=>({...create(), start() { throw new Error('audio not ready'); }});
+  assert.equal(await m.play('go',{key:'start'}),false);
+  assert.equal(m.claims.has('start'),false);
+  m.context.createBufferSource=create;
+  assert.equal(await m.play('go',{key:'start'}),true);
+});
+test('muting and zero SFX leave unplayed keys reusable, settings persist independently', async () => {
   const host=fakeHost(),m=new AudioManager(host); await m.unlock();
   m.update({muted:true,bgm:.2,sfx:.6}); assert.equal(await m.play('tick',{key:'muted'}),false);
   m.update({muted:false,sfx:0}); assert.equal(await m.play('tick',{key:'zero'}),false);
-  m.update({sfx:.6}); assert.equal(await m.play('tick',{key:'muted'}),false);
+  m.update({sfx:.6}); assert.equal(await m.play('tick',{key:'muted'}),true);
   assert.deepEqual(new AudioManager(host).settings,{muted:false,bgm:.2,sfx:.6});
   assert.ok(host.localStorage.getItem(AUDIO_SETTINGS_KEY));
 });
@@ -54,7 +77,7 @@ test('hidden and route-change decode races discard rather than queue SFX', async
   resolve({ok:true,arrayBuffer:async()=>new ArrayBuffer(2)});
   assert.equal(await pending,false);
   host.document.hidden=true; assert.equal(await m.play('ink',{key:'hidden'}),false);
-  host.document.hidden=false; assert.equal(await m.play('ink',{key:'hidden'}),false);
+  host.document.hidden=false; assert.equal(await m.play('ink',{key:'hidden'}),true);
 });
 test('slow decoding expires a sound rather than firing late', async () => {
   const host=fakeHost(),m=new AudioManager(host); await m.unlock();
@@ -85,7 +108,7 @@ test('autoplay rejection safely recovers on a later gesture', async () => {
 test('audio and storage failures never throw into gameplay', async () => {
   const host=fakeHost(); host.localStorage.getItem=()=>{throw Error('denied');}; host.sessionStorage.setItem=()=>{throw Error('denied');};
   const m=new AudioManager(host); await m.unlock(); host.fetch=async()=>{throw Error('offline');};
-  assert.equal(await m.play('go',{key:'unavailable'}),false); assert.equal(m.claim('unavailable'),false);
+  assert.equal(await m.play('go',{key:'unavailable'}),false); assert.equal(m.claims.has('unavailable'),false);
 });
 test('concurrent HOME syncs create one seamless loop and leaving fades it', async () => {
   const host=fakeHost(),m=new AudioManager(host); await m.unlock(); m.setScene('home');
@@ -242,6 +265,13 @@ test('late mount, stall, skip and reduced-motion never catch up past cues', () =
   const step=createAudioTimeline();step(0,SINGLE_AUDIO_CUES);assert.equal(step(8100,SINGLE_AUDIO_CUES).length,0);
   const quiet=createAudioTimeline();quiet(0,SINGLE_AUDIO_CUES);quiet(8100,SINGLE_AUDIO_CUES,false);
   assert.equal(quiet(8110,SINGLE_AUDIO_CUES,true).length,0);
+});
+test('a group document cue follows the frame that visibly reveals it after a slow frame', () => {
+  const step=createAudioTimeline({visibleFrame:true});
+  const cue={id:'target',at:2000,sound:'reveal'};
+  assert.deepEqual(step(1820,[cue]),[]);
+  assert.deepEqual(step(2240,[cue]),[cue]);
+  assert.deepEqual(step(2270,[cue]),[]);
 });
 test('Duel applied/blocked/reflected/failure use separate semantic sounds', () => {
   assert.equal(duelCueSound({kind:'hit',motif:'ink'}),'ink');

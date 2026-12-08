@@ -18,8 +18,7 @@ export function claimResultMotion(storage, identity) {
     if (!Array.isArray(stored) || stored.includes(identity)) return false;
     const groups = stored.filter(isGroupStart);
     if (!isGroupStart(identity) && stored.length - groups.length >= MAX_RESULT_CLAIMS) return false;
-    // An old course may age out because the routes also require a fresh
-    // handoff. Result and reward claims are never evicted by a course.
+    // A course may age out after newer races. Course claims share no space with result claims.
     const expired = isGroupStart(identity) ? groups.slice(0, Math.max(0, groups.length - MAX_GROUP_START_CLAIMS + 1)) : [];
     storage.setItem(RESULT_MOTION_KEY, JSON.stringify([...stored.filter(key => !expired.includes(key)), identity]));
     return true;

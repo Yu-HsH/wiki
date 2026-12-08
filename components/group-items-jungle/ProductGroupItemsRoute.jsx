@@ -35,7 +35,9 @@ import { ITEM_RACE_START_CUE_MS } from "../wiki-race/race/ItemRaceStart.jsx";
 import { GroupStandings, ResultActions, ResultCard, ResultCourse, ResultOutcome, ResultScene, ResultScreen, ResultStats, ResultXpRow } from "../wiki-race/result/ResultParts.jsx";
 import { GroupResultA, RouteCompare } from "../wiki-race/race/GroupRaceParts.jsx";
 import GroupPickOverlay from "../GroupPickOverlay.jsx";
-import { GROUP_PICK_CATCHUP_MS, GROUP_START_SOUND_MAX_AGE_MS, groupCourseScene } from "../../utils/groupStartPresentation.js";
+import { GROUP_GO_SOUND_MAX_AGE_MS, GROUP_PICK_CATCHUP_MS, groupCourseScene,
+  isRecentGroupStart } from "../../utils/groupStartPresentation.js";
+import useDocumentVisible from "../../hooks/useDocumentVisible.js";
 import { hasSeenScene } from "../../utils/resultJournal.js";
 import ResultXp from "../ResultXp.jsx";
 import FinishEffect from "../FinishEffect.jsx";
@@ -186,6 +188,7 @@ function ProductRoom({ roomId, user, logout }) {
   const courseKey = `s5:${roomId}:${actorId}`;
   const [room, setRoom] = useState(null);
   const [startCue, setStartCue] = useState(null);
+  const visible = useDocumentVisible();
   const [failure, setFailure] = useState(null);
   const roomFailure = useRef(null);
   const [itemRead, setItemRead] = useState(null);
@@ -203,7 +206,7 @@ function ProductRoom({ roomId, user, logout }) {
   }), [actorId, binding, roomVersion]);
   const roomRef = useRef(null), reloadRef = useRef(null), itemListeners = useRef(new Set());
   const enteredFromLobby = useRef(false);
-  const courseSeenAtJoin = useRef(false);
+  const courseShownHere = useRef(false);
   const sawRace = useRef(false);
   const liveRef = useRef(false);
   const { pending: actionPending, error, act } = useRoomActions(binding, actorId);
@@ -223,23 +226,26 @@ function ProductRoom({ roomId, user, logout }) {
     return ()=>itemListeners.current.delete(listener);
   },[]);
 
+  const completeCourse = (presented) => setStartCue(current => {
+    if (!current?.picking) return current;
+    return presented && !document.hidden ? { sessionId:current.sessionId, picking:false } : null;
+  });
+
   useEffect(() => {
-    if (!startCue || room?.phase !== "playing" || room.role !== "player" || room.sessionId !== startCue.sessionId) return;
+    if (!startCue || startCue.picking || room?.phase !== "playing" || room.role !== "player" ||
+      room.sessionId !== startCue.sessionId) return;
+    const stop = () => setStartCue(current => current === startCue ? null : current);
+    if (!visible) { stop(); return undefined; }
     const controller = new AbortController();
-    if (!startCue.picking && !document.hidden && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      void audioManager.play("go", { key: `item-race-go:${startCue.sessionId}`,
-        maxAge: GROUP_START_SOUND_MAX_AGE_MS, signal: controller.signal });
+    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      queueMicrotask(() => {
+        if (!controller.signal.aborted) void audioManager.play("go", { key: `item-race-go:${startCue.sessionId}`,
+          maxAge: GROUP_GO_SOUND_MAX_AGE_MS, signal: controller.signal, waitForUnlock:true });
+      });
     }
-    const duration = startCue.picking
-      ? Math.max(0, startCue.pickEndsAt - performance.now()) : ITEM_RACE_START_CUE_MS;
-    const timer = setTimeout(() => setStartCue(current => {
-      if (current !== startCue) return current;
-      return startCue.picking && !document.hidden
-        ? { sessionId: startCue.sessionId, picking: false }
-        : null;
-    }), duration);
+    const timer = setTimeout(stop, ITEM_RACE_START_CUE_MS);
     return () => { clearTimeout(timer); controller.abort(); };
-  }, [startCue, room?.phase, room?.role, room?.sessionId]);
+  }, [startCue, room?.phase, room?.role, room?.sessionId, visible]);
 
   useEffect(()=>{
     const abort = new AbortController();
@@ -259,17 +265,19 @@ function ProductRoom({ roomId, user, logout }) {
         const local = performance.now();
         const server = serverClock.observe(Date.parse(parsed.serverObservedAt), local - sent, local);
         const next = parsed === previous || server === null ? parsed : { ...parsed, clockAnchor:{ local, server } };
-        if (!previous && next.phase === "waiting") {
-          courseSeenAtJoin.current = hasSeenScene(window.localStorage, groupCourseScene(courseKey));
-        }
-        if (next.phase === "playing" && next.role === "player") {
+        if (!sawRace.current && next.phase === "playing" && next.role === "player") {
           sawRace.current = true;
-          // Only an observed lobby-to-match transition owns a start cue.
-          if (previous?.phase === "waiting" && !document.hidden) {
-            const picking = next.players.length >= 3 && Boolean(next.startDocument?.title && next.target?.title)
-              && !matchMedia("(prefers-reduced-motion: reduce)").matches
-              && !hasSeenScene(window.localStorage, groupCourseScene(courseKey));
-            setStartCue({ sessionId:next.sessionId, picking, pickEndsAt:picking ? local + GROUP_PICK_CATCHUP_MS : null });
+          const ownPlayer = next.players.find(player => player.participantId === next.participantId);
+          const afterLobby = previous?.phase === "waiting";
+          const opening = afterLobby || isRecentGroupStart(next.lifecycle?.started_at, Date.parse(next.serverObservedAt));
+          if (opening && !Number(ownPlayer?.moveCount)) {
+            const seen = hasSeenScene(window.localStorage, groupCourseScene(courseKey));
+            const hasCourse = next.players.length >= 3 && Boolean(next.startDocument?.title && next.target?.title);
+            if (hasCourse && !seen) {
+              setStartCue({ sessionId:next.sessionId, picking:true });
+            } else if (!document.hidden && (courseShownHere.current || (afterLobby && !hasCourse && !seen))) {
+              setStartCue({ sessionId:next.sessionId, picking:false });
+            }
           }
         }
         if (next.phase === "waiting" && !next.scheduledStartAt && !enteredFromLobby.current) {
@@ -288,7 +296,6 @@ function ProductRoom({ roomId, user, logout }) {
         if (abort.signal.aborted) return;
         const reason = itemRaceFailure(error);
         roomFailure.current = reason;
-        setStartCue(null);
         setFailure(reason);
         if (reason.kind === "auth") void checkItemRaceSession(actorId);
       },
@@ -305,8 +312,7 @@ function ProductRoom({ roomId, user, logout }) {
       for (const listener of itemListeners.current) listener(recovering, canRead, trailing);
     }
     const visibility = () => {
-      if (document.hidden) setStartCue(null);
-      else invalidate("resume", true);
+      if (!document.hidden) invalidate("resume", true);
     };
     reloadRef.current = load;
     void load("initial");
@@ -339,7 +345,6 @@ function ProductRoom({ roomId, user, logout }) {
     const offline = () => {
       const reason = { kind:"connection" };
       roomFailure.current = reason;
-      setStartCue(null);
       setFailure(reason);
     };
     window.addEventListener("online",visibility);
@@ -409,6 +414,7 @@ function ProductRoom({ roomId, user, logout }) {
   const courseIntro = <GroupPickOverlay sceneKey={courseKey}
     startTitle={room.startDocument?.title} targetTitle={room.target?.title}
     presentationDuration={GROUP_PICK_CATCHUP_MS}
+    onPresented={() => { courseShownHere.current = true; }}
     players={room.players.map(player => ({ user_id:player.profileId ?? player.participantId,
       nickname_snapshot:player.nickname || player.name }))} />;
   let content;
@@ -420,7 +426,9 @@ function ProductRoom({ roomId, user, logout }) {
       roster={roster} matchClock={matchClock} roomActions={<>{actions}{actionError}</>} connectionFailure={failure}
       onRoomRefresh={() => void reloadRef.current?.()} onItemReady={onItemReady}
       freeWiki={room.freeWiki} lifecycle={room.lifecycle} enteredFromLobby={enteredFromLobby.current}
-      startCueActive={startCueActive} startIntro={startCueActive && startCue.picking ? courseIntro : null}/>;
+      startCueActive={startCueActive && (visible || startCue.picking)}
+      startIntro={startCueActive && startCue.picking
+        ? React.cloneElement(courseIntro, { onComplete:completeCourse }) : null}/>;
   } else if (room.phase === "playing" && (!watch || ownPlayer?.status === "left")) {
     const result = roster.entries.find(({ player }) => player.user_id === room.participantId)?.player;
     const endAt = Date.parse(room.lifecycle?.grace_ends_at || room.lifecycle?.deadline_at);
@@ -480,9 +488,10 @@ function ProductRoom({ roomId, user, logout }) {
       </ResultCard>
     </ResultScreen>;
   } else if (room.scheduledStartAt) {
-    content = <ScheduledItemCountdown key={room.scheduledStartAt} roomId={roomId} startsAt={room.scheduledStartAt}
+    content = <ScheduledItemCountdown key={room.scheduledStartAt} groupStart roomId={roomId} startsAt={room.scheduledStartAt}
       serverObservedAt={room.serverObservedAt} clockAnchor={room.clockAnchor} startTitle={room.startDocument?.title} targetTitle={room.target?.title}
-      intro={!courseSeenAtJoin.current && courseIntro}
+      intro={room.players.length >= 3 && room.startDocument?.title && room.target?.title &&
+        !hasSeenScene(window.localStorage, groupCourseScene(courseKey)) ? courseIntro : null}
       onBoundary={() => void reloadRef.current?.("scheduled-start")}/>;
   } else {
     const leaveLobby = room.actions.includes("leave");
