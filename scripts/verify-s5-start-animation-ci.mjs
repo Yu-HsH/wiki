@@ -286,6 +286,28 @@ async function expectBoundedCue(page, mobile = false) {
   return Math.round(duration);
 }
 
+async function expectUnifiedGroupCamp(page, mobile, playerCount) {
+  const camp = page.locator(".wr-room--group");
+  await expect(camp.locator(".wr-group-mine.s5-lobby-candidates")).toBeVisible({ timeout: 15000 });
+  await expect(camp.locator(".wr-group-main > .item-room-party")).toBeVisible();
+  await expect(camp.locator(".wr-rule-strip")).toContainText("아이템 사용");
+  await expect(camp.locator(".item-room-party .wr-roster-row--empty")).toHaveCount(8 - playerCount);
+  const layout = await camp.locator(".wr-group-layout").evaluate(node => {
+    const candidate = node.querySelector(".wr-group-mine").getBoundingClientRect();
+    const party = node.querySelector(".wr-group-main").getBoundingClientRect();
+    return {
+      display: getComputedStyle(node).display,
+      candidate: { x: candidate.x, y: candidate.y, bottom: candidate.bottom },
+      party: { x: party.x, y: party.y },
+    };
+  });
+  assert.equal(layout.display, "grid", "S5 camp must share the normal group grid");
+  if (mobile) assert.ok(layout.candidate.bottom <= layout.party.y + 2,
+    "mobile S5 candidate should precede the roster as in normal group camp");
+  else assert.ok(layout.candidate.x > layout.party.x,
+    "desktop S5 candidate should be on the right as in normal group camp");
+}
+
 async function desktop(origin) {
   const trace = timeline();
   trace.record({ type:"server", phase:"waiting" });
@@ -301,6 +323,7 @@ async function desktop(origin) {
       await teammate.page.mouse.click(10,110);
       await expect.poll(() => teammate.joins).toBeGreaterThan(0);
     }
+    await expectUnifiedGroupCamp(page, false, 3);
     await schedule(page, () => teammates.forEach(teammate => teammate.signal()));
     assert.equal(await played(page,"reveal"),2, JSON.stringify(await page.evaluate(() => window.__startAudio)));
     assert.equal(await played(page,"tick"),3);
@@ -370,6 +393,7 @@ async function mobile(origin) {
   const mock = fixture({ remoteHtml:true, trace });
   const { context, page, errors } = await isolatedPage(mock, true, origin, {trace});
   try {
+    await expectUnifiedGroupCamp(page, true, 2);
     await schedule(page);
     mock.confirm();
     await expect(go(page)).toHaveText(/시작!/);
@@ -416,6 +440,7 @@ async function fastHandoff(origin, mobile, playerCount) {
   const mock = fixture({ remoteHtml:false, playerCount, fast:true });
   const { context, page, errors } = await isolatedPage(mock, mobile, origin);
   try {
+    await expectUnifiedGroupCamp(page, mobile, playerCount);
     await page.getByRole("button", { name:"경기 시작", exact:true }).click();
     const pick = page.locator(".group-pick-overlay");
     await expect(pick).toHaveClass(/is-group-sequence/);
