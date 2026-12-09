@@ -1,0 +1,165 @@
+/* Issue #85: keep the S5 group camp's geometry and density aligned with
+   GroupRoomPage. No room commands or realtime transport change here. */
+.wr-room--group .wr-group-layout:has(> .s5-lobby-candidates) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  align-items: stretch;
+  gap: 0;
+}
+.wr-room--group .wr-group-layout > .wr-group-mine.s5-lobby-candidates {
+  grid-column: 2;
+  grid-row: 1;
+  min-width: 0;
+}
+.wr-room--group .wr-group-layout > .wr-group-main:has(> .item-room-party) {
+  grid-column: 1;
+  grid-row: 1;
+  min-width: 0;
+}
+.wr-room--group .s5-lobby-course {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+  min-width: 0;
+}
+.wr-room--group .s5-lobby-course .wr-course-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.wr-room--group .s5-lobby-course .wr-course-note {
+  margin: 0;
+  color: var(--wr-ink-2);
+  font-size: 12px;
+  line-height: 1.6;
+}
+.wr-room--group .s5-lobby-course .wr-course-route {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.wr-room--group .s5-lobby-course .wr-route-chip {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+.wr-room--group .s5-lobby-course .wr-target-search { min-width: 0; }
+.wr-room--group .s5-lobby-ready {
+  margin-top: 4px;
+  border-top: 1px dashed var(--wr-divider);
+  padding-top: 12px;
+}
+.wr-room--group .s5-lobby-ready .wr-btn {
+  width: 100%;
+  min-height: 44px;
+}
+.wr-room--group .item-room-party .wr-party-head {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+.wr-room--group .item-room-party .wr-party-count { font-size: 34px; }
+.wr-room--group .item-room-party .wr-roster {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 28px;
+  row-gap: 0;
+  padding-inline-end: 0;
+}
+.wr-room--group .item-room-party .wr-roster:has(> .wr-roster-row:nth-child(5)) {
+  max-block-size: none;
+  overflow: visible;
+  padding-inline-end: 0;
+}
+.wr-room--group .item-room-party .wr-roster-row {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 4px 6px 4px 8px;
+}
+.wr-room--group .item-room-party .wr-roster-row > .pcard {
+  flex: 1 1 auto;
+  min-width: 0;
+  width: auto;
+  padding: 0;
+}
+.wr-room--group .item-room-party .wr-roster-row > .wr-status {
+  flex: none;
+  position: static;
+  white-space: nowrap;
+}
+.wr-room--group .item-room-party .item-room-kion-slot {
+  display: flex;
+  flex: 0 0 44px;
+  max-width: 44px;
+  width: 44px;
+  min-height: 42px;
+  align-items: center;
+  justify-content: center;
+}
+.wr-room--group .item-room-party .s5-kion-reaction {
+  width: 44px;
+  gap: 0;
+}
+.wr-room--group .item-room-party .s5-kion-reaction .wr-kion-sticker {
+  --wr-kion-size: 40px !important;
+}
+.wr-room--group .item-room-party .s5-kion-reaction__sender,
+.wr-room--group .item-room-party .s5-kion-reaction__label { display: none; }
+.wr-room--group .item-room-party .s5-kion-lobby-controls {
+  margin-top: 10px;
+  border-top: 1px dashed var(--wr-divider);
+  padding-top: 10px;
+}
+
+@media (max-width: 760px) {
+  .wr-room--group .wr-group-layout:has(> .s5-lobby-candidates) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .wr-room--group .wr-group-layout > .wr-group-mine.s5-lobby-candidates {
+    grid-column: 1;
+    grid-row: 1;
+    border-left: 0;
+    border-bottom: 1px solid var(--wr-divider);
+    padding: 16px;
+  }
+  .wr-room--group .wr-group-layout > .wr-group-main:has(> .item-room-party) {
+    grid-column: 1;
+    grid-row: 2;
+    width: 100%;
+  }
+  .wr-room--group .item-room-party .wr-party-count { font-size: 22px; }
+  .wr-room--group .item-room-party .wr-party-ready { display: none; }
+  .wr-room--group .item-room-party .wr-roster:not(.is-collapsed) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .wr-room--group .item-room-party .wr-roster-row {
+    display: flex;
+    min-height: 48px;
+    padding: 4px 6px 4px 8px;
+  }
+  .wr-room--group .item-room-party .item-room-kion-slot { min-height: 42px; }
+  .wr-room--group .item-room-party .s5-kion-reaction .wr-kion-sticker {
+    --wr-kion-size: 40px !important;
+  }
+}
+@media (max-width: 480px) {
+  /* Undo the legacy oversized side-by-side emote grid for mobile group seats. */
+  .wr-page .wr-room--group .item-room-party .wr-roster-row:has(> .pcard.pcard--surface-lobby) {
+    display: flex;
+    flex-direction: row;
+    min-height: 48px;
+    gap: 8px;
+    padding: 4px 6px 4px 8px;
+  }
+  .wr-page .wr-room--group .item-room-party .item-room-kion-slot {
+    flex: 0 0 44px;
+    width: 44px;
+    max-width: 44px;
+    min-height: 42px;
+  }
+}
