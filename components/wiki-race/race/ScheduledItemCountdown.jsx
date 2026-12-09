@@ -57,7 +57,6 @@ export default function ScheduledItemCountdown({ roomId, startsAt, serverObserve
     data-server-start-at={deadline} data-countdown-stage={inIntro ? "intro" : reached ? "handoff" : tick ? "countdown" : "waiting"}>
     {inIntro ? <div className="item-race-intro">{intro}</div> : <CountdownJournal
       value={reached ? "1" : tick ?? "출발 준비"}
-      // Group course was already revealed in its own cinematic; do not repeat cards above 3-2-1.
       startTitle={groupStart ? undefined : startTitle} targetTitle={groupStart ? undefined : targetTitle}
       sequence arrival={reached} />}
   </div>;
