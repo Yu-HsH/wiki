@@ -56,7 +56,11 @@ export function ItemRoomRoster({ mode, players, user, maxPlayers, emotes }) {
     </div> : <div className="wr-party item-room-party">
       <div className="wr-party-head">
         <span className="wr-party-count" aria-hidden="true">{players.length}<small> / {maxPlayers}</small></span>
-        <h2 className="wr-section-label" id="item-room-roster-title">탐험대</h2>
+        <div className="wr-party-title">
+          <h2 className="wr-section-label" id="item-room-roster-title"><span className="wr65-camp-party-en">EXPEDITION PARTY · </span>탐험대</h2>
+          {players.some(player => player.host) &&
+            <span className="wr-party-host">방장 · <strong>{players.find(player => player.host)?.name}</strong></span>}
+        </div>
         <span className="wr-party-ready" aria-hidden="true">READY {ready} / {players.length}</span>
         <button className="wr-link-btn wr-roster-toggle" type="button" aria-expanded={expanded}
           aria-controls="item-room-roster" onClick={() => setExpanded(value => !value)}>{expanded ? "접기" : "펼치기"}</button>
@@ -64,6 +68,11 @@ export function ItemRoomRoster({ mode, players, user, maxPlayers, emotes }) {
       <ul id="item-room-roster" aria-labelledby="item-room-roster-title"
         className={`wr-roster ${expanded ? "" : "is-collapsed"}`} data-eight-seat={maxPlayers === 8 || undefined}>
         {seats.map(renderSeat)}
+        {Array.from({ length: Math.max(0, maxPlayers - players.length) }, (_, index) => (
+          <li key={`empty-${index}`} className="wr-roster-row wr-roster-row--empty" aria-hidden="true">
+            <span className="wr-empty-dot" />빈 자리
+          </li>
+        ))}
       </ul>
       {emotes}
       <p className="wr-roster-summary">참가 {players.length} / {maxPlayers} · READY {ready} / {players.length}</p>
