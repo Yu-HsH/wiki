@@ -1,17 +1,17 @@
-# 현재 상태 — 반복 링크 처리 실측 및 로컬 SQL 비교 준비 (2026-12-10)
+# 현재 상태 — 링크 처리 개선 검증 및 최초 진입 진단 (2026-12-10)
 
-갱신: **2026-12-10 KST**. 실측 기준은 진단 PR #90의 `fae99a5a20ccdfda1fdd8600d32a5844d82be0b3`, 운영 main 확인 기준은 `e16028f4fdf6ab328bd10c7b0c5484f618330054`다. 이 섹션 이후 과거 기록은 당시 상태다.
+갱신: **2026-12-10 KST**. 검증 코드 기준은 진단 PR #90의 `a12c3ee01e6145588ad9799e1c8385d3bb414ce3`, 운영 main 확인 기준은 `e16028f4fdf6ab328bd10c7b0c5484f618330054`다. 이 섹션 이후 과거 기록은 당시 상태다.
 
-- **프런트 제품 패치 확인:** 실제 GroupItemsJungle/S5WikiViewer의 50ms draw 80회 동안, 3,000-link fixture의 전수 순회 80회/240,000개 방문이 0회가 됐다. 20-link도 같은 결과다. 검열·readOnly·문서 교체·시간 전환/만료 등 9개 동작과 동일 활성 검열 값의 새 snapshot 재수신까지 통과했다. [실제 제품 소스 비교 job](https://github.com/Yu-HsH/wiki/actions/runs/48340134002/job/148431970744).
-- **제품 파일 식별:** 검열 page ID 값과 문서 링크가 같을 때 Set/제목 배열을 재사용한다. 측정 및 제품 파일 SHA-256은 `c8baa2396355a20e2709cd96b54c7a4d395a96b9bd2fb1939c44b7204afbc1ba`로 일치한다. SQL timeout 해결로 확대해 주장하지 않는다.
-- **DB77 활성 경로 실측:** 실제 public link_index 아이템 사용 후 1,500-link reader warm 중앙값 135.767ms, 같은 run의 idle reader 5.979ms. 활성 navigation 128.343ms 안에서 censor/trap helper가 각각 1,500회 실행됐다. 부모/자식 inclusive 시간은 합산하지 않는다. 활성 HTTP 1인 중앙값 142.779ms, 4인 266.609ms/최대 277.249ms였다.
-- **실측 증거:** [run 48340134002 attempt 2](https://github.com/Yu-HsH/wiki/actions/runs/48340134002/attempts/2), checkout merge `2db7ab96a899452cee8dcf93a1ca9f8f2671d4f8`, tree `8956d4f6c5f20363189eaa315ac368927bf9c13f`. 65.18초/74 phase, 요청 오류·만료 0, 활성 STATE 58개 및 public 활성화 14건 검증. direct 108 sample의 호출 전후 counter 차분이 모두 대상 호출 1회와 일치했다. 첫 attempt의 포트 충돌은 계측 전 환경 실패이며 같은 코드로 재실행했다.
-- **측정 한계:** 4-CPU/약 15.61GiB CI host, synthetic 50/1500-link HTML과 local API다. 운영 8초 timeout은 재현하지 못했다. idle/active는 같은 문서·공급 이력의 무작위 A/B가 아니다. public wiki 약 92.4만-link cache, 운영 Nano 자원, 외부 Wikipedia, 실제 Realtime/장시간 부하는 별도다.
-- **SQL 후보:** `server-proposals/s5-link-index-state-20261210/`의 review.sql은 활성 링크 목록에서 feature/effect 집합을 요청 안에서 한 번 읽도록 바꾼다. 원본 정의·helper hash 및 owner/ACL/search_path 등 metadata를 지킨다. 로컬 전용이며 새 운영 migration이 아니다.
-- **후속 비교:** 명시적 `--local-only --link-index-ab`에서 원본 DB77 → 전체 JSON 동등성 → 후보 public 1/4인 → 고정 member/frame/p_at의 교대 paired timing을 실행한다. [첫 A/B run 48344604109](https://github.com/Yu-HsH/wiki/actions/runs/48344604109)는 후보 적용 후 verify.sql의 IF/CASE 구문 오류로 54개 검사 실행 전에 중단됐다. 후보 성능/동등성 PASS는 아직 없다. 원본 함수·metadata·profiling 설정 복원 및 temp alias 0은 확인했다. 이번 보정은 검증 CASE 식의 괄호 한 곳뿐이며 제품 후보 SQL과 54개 기준은 유지한다. 후속 실행 결과는 PR #90/진단 artifact에서 확인한다.
-- **이력 정합성:** 운영에 이미 적용된 76·77 SQL과 77 pgTAP을 `aa1d5f187ad4342072119cbf865ec746f1b6e050`에서 바이트 그대로 복원했다. 운영 재적용은 하지 않았다.
-- **기존 검증:** `fae99a5` 프런트 Node 985/985, Vite 407 modules/build 성공. 실제 제품 브라우저 비교와 DB77 baseline 성공. [일반 S5 gate 48340134500](https://github.com/Yu-HsH/wiki/actions/runs/48340134500)도 pgTAP 및 1:1/3/4/8인 시작·이동·완주·재경기 검증에 성공했다. 이 gate에는 새 SQL 후보가 적용되지 않았다. sustained workflow SKIPPED를 통과로 계산하지 않는다.
-- **릴리스/플랜:** 조사 브랜치 Vercel 자동 배포는 꺼져 있다. main·운영 DB·Edge·유료 플랜 변경은 실행하지 않았다. 운영 Free/Nano의 memory commitment 경고는 확인했지만, 장애 시각과 맞는 자원 자료가 없어 하드웨어 원인을 확정하지 않는다.
+- **프런트 제품 패치:** 실제 50ms draw 80회/3,000-link 비교에서 전수 순회 80회·링크 방문 240,000회→0. 검열·readOnly·문서 교체·효과 시각 등 9개 동작과 동일 활성 값 재수신이 통과했다. 제품 파일 SHA-256 `c8baa2396355a20e2709cd96b54c7a4d395a96b9bd2fb1939c44b7204afbc1ba`. [실제 소스 비교](https://github.com/Yu-HsH/wiki/actions/runs/48340134002/job/148431970744).
+- **DB SQL 후보 비교 성공:** [run 48345915928](https://github.com/Yu-HsH/wiki/actions/runs/48345915928), checkout merge `146431771d7eb0556bc6cd023966807642c3e36d`, tree `77b25e408d34007f0580fdbe6448d3260f6e6a47`. 91.862초/102 phase/errors 0. 1,500-link 고정 member/frame/p_at 교대 navigation 중앙값 159.016→11.3285ms(측정 각8회), censor/trap helper 각각 1,500→0회.
+- **전체 응답 비교:** 같은 A/B의 active HTTP STATE 1인 중앙값 169.514→34.337ms(각3회), 동시4개 314.769→48.333ms(각8표본). 전체 HTTP는 baseline→candidate 고정 순서/새 window·공급 이력이며, 입력을 완전히 고정한 비교는 별도 paired navigation이다. 4인 장시간 플레이나 운영 8초 timeout 해결로 해석하지 않는다.
+- **후보 의미/원복:** 54개 JSON 전체 동등성, 50/1500-link 각각9쌍 JSON 일치, direct+paired 180개 함수 counter 차분, owner/ACL/search_path 등 metadata 보존, fixture 3테이블 내용복원, 원본함수/설정복원·temp alias0 통과. 후보 정의 SHA `2d9d5f0ce2c9a9153b125ada48f18ce0fb0d90cc4e31f9bc320647b2af6af6cb`. 최초 run의 검증 CASE 문법 오류는 괄호 한 곳만 고쳤으며 제품 후보와 판정 기준은 그대로다.
+- **실제 장애와의 반대 근거:** 12/6 경기 시작10:02:11.952513 KST, 첫 timeout10:02:27.795(+15.842s). 해당 경기 engine/public receipt91/18개에 link_index0, 첫 normal_link10:03:06, search10:03:30. retention marker없음/30일 purge대상아님. 취소·롤백 시도나 request ID 없는 오류의 개별 방 귀속은 미확인이다. 이 활성 아이템 개선을 당시 최초 장애의 해결로 연결하지 않는다.
+- **운영 추가 관찰:** 01:21 KST JIT=off이며 실제 RPC누적 jit 통계0, JIT변경 근거없음. 현재 top-level 누적 STATE 평균402.918ms/최대7,851.388ms 등은 여러 버전·기간의 합계로 12/6 전용이나 현재코드만의 측정이 아니다. 내부 planning/IO timing 미수집 때문에 원인분리는 불가하다.
+- **첫 진입 공백:** 기존 진단 fixture는 고정코스 start 뒤 free_wiki를 켰고 단독 STATE·문서준비를 먼저 실행했다. 실제 freeWiki:true→후보→start_scheduled→첫 room/start_match→첫 STATE→document→HTML없을때prepare의4인 최초 진입을 재현하지 못했다. 새 `scripts/s5-first-entry-profile-ci.mjs --local-only`는 별도 fresh DB77/870-link/6개 cached 이웃으로 이 순서와 자연 겹침을 기록한다. 이 섹션 작성 시 새 최초 진입 probe의 실행 결과는 아직 없다.
+- **범위:** 원본/후보 A/B는4CPU·약15.61GiB격리환경이며 Nano자원·전체공개캐시·외부Wikipedia·실제Realtime은 다르다. 아이템 미활성 STATE가 public link92.4만행을 직접 전수조회하는 코드는 확인하지 못했다. 최초 진입 probe도 외부Wikipedia/Edge HTTP·auth/브라우저를 실행하지 않는다.
+- **이력/회귀:** 운영에 이미 적용된76·77 SQL/77pgTAP을 aa1d5f1에서 바이트그대로복원했다. 프런트985/985·build 및 일반 S5 gate42파일/1,740pgTAP·1:1/3/4/8인 완주·재경기 통과. 일반 gate에는 새 SQL 후보가 적용되지 않는다. sustained SKIPPED는 통과로세지않는다.
+- **적용 상태:** `server-proposals/s5-link-index-state-20261210/`는 local-only SQL검토안이며 새운영migration이 아니다. 조사브랜치Vercel자동배포off, main·운영DB·Edge·플랜변경없음.01:06KST운영77개/원본navigation SHA확인. Free/Nano의memory commitment경고만으로과거장애원인이나즉시유료전환필요성을확정하지않는다.
 
 ---
 

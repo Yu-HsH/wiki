@@ -71,3 +71,21 @@ SQL은 다음 조건을 모두 요구합니다.
 [run 48344604109](https://github.com/Yu-HsH/wiki/actions/runs/48344604109)는 원본 DB77 74개 phase 뒤 로컬 후보 적용에 성공했으며 후보 정의 SHA-256은 `2d9d5f0ce2c9a9153b125ada48f18ce0fb0d90cc4e31f9bc320647b2af6af6cb`였다. 이어 verify.sql의 PL/pgSQL IF 조건 안 CASE 식을 해석하는 문법 오류로 중단됐다. 54개 동등성 검사 및 후보 속도 비교 결과는 아직 없다.
 
 원본 함수 정의/metadata 복원, 임시 alias 0, profiling 설정 복원은 실패 artifact에서 확인했다. 재실행 보정은 해당 CASE 식에 괄호를 추가한 한 곳뿐이며, 제품 review.sql·54개 case·기대값은 변경하지 않았다. 검증 완료 전 운영 적용·유료 plan 필요성 판단의 근거로 사용하지 않는다.
+
+### 후속 A/B 실행 결과
+
+[run 48345915928](https://github.com/Yu-HsH/wiki/actions/runs/48345915928)은 head `a12c3ee01e6145588ad9799e1c8385d3bb414ce3`, checkout merge `146431771d7eb0556bc6cd023966807642c3e36d`, tree `77b25e408d34007f0580fdbe6448d3260f6e6a47`에서 91.862초/102개 phase로 완료됐다. 요청 오류·진단 오류는 0이었다.
+
+| 1,500링크 활성 조건 | 원본 중앙값 | 후보 중앙값 | 표본 |
+|---|---:|---:|---|
+| HTTP STATE 동시1개 | 169.514ms | 34.337ms | 각각3회 |
+| HTTP STATE 동시4개 | 314.769ms | 48.333ms | 각각2wave/8개요청 |
+| 고정member/frame/p_at navigation | 159.016ms | 11.3285ms | warmup1쌍제외,순서교대8쌍 |
+
+54개 전체 JSON 동등성 및 크기별9쌍의 전체 JSON 일치가 통과했다. paired1,500링크에서 두 helper는 각각1,500→0회, 대상 navigation은매표본1회였다. 함수counter180개표본을rawAfter−rawBefore로독립검산했다. 후보metadata보존,검증3테이블복원,원본함수복원,tempalias0,profiling설정복원도확인했다. 성공ZIP SHA-256은 `6c3eca133bd008c4787007254aee056dfca5f656639aa31c5ae984883bd3a985`다.
+
+HTTP비교는원본→후보고정순서/새window·공급이력이다. 14.04배개선은입력을고정한해당navigation함수결과이며게임전체·운영성능의개선율이아니다. 실제4명이수분간플레이한재현검사도아니다.
+
+12/6대상경기의남은engine/publicreceipt91/18개에는link_index성공적활성기록이없었다. 첫timeout은첫정상이동/search사용보다앞이다. 따라서이번최적화를당시최초장애의해결로연결하지않으며,운영8초timeout해결판정은여전히없다. 최초free-wiki동시진입은별도진단으로다룬다.
+
+추후효과판정helper의규칙을바꿀때는이projection의조건도함께검토해야한다. 적용시원본/helperhash검사는현재정의의일치를보호하며,미래변경의자동전파를의미하지않는다.
