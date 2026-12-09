@@ -31,11 +31,10 @@ import { ItemRoomRoster } from "../wiki-race/ItemRoomLobby.jsx";
 import { audioManager } from "../../services/audioManager.js";
 import { HudBrand, HudDoc, HudExit, RaceFrame, RaceHold, RaceHud } from "../wiki-race/race/RaceParts.jsx";
 import ScheduledItemCountdown from "../wiki-race/race/ScheduledItemCountdown.jsx";
-import { ITEM_RACE_START_CUE_MS } from "../wiki-race/race/ItemRaceStart.jsx";
 import { GroupStandings, ResultActions, ResultCard, ResultCourse, ResultOutcome, ResultScene, ResultScreen, ResultStats, ResultXpRow } from "../wiki-race/result/ResultParts.jsx";
 import { GroupResultA, RouteCompare } from "../wiki-race/race/GroupRaceParts.jsx";
 import GroupPickOverlay from "../GroupPickOverlay.jsx";
-import { GROUP_GO_SOUND_MAX_AGE_MS, GROUP_PICK_CATCHUP_MS, groupCourseScene,
+import { GROUP_GO_MS, GROUP_GO_SOUND_MAX_AGE_MS, GROUP_PICK_CATCHUP_MS, groupCourseScene,
   isRecentGroupStart } from "../../utils/groupStartPresentation.js";
 import useDocumentVisible from "../../hooks/useDocumentVisible.js";
 import { hasSeenScene } from "../../utils/resultJournal.js";
@@ -242,7 +241,7 @@ function ProductRoom({ roomId, user, logout }) {
       if (!controller.signal.aborted) void audioManager.play("go", { key: `item-race-go:${startCue.sessionId}`,
         maxAge: GROUP_GO_SOUND_MAX_AGE_MS, signal: controller.signal, waitForUnlock:true });
     });
-    const timer = setTimeout(stop, ITEM_RACE_START_CUE_MS);
+    const timer = setTimeout(stop, GROUP_GO_MS);
     return () => { clearTimeout(timer); controller.abort(); };
   }, [startCue, room?.phase, room?.role, room?.sessionId, visible]);
 
