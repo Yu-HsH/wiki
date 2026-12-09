@@ -15,7 +15,12 @@ import { readLinkSections } from "../supabase/functions/duel-search-v4/sections.
 import { EXPECTED_IMAGE, EXPECTED_IMAGE_ID, repoRoot } from "./supabase-runtime-common.mjs";
 import { itemRaceBrowserRuntime } from "./item-race-review-runtime.mjs";
 
-assert.deepEqual(process.argv.slice(2), ["--local-only"]);
+const [localOnlyFlag, adjacentCacheFlag, ...extraFlags] = process.argv.slice(2);
+assert.equal(localOnlyFlag, "--local-only");
+assert.equal(extraFlags.length, 0);
+assert.ok(adjacentCacheFlag === undefined || ["--adjacent-cache=early", "--adjacent-cache=tail"].includes(adjacentCacheFlag),
+  "Only --adjacent-cache=early|tail is supported");
+const adjacentCache = adjacentCacheFlag?.split("=")[1] ?? "early";
 assert.equal(process.env.CI, "true");
 assert.equal(process.env.GITHUB_ACTIONS, "true");
 assert.ok(process.env.RUNNER_TEMP, "Disposable Actions runner required");
@@ -25,7 +30,7 @@ const runtime = itemRaceBrowserRuntime(false);
 const container = "supabase_db_wiki-packet13-r2-clean158";
 assert.equal(runtime.container, container);
 assert.equal(runtime.env.API_URL, "http://127.0.0.1:54321");
-const artifactDirectory = "test-results/s5-latency-profile-first-entry";
+const artifactDirectory = "test-results/s5-latency-profile-first-entry" + (adjacentCache === "tail" ? "-tail" : "");
 const directory = path.join(repoRoot, artifactDirectory);
 fs.mkdirSync(directory, { recursive: true });
 const q = value => "'" + String(value).replaceAll("'", "''") + "'";
@@ -35,6 +40,7 @@ const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 const started = performance.now();
 const report = {
   version: 1, mode: "db77-first-free-wiki-entry", startedAt: new Date().toISOString(), status: "running",
+  profile: { adjacentCache, backgroundCache: "small", hostedResourceLimitsReplicated: false },
   sourceCommit: spawnSync("git", ["rev-parse", "HEAD"], { cwd: repoRoot, encoding: "utf8" }).stdout.trim(),
   sourceTree: spawnSync("git", ["rev-parse", "HEAD^{tree}"], { cwd: repoRoot, encoding: "utf8" }).stdout.trim(),
   scope: "Four actual free-Wikipedia public startup chains; original DB77; no match action or SQL candidate",
@@ -48,6 +54,7 @@ const report = {
     "Profiling and an approximately 100ms pg_stat_activity sampler add overhead. Short waits can fall between samples; absence of sampled waits does not establish absence of contention.",
     "HTTP function counters can flush late. Observed counts and coverage are reported, not silently treated as exact per-request counts. Nested SQL/function timings are inclusive and cannot be summed across parents/children.",
     "One synthetic 870-link starting document is selected from four equally sized public candidates. No production-sized background wiki cache, production load or hosted compute resource limit is replicated.",
+    "Early/tail changes only which six outgoing destinations have cached public snapshots. Cache cardinality and the actual client request order are unchanged; the setup witness checks the cached destination ordinals before timing.",
     "Direct SQL PGOPTIONS/settings are reported but PostgREST backend settings are not assumed identical. No paid-plan or production-incident resolution conclusion follows from this isolated run."
   ], methodologySources: ["https://www.postgresql.org/docs/17/monitoring-stats.html"], setupCalls: [], phases: [], errors: []
 };
@@ -190,7 +197,9 @@ async function fixture() {
     namespace: "ink-s4-product", schemaVersion: "candidate-v3", rulesVersion: "ink-s5-test-v1",
     catalogVersion: "ink-s5-test-v1", modePolicyVersion: "wikipedia-s5-test-v1", policyDigest: hash(token) } };
   const targets = Array.from({ length: f.linkCount }, (_, i) => ({ publicId: randomUUID(), revision: String(8000 + i), page: String(98710000 + i), title: `Entry target ${token} ${i}` }));
-  f.adjacentPages = targets.slice(0, 6);
+  const adjacentStart = adjacentCache === "tail" ? f.linkCount - 6 : 0;
+  f.adjacentPages = targets.slice(adjacentStart, adjacentStart + 6);
+  f.expectedAdjacentOrdinals = Array.from({ length: 6 }, (_, i) => adjacentStart + i);
   f.pages = Array.from({ length: 4 }, (_, i) => ({ publicId: randomUUID(), page: String(98700000 + i), revision: String(7000 + i), title: `Entry candidate ${token} ${i}` }));
   for (const p of f.pages) {
     p.html = '<div class="mw-parser-output"><h2>연결 문서</h2>' + targets.map((t, i) =>
@@ -248,10 +257,20 @@ async function fixture() {
   }
   await roomAction(0, 'start_scheduled');
   report.fixture = { room: f.room, members: 4, linkCount: f.linkCount, publicCachedSnapshots: 10,
+    adjacentCache, expectedCachedDestinationOrdinals: f.expectedAdjacentOrdinals,
     expectedAdjacentPins: f.adjacentPages.map(p => p.page),
     publicCache: json("SELECT jsonb_build_object('pages',(SELECT count(*) FROM public.wiki_pages),'snapshots',(SELECT count(*) FROM public.wiki_page_snapshots),'links',(SELECT count(*) FROM public.wiki_snapshot_links));"),
     candidateSources: f.pages.map(p => ({ publicSnapshot: p.publicId, page: p.page, htmlBytes: Buffer.byteLength(p.html), textNodes: p.nodes.length, sha256: hash(p.html) })) };
+  assert.deepEqual(report.fixture.publicCache, { pages: 874, snapshots: 10, links: 3480 });
   report.setupWitness = witness(f);
+  report.setupWitness.cachedDestinationOrdinals = json(`SELECT jsonb_agg(jsonb_build_object('publicSnapshot',s.id,
+    'ordinals',(SELECT coalesce(jsonb_agg(l.ordinal ORDER BY l.ordinal),'[]'::jsonb)
+      FROM public.wiki_snapshot_links l WHERE l.snapshot_id=s.id
+        AND EXISTS(SELECT FROM public.wiki_page_snapshots destination WHERE destination.page_id=l.target_page_id
+          AND (l.target_revision_id IS NULL OR destination.revision_id=l.target_revision_id)))) ORDER BY s.id)
+    FROM public.wiki_page_snapshots s WHERE s.id IN (${f.pages.map(p => q(p.publicId)).join(',')});`);
+  assert.equal(report.setupWitness.cachedDestinationOrdinals.length, 4);
+  for (const candidate of report.setupWitness.cachedDestinationOrdinals) assert.deepEqual(candidate.ordinals, f.expectedAdjacentOrdinals);
   assert.equal(report.setupWitness.freeWiki, true);
   assert.equal(report.setupWitness.phase, 'waiting'); assert.equal(report.setupWitness.session, null);
   assert.equal(report.setupWitness.candidates, 4); assert.equal(report.setupWitness.ready, 4);
