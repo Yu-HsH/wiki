@@ -66,4 +66,8 @@ SQL은 다음 조건을 모두 요구합니다.
 
 트랜잭션별 함수 통계에서 원본의 링크당 두 helper 호출과 후보의 제거 여부, 전체 navigation/self time, 전체 STATE 시간과 응답 크기를 함께 확인합니다. background cache 확대는 별도 축으로 public snapshot 약 5,200개·link 약 925,000행을 권합니다. 실제 운영 통계의 `target_revision_id`는 sampled null_fraction=1이므로 null 링크도 포함해야 합니다.
 
-**아직 이 후보를 DB에 적용하거나 동등성·성능 검증을 실행하지 않았습니다.** 검증 전 운영 적용·유료 plan 필요성 판단의 근거로 사용하지 않습니다.
+### 첫 A/B 실행과 검증문 보정
+
+[run 48344604109](https://github.com/Yu-HsH/wiki/actions/runs/48344604109)는 원본 DB77 74개 phase 뒤 로컬 후보 적용에 성공했으며 후보 정의 SHA-256은 `2d9d5f0ce2c9a9153b125ada48f18ce0fb0d90cc4e31f9bc320647b2af6af6cb`였다. 이어 verify.sql의 PL/pgSQL IF 조건 안 CASE 식을 해석하는 문법 오류로 중단됐다. 54개 동등성 검사 및 후보 속도 비교 결과는 아직 없다.
+
+원본 함수 정의/metadata 복원, 임시 alias 0, profiling 설정 복원은 실패 artifact에서 확인했다. 재실행 보정은 해당 CASE 식에 괄호를 추가한 한 곳뿐이며, 제품 review.sql·54개 case·기대값은 변경하지 않았다. 검증 완료 전 운영 적용·유료 plan 필요성 판단의 근거로 사용하지 않는다.

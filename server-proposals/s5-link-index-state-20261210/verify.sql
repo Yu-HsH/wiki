@@ -291,7 +291,7 @@ BEGIN
         OR after_json#>>'{search,snapshotId}' IS DISTINCT FROM current_snapshot.id::text
         OR after_json#>>'{search,lastResult,query}' IS DISTINCT FROM '검증'
         OR after_json#>'{search,lastResult,count}' IS DISTINCT FROM
-          CASE WHEN coalesce((test->>'searchAvailable')::double precision,1)<=0 THEN '7'::jsonb ELSE 'null'::jsonb END
+          (CASE WHEN coalesce((test->>'searchAvailable')::double precision,1)<=0 THEN '7'::jsonb ELSE 'null'::jsonb END)
       THEN RAISE EXCEPTION 'S5_LINK_INDEX_EQUIVALENCE_SEARCH_WITNESS: %',case_name; END IF;
     END IF;
     SELECT count(*) INTO actual_blocked FROM jsonb_array_elements(coalesce(after_json#>'{linkIndex,entries}','[]'::jsonb)) entry
