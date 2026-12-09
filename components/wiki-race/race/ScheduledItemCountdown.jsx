@@ -2,11 +2,11 @@ import React, { useEffect, useRef, useState } from "react";
 import { CountdownJournal } from "../../CountdownOverlay.jsx";
 import { useDisplayNow } from "../../group-items-playtest/useDisplayNow.js";
 import { audioManager } from "../../../services/audioManager.js";
-import { GROUP_PICK_CATCHUP_MS, GROUP_START_SOUND_MAX_AGE_MS } from "../../../utils/groupStartPresentation.js";
+import { GROUP_COUNTDOWN_STEP_MS, GROUP_PICK_CATCHUP_MS, GROUP_START_SOUND_MAX_AGE_MS } from "../../../utils/groupStartPresentation.js";
 import useDocumentVisible from "../../../hooks/useDocumentVisible.js";
 
 const introMs = GROUP_PICK_CATCHUP_MS;
-const countdownMs = 3000;
+const countdownMs = 3 * GROUP_COUNTDOWN_STEP_MS;
 
 export default function ScheduledItemCountdown({ roomId, startsAt, serverObservedAt, clockAnchor, startTitle, targetTitle, onBoundary, intro, groupStart = false }) {
   const deadline = Date.parse(startsAt);
@@ -16,7 +16,7 @@ export default function ScheduledItemCountdown({ roomId, startsAt, serverObserve
   });
   const now = useDisplayNow(clockAnchor?.server ?? Date.parse(serverObservedAt), true, clockAnchor?.local);
   const remaining = deadline - now;
-  const seconds = Math.ceil(remaining / 1000);
+  const seconds = Math.ceil(remaining / GROUP_COUNTDOWN_STEP_MS);
   const reached = passedDeadline || seconds <= 0;
   const visible = useDocumentVisible();
   const [introStarted, setIntroStarted] = useState(false);

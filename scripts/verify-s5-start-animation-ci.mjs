@@ -272,6 +272,13 @@ async function schedule(page, afterClick) {
   const ticks = await page.evaluate(() => [...new Set(window.startTimeline
     .filter(event => event.phase === "countdown").map(event => event.countdown))].filter(tick => /^[123]$/.test(tick)));
   assert.deepEqual(ticks,["3","2","1"]);
+  const numberMarks = await page.evaluate(() => ["3","2","1"].map(number =>
+    window.startTimeline.find(event => event.phase === "countdown" && event.countdown === number)?.wall));
+  assert.ok(numberMarks.every(Number.isFinite), "missing rendered S5 countdown timestamps");
+  for (let index = 1; index < numberMarks.length; index++) {
+    const gap = numberMarks[index] - numberMarks[index - 1];
+    assert.ok(gap >= 850 && gap < 1600, "S5 countdown tick gap: " + gap);
+  }
   await expect(countdown(page)).toContainText("1");
   await expect(countdown(page).getByText("시작 확인 중")).toHaveCount(0);
   await expect(countdown(page).locator(".wr-start-course")).toHaveCount(0);
@@ -284,7 +291,7 @@ async function expectBoundedCue(page, mobile = false) {
   assert.deepEqual(marks.map(mark=>mark.visible), [true,false]);
   if (mobile) assert.ok(marks[0].width > 0 && marks[0].width <= 391 && marks[0].height > 0 && marks[0].height <= 845);
   const duration = marks[1].at-marks[0].at;
-  assert.ok(duration>=1150 && duration<2600, "unexpected start cue duration: "+duration);
+  assert.ok(duration>=750 && duration<1900, "unexpected start cue duration: "+duration);
   return Math.round(duration);
 }
 
@@ -339,6 +346,7 @@ async function desktop(origin) {
     mock.confirm();
     for (const browser of [host,...teammates]) browser.signal();
     await expect(go(page)).toHaveText(/시작!/);
+    await expect(go(page).locator(".wr-start-course")).toHaveCount(0);
     await expect(article(page).getByText("출발 문서 검증 본문")).toBeVisible();
     await expectCourse(page);
     await expect(slot(page)).toBeDisabled();
@@ -400,6 +408,7 @@ async function mobile(origin) {
     await schedule(page);
     mock.confirm();
     await expect(go(page)).toHaveText(/시작!/);
+    await expect(go(page).locator(".wr-start-course")).toHaveCount(0);
     await expect.poll(() => played(page,"go")).toBe(1);
     assert.equal(await played(page,"tick"),3);
     await expect.poll(() => mock.counts.html).toBeGreaterThan(0);
@@ -456,6 +465,7 @@ async function fastHandoff(origin, mobile, playerCount, { reducedMotion = false 
     await expect(slot(page)).toBeDisabled();
     assert.equal(await played(page,"go"),0);
     await expect(go(page)).toBeVisible({ timeout:6500 });
+    await expect(go(page).locator(".wr-start-course")).toHaveCount(0);
     await expect.poll(() => played(page,"go")).toBe(1);
     const cueMs = await expectBoundedCue(page, mobile);
     assert.equal(await played(page,"reveal"),reducedMotion ? 1 : 2);

@@ -2,12 +2,13 @@ import React, { useEffect, useRef, useState } from "react";
 import StartCourse from "./StartCourse.jsx";
 import useSceneSequence from "../hooks/useSceneSequence.js";
 import { audioManager } from '../services/audioManager.js';
-import { GROUP_START_SOUND_MAX_AGE_MS } from "../utils/groupStartPresentation.js";
+import { GROUP_COUNTDOWN_STEP_MS, GROUP_START_SOUND_MAX_AGE_MS } from "../utils/groupStartPresentation.js";
 
 const STEPS = [3, 2, 1, "시작!"];
-const STEP_MS = 700;
+const LEGACY_STEP_MS = 700;
 const HANDOFF_MS = 500;
-export const GROUP_COUNTDOWN_MS = 3 * STEP_MS + HANDOFF_MS;
+// Only server-gated group starts use the unified cadence. Preserve other CountdownOverlay callers.
+export const GROUP_COUNTDOWN_MS = 3 * GROUP_COUNTDOWN_STEP_MS;
 
 export function CountdownJournal({ value, startTitle, targetTitle, sequence = false, arrival = false }) {
   return <div className={`countdown-journal${startTitle && targetTitle ? " has-course" : ""}${sequence ? " is-start-sequence" : ""}`}>
@@ -49,18 +50,19 @@ export default function CountdownOverlay({ onComplete, startTitle, targetTitle, 
   }, [onComplete]);
 
   useEffect(() => {
-    if (stepIndex >= STEPS.length) {
+    if (stepIndex >= (awaitServer ? 3 : STEPS.length)) {
       onCompleteRef.current?.();
       return;
     }
 
-    const delay = stepIndex === STEPS.length - 1 ? HANDOFF_MS : STEP_MS;
+    const delay = awaitServer ? GROUP_COUNTDOWN_STEP_MS
+      : stepIndex === STEPS.length - 1 ? HANDOFF_MS : LEGACY_STEP_MS;
     const timer = setTimeout(() => {
       setStepIndex((prev) => prev + 1);
     }, delay);
 
     return () => clearTimeout(timer);
-  }, [stepIndex]);
+  }, [stepIndex, awaitServer]);
 
   if (stepIndex >= STEPS.length && !awaitServer) return null;
   const pending = awaitServer && stepIndex >= 3;
