@@ -44,6 +44,7 @@ const report = {
     "The exact current branch is built as production assets. It includes the previously reviewed document-link traversal optimization; reader/transport source hashes are recorded. This is not the unmodified deployed frontend.",
     "REST RPC and local Supabase Realtime WebSockets are not mocked or proxied. Only external Wikipedia/Edge wiki HTML and remote font stylesheets are fixture responses. Trusted document preparation calls the real local public service-role RPC.",
     "Lobby creation/join/candidate/ready use real public RPCs before browser attachment. Four actual product routes subscribe before the host clicks the real start button. Startup is retained separately from the 195-second observation window.",
+    "HTTP/WebSocket observers attach before navigation. Resource/DOM collectors start only after all waiting routes and recipient-scoped subscriptions are ready, before the host starts the match; initial route navigation is outside their sample scope.",
     "No user item action, grant mutation, clock rewrite, network outage or manual recovery is introduced. Natural supply continues. Four non-goal UI moves occur only in the final 60-second phase.",
     "Passive HTTP pending counts show on-wire singleflight behavior only. Internal refresh attempts or the reader closure's queued/coalesced counts are not exposed and are not inferred as exact counts.",
     "Async database/container/browser collectors add overhead. Resource samples and waits are observations, not a production-sized workload or hosted-plan benchmark. Short waits may fall between samples.",
@@ -514,7 +515,6 @@ try {
   await buildFrontend();browser=await chromium.launch();
   const actors=[];
   for(let i=0;i<4;i++)actors.push(await setupBrowserActor(fixtureState,i));
-  await startCollectors(fixtureState,actors);
   currentPhase='route-setup';
   await Promise.all(actors.map(actor=>actor.page.goto(previewUrl+'/multiplayer/group-items/'+fixtureState.room,{waitUntil:'domcontentloaded',timeout:45_000})));
   await Promise.all(actors.map(actor=>actor.page.locator('[data-product-group-phase="waiting"]').waitFor({state:'visible',timeout:30_000})));
@@ -522,6 +522,9 @@ try {
   report.preStartObservers=observers.map(observer=>observer.snapshot(Date.now()));
   assert.ok(observers.every(observer=>observer.counts.stateRequests===0),'No STATE warmup before actual UI start');
   report.preStartWitness=await jsonAsync(gameWitnessSql(fixtureState));
+  // DOM sampling begins after navigation settles; network observers were already attached.
+  report.collectorsStartedAt=new Date().toISOString();
+  await startCollectors(fixtureState,actors);
   currentPhase='startup';report.startClickedAt=new Date().toISOString();
   await actors[0].page.getByRole('button',{name:'경기 시작',exact:true}).click({timeout:15_000});
   await until(async()=>{
