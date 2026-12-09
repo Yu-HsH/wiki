@@ -1,0 +1,81 @@
+name: S5 DB77 latency diagnosis
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/s5-latency-profile.yml'
+      - 'scripts/s5-latency-*'
+      - 'scripts/s5-link-dom-profile.mjs'
+      - 'components/group-items-jungle/GroupItemsJungle.jsx'
+      - 'supabase/migrations/20261129150457_duel_v4_rematch_target_reset.sql'
+      - 'supabase/migrations/20261201094219_s5_phase2_presence_and_state_pressure_v1.sql'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  browser:
+    name: Browser document-link traversal comparison
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install locked dependencies and Chromium
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+      - name: Measure original component and proposed memoization
+        run: node scripts/s5-link-dom-profile.mjs --proposed-memo
+      - name: Upload browser evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: s5-link-dom-profile
+          path: test-results/latency/**
+          if-no-files-found: warn
+          retention-days: 14
+  profile:
+    name: Local DB77 stage and concurrency measurements
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      CI: 'true'
+      SUPABASE_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Check diagnostic syntax
+        run: node --check scripts/s5-latency-profile-ci.mjs
+      - name: Start disposable Supabase and apply the 77 historical migrations
+        run: npx --no-install supabase start --yes --exclude vector
+      - name: Open admission for local synthetic accounts
+        run: |
+          docker exec -i --user postgres supabase_db_wiki-packet13-r2-clean158 \
+            psql -Xw -U postgres -d postgres -v pr63_ci_database=postgres \
+            < scripts/open-pr63-ci-admission.psql
+      - name: Measure DB stages and 1-to-4 concurrent callers
+        run: node scripts/s5-latency-profile-ci.mjs --local-only
+      - name: Upload measurement evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: s5-db77-latency-profile
+          path: test-results/s5-latency-profile/**
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Remove disposable stack
+        if: always()
+        run: npx --no-install supabase stop --no-backup || true
