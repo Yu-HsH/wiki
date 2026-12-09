@@ -415,13 +415,17 @@ async function mobile(origin) {
   }
 }
 
-async function fastHandoff(origin, mobile, playerCount) {
+async function fastHandoff(origin, mobile, playerCount, { reducedMotion = false } = {}) {
   const mock = fixture({ remoteHtml:false, playerCount, fast:true });
   const { context, page, errors } = await isolatedPage(mock, mobile, origin);
   try {
+    if (reducedMotion) await page.emulateMedia({ reducedMotion:"reduce" });
     await page.getByRole("button", { name:"경기 시작", exact:true }).click();
     const pick = page.locator(".group-pick-overlay");
-    await expect(pick).toHaveClass(/is-group-sequence/);
+    if (reducedMotion) {
+      await expect(pick).not.toHaveClass(/is-group-sequence/);
+      await expect(pick).toContainText("출발 문서");
+    } else await expect(pick).toHaveClass(/is-group-sequence/);
     assert.equal(await pick.locator(".wr-start-roster li").count(), playerCount);
     await expect(countdown(page)).toHaveCount(0);
     await expect(slot(page)).toBeDisabled();
@@ -429,7 +433,7 @@ async function fastHandoff(origin, mobile, playerCount) {
     await expect(go(page)).toBeVisible({ timeout:6500 });
     await expect.poll(() => played(page,"go")).toBe(1);
     const cueMs = await expectBoundedCue(page, mobile);
-    assert.equal(await played(page,"reveal"),2);
+    assert.equal(await played(page,"reveal"),reducedMotion ? 1 : 2);
     assert.equal(await played(page,"tick"),0);
     await expect(slot(page)).toBeEnabled();
     await page.reload();
@@ -439,7 +443,7 @@ async function fastHandoff(origin, mobile, playerCount) {
     assert.equal(await played(page,"go"),0);
     assert.deepEqual(errors,[]);
     return { viewport:mobile ? "mobile-390x844" : "desktop", players:playerCount, cueMs,
-      checks:["server skipped scheduled response", "two reveals and one start sound", "reload without replay"] };
+      reducedMotion, checks:["server skipped scheduled response", reducedMotion ? "static reveal retains sound" : "two reveals and one start sound", "reload without replay"] };
   } finally {
     await context.close();
   }
@@ -542,11 +546,13 @@ try {
   } else if (process.argv.includes("--fast-only")) {
     results.push(await fastHandoff(origin,false,3));
     results.push(await fastHandoff(origin,true,8));
+    results.push(await fastHandoff(origin,true,3,{reducedMotion:true}));
   } else {
     results.push(await desktop(origin));
     results.push(await mobile(origin));
     results.push(await fastHandoff(origin,false,3));
     results.push(await fastHandoff(origin,true,8));
+    results.push(await fastHandoff(origin,true,3,{reducedMotion:true}));
   }
   console.log(JSON.stringify({ result:process.exitCode === 1 ? "FAIL" : "PASS", browser:browser.version(), fixtures:results },null,2));
 } finally {
