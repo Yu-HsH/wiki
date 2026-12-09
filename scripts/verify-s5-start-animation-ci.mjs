@@ -272,7 +272,9 @@ async function schedule(page, afterClick) {
   const ticks = await page.evaluate(() => [...new Set(window.startTimeline
     .filter(event => event.phase === "countdown").map(event => event.countdown))].filter(tick => /^[123]$/.test(tick)));
   assert.deepEqual(ticks,["3","2","1"]);
-  await expect(countdown(page)).toContainText("시작 확인 중");
+  await expect(countdown(page)).toContainText("1");
+  await expect(countdown(page).getByText("시작 확인 중")).toHaveCount(0);
+  await expect(countdown(page).locator(".wr-start-course")).toHaveCount(0);
   await expect(countdown(page).getByText(/출발 준비/)).toHaveCount(0);
 }
 
@@ -305,7 +307,8 @@ async function desktop(origin) {
     assert.equal(await played(page,"reveal"),2, JSON.stringify(await page.evaluate(() => window.__startAudio)));
     assert.equal(await played(page,"tick"),3);
     await wait(1650);
-    await expect(countdown(page).getByText("시작 확인 중")).toBeVisible();
+    await expect(countdown(page)).toContainText("1");
+    await expect(countdown(page).locator(".wr-start-course")).toHaveCount(0);
     await expect(go(page)).toHaveCount(0);
     assert.equal(await sound(page,"go"),0);
     assert.deepEqual([mock.counts.state,mock.counts.descriptor,mock.counts.actions.length], [0,0,0]);
