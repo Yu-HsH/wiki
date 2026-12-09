@@ -17,7 +17,8 @@ import { readLinkSections } from "../supabase/functions/duel-search-v4/sections.
 import { EXPECTED_IMAGE, EXPECTED_IMAGE_ID, repoRoot } from "./supabase-runtime-common.mjs";
 import { itemRaceBrowserRuntime } from "./item-race-review-runtime.mjs";
 
-assert.deepEqual(process.argv.slice(2), ["--local-only"]);
+const analyzePublicCache = process.argv.slice(2).includes("--analyze-public-cache");
+assert.deepEqual(process.argv.slice(2), analyzePublicCache ? ["--local-only", "--analyze-public-cache"] : ["--local-only"]);
 assert.equal(process.env.CI, "true");
 assert.equal(process.env.GITHUB_ACTIONS, "true");
 assert.ok(process.env.RUNNER_TEMP, "Disposable Actions runner required");
@@ -508,6 +509,16 @@ async function stopProcess(child) {
 
 try {
   fixtureState=await createFixture();
+  if (analyzePublicCache) {
+    const analysisStarted=performance.now();
+    report.publicCacheAnalyze={startedAt:new Date().toISOString(),tables:['public.wiki_pages','public.wiki_page_snapshots','public.wiki_snapshot_links'],completed:false};
+    save();
+    await sqlAsync('ANALYZE public.wiki_pages; ANALYZE public.wiki_page_snapshots; ANALYZE public.wiki_snapshot_links;');
+    report.publicCacheAnalyze.completed=true;
+    report.publicCacheAnalyze.finishedAt=new Date().toISOString();
+    report.publicCacheAnalyze.elapsedMs=performance.now()-analysisStarted;
+    save();
+  }
   report.setupWitness=await jsonAsync(gameWitnessSql(fixtureState));
   assert.equal(report.setupWitness.freeWiki,true);assert.equal(report.setupWitness.phase,'waiting');
   assert.equal(report.setupWitness.session,null);assert.equal(report.setupWitness.candidateDocuments,0);

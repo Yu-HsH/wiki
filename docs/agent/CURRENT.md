@@ -1,6 +1,6 @@
-# 현재 상태 — Realtime 실측과 수집기 시작 시점 보정 (2026-12-10)
+# 현재 상태 — Realtime 재실행 완료와 캐시·메모리 비교 준비 (2026-12-10)
 
-갱신: **2026-12-10 KST**. 새 Realtime/캐시 위치 비교의 코드 기준은 진단 PR #90의 `5d5050552facede8d61f412b3c949e4b5d7f564e`, 운영 main 확인 기준은 `e16028f4fdf6ab328bd10c7b0c5484f618330054`다. 이 섹션 이후 과거 기록은 당시 상태다.
+갱신: **2026-12-10 KST**. 청정 Realtime 실행의 코드 기준은 진단 PR #90의 `f8531ef4cace1ebf4bbcd495f2cecead9eb242b1`, 운영 main 확인 기준은 `e16028f4fdf6ab328bd10c7b0c5484f618330054`다. 이 섹션 이후 과거 기록은 당시 상태다.
 
 - **프런트 제품 패치:** 실제 50ms draw 80회/3,000-link 비교에서 전수 순회 80회·링크 방문 240,000회→0. 검열·readOnly·문서 교체·효과 시각 등 9개 동작과 동일 활성 값 재수신이 통과했다. 제품 파일 SHA-256 `c8baa2396355a20e2709cd96b54c7a4d395a96b9bd2fb1939c44b7204afbc1ba`. [실제 소스 비교](https://github.com/Yu-HsH/wiki/actions/runs/48340134002/job/148431970744).
 - **DB SQL 후보 비교 성공:** [run 48345915928](https://github.com/Yu-HsH/wiki/actions/runs/48345915928), checkout merge `146431771d7eb0556bc6cd023966807642c3e36d`, tree `77b25e408d34007f0580fdbe6448d3260f6e6a47`. 91.862초/102 phase/errors 0. 1,500-link 고정 member/frame/p_at 교대 navigation 중앙값 159.016→11.3285ms(측정 각8회), censor/trap helper 각각 1,500→0회.
@@ -12,11 +12,14 @@
 - **Realtime 정적 검토:** DB77 정상 경로의 presence timestamp 쓰기는 알림을 발행하지 않는다. 신호 수신은 room과 STATE를 깨우지만 각각 single-flight와 최대 1회 trailing을 쓴다. 가득 찬 공급도 discarded_full 회차를 닫고, 만료 처리는 closed_at/watermark를 남긴다. 120초는 정상 보급 경계이나 무한 due의 근거는 없다. migration 정적 검토로 운영의 별도 trigger 부재까지 단정하지 않는다.
 - **캐시 위치 비교 완료:** 같은 head/tree의 early [run 48357135733](https://github.com/Yu-HsH/wiki/actions/runs/48357135733)와 tail [run 48357135929](https://github.com/Yu-HsH/wiki/actions/runs/48357135929) 모두 52 HTTP·오류0·8초초과0. 874페이지/10snapshot/3480링크, cache6개 위치만0–5/864–869이며 최초 STATE 최대45.200/27.447ms. 목적지 조회 shared hits121→1006, 실행0.324→2.040ms이나 전체 adjacency4.576/4.619ms로 장시간 지연은 미재현이다. 별도 runner이므로 tail의 전체 응답이 빠른 것을 개선효과로 계산하지 않는다.
 - **첫 Realtime 측정:** 위 run의 Realtime job148493356446은 `failure`다. about:blank→route 전환 도중 측정 시작14.378초 전 DOM collector의 execution context 오류1건이 발생했다. 그와 별도로 실제195초 구간의 네 연결은 모두 검증됐고, HTTP476(STATE252/room216/document4/action4), 200응답476·STATE ok252·MOVED4, 요청실패/재연결/8초초과0이었다. STATE 중앙21.67/p95 46.27/최대109.62ms, actor별 STATE63/room54, reader별 동시HTTP최대1이다. 원본 실패와 유효 측정구간을 분리 보존한다.
-- **수집기 최소 보정:** HTTP/WS observer는 기존대로 navigation 전에 부착한다. resource/DOM collector만 네 waiting route와 실제 신호 구독 준비가 끝난 뒤, host의 실제 시작 클릭 전에 켠다. 실제195초 구간·실패조건·제품코드·DB는 바꾸지 않는다. 청정 재실행 결과는 후속 CI artifact로 확인하며 아직 성공으로 세지 않는다.
+- **청정 Realtime 재실행 완료:** [run48360566110/job148505648729](https://github.com/Yu-HsH/wiki/actions/runs/48360566110/job/148505648729)은 success/cleanup success, report completed·collector오류0. 195초 게임HTTP469(STATE248/room213/document4/action4), 전부200·STATE ok248·MOVED4. STATE중앙18.37/p95 34.71/최대53.10ms, 사용자별reader동시1, 신호44/재가입0/8초초과0. checkout d8c2ab362240c597e170e9bd0dad3faca53da946/tree b1119b674ef1b2e1a24a591beaf38bb774512d5d, ZIP SHA b78d5c3ba6a02b739c79c5ae2c64c655724c037506daf309c7f7549fa51116a9. 첫 실패시도와 합산하지 않는다.
 - **Realtime 범위:** 현재 프런트에는 링크 순회 패치가 포함되며, 원본 DB77/실제 REST·WS/자연 보급/정상 UI 이동4회다. 외부 Wikipedia·Edge 문서는 합성 fixture다. 실제 HTTP backend10PID에서 JIT on/work_mem4MB가 관측되어 운영 JIT off와 차이가 있다. 자원 제한이 없는 runner이고, 정기 operational maintenance는 포함하지 않는다.
+- **운영 정기 작업의 반대 근거:** 읽기 전용 과거 cron/maintenance 조회에서 12/6 10:02 minute29.585ms는 최초timeout전에,10:05 minute282.789ms/daily56.341ms는 오류묶음전에 종료됐다.10:06 minute 전체16.935초/내부14.370초(processed1/errors0/partial)는 그 뒤다. 서버 background도느렸다는관측이나최초장애원인은아니다. STATE는due/checkpoint를공유하되방잠금SKIP LOCKED라worker방잠금만으로14초STATE대기를단정하지않는다.
+- **후속 자원 비교 구현:** 세fresh로컬DB77에서A작은cache/1024MiB,B총924177links·5200snapshots/1024MiB,C동일배경/512MiB를실행한다. CPU2·swap0은실험통제값이며DB만제한한다. 공통GUC는운영관측값(jitoff/work_mem2184kB/shared224MB/effective384MB/maxconn60등),DB·REST·Realtime재접속뒤실제HTTP10probe로확인한다. nodewrapper/seedhelper/workflow만추가하고기존main은strict --analyze-public-cache 고정3테이블준비훅만추가했다. 기본하니스행동은그대로다.
+- **준비·계측·실패범위:** background918957links/5190snapshots는고정ID·시각·분포이며각2만행batch의DB RETURNINGhash를독립JS예상hash와대조한다. 공통CHECKPOINT뒤foreground생성/ANALYZE를끝내고실제4브라우저195초를재사용한다. OS완전cold는아니다. 실제cgroup메모리/CPU/swapreadback과2초counter/PSI,준비·실플레이·종료전OOM구간을보존하며초기OOM도실패처리한다. wrapper·제품·schema/원본함수불변과정리를확인한다. 구현/문법/독립정적검토완료이며**3조건의실제실행결과는아직없다**;CIartifact확인후판정한다.
 - **범위:** 원본/후보 A/B는4CPU·약15.61GiB격리환경이며 Nano자원·전체공개캐시·외부Wikipedia·실제Realtime은 다르다. 아이템 미활성 STATE가 public link92.4만행을 직접 전수조회하는 코드는 확인하지 못했다. 최초 진입 probe도 외부Wikipedia/Edge HTTP·auth/브라우저를 실행하지 않는다.
 - **이력/회귀:** 운영에 이미 적용된76·77 SQL/77pgTAP을 aa1d5f1에서 바이트그대로복원했다. 프런트985/985·build 및 일반 S5 gate42파일/1,740pgTAP·1:1/3/4/8인 완주·재경기 통과. 일반 gate에는 새 SQL 후보가 적용되지 않는다. sustained SKIPPED는 통과로세지않는다.
-- **적용 상태:** `server-proposals/s5-link-index-state-20261210/`는 local-only SQL검토안이며 새운영migration이 아니다. 조사브랜치Vercel자동배포off, main·운영DB·Edge·플랜변경없음.01:06KST운영77개/원본navigation SHA확인,02:06KST main e16028f 재확인. Free/Nano의memory commitment경고만으로과거장애원인이나즉시유료전환필요성을확정하지않는다.
+- **적용 상태:** `server-proposals/s5-link-index-state-20261210/`는 local-only SQL검토안이며 새운영migration이 아니다. 조사브랜치Vercel자동배포off, main·운영DB·Edge·플랜변경없음.01:06KST운영77개/원본navigation SHA확인,02:33KST main e16028f 재확인. Free/Nano의memory commitment경고만으로과거장애원인이나즉시유료전환필요성을확정하지않는다.
 
 ---
 
