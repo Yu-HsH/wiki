@@ -80,6 +80,15 @@ async function trial({ name, size, width, fast = false, handoff = false, warm = 
       route => route.fulfill({ contentType:"text/css", body:"" }));
     await ctx.addInitScript(() => {
       window.groupAudio = [];
+      // Record rendered numbers, not audio scheduling, to catch cadence drift in both group modes.
+      window.groupCountdownTimes = [];
+      let lastCountdown = null;
+      new MutationObserver(() => {
+        const number = document.querySelector(".countdown-overlay .countdown-number")?.textContent?.trim();
+        if (!/^[123]$/.test(number) || number === lastCountdown) return;
+        lastCountdown = number;
+        window.groupCountdownTimes.push({ number, at:performance.now() });
+      }).observe(document, { childList:true, subtree:true });
       window.addEventListener("wiki-race-audio", ({ detail }) => {
         const { type, at, sound, reason } = detail;
         window.groupAudio.push({ type, at, sound, reason, wall:Date.now() });
@@ -141,6 +150,12 @@ async function trial({ name, size, width, fast = false, handoff = false, warm = 
 
     if (!fast) {
       for (const number of ["3", "2", "1"]) await expect(count(page)).toHaveText(number);
+      const numberMarks = await page.evaluate(() => window.groupCountdownTimes);
+      assert.deepEqual(numberMarks.map(mark => mark.number), ["3", "2", "1"]);
+      for (let index = 1; index < numberMarks.length; index++) {
+        const gap = numberMarks[index].at - numberMarks[index - 1].at;
+        assert.ok(gap >= 850 && gap < 1600, "normal group countdown tick gap: " + gap);
+      }
       await expect(count(page)).toHaveText("1");
       await expect(page.getByText("시작 확인 중")).toHaveCount(0);
       await expect.poll(() => mock.activations).toBe(1);
