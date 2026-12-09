@@ -1,5 +1,6 @@
 // Diagnostic only: exact DB77 in a fresh, pinned, disposable GitHub Actions stack.
-// No hosted endpoint, DB/container/workdir override, function replacement or migration.
+// No hosted endpoint, DB/container/workdir override or migration.
+// Default mode leaves functions unchanged; explicit --link-index-ab applies and restores one guarded local candidate.
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
@@ -14,7 +15,8 @@ import { readLinkSections } from "../supabase/functions/duel-search-v4/sections.
 import { EXPECTED_IMAGE, EXPECTED_IMAGE_ID, repoRoot } from "./supabase-runtime-common.mjs";
 import { itemRaceBrowserRuntime } from "./item-race-review-runtime.mjs";
 
-assert.deepEqual(process.argv.slice(2), ["--local-only"]);
+const reviewAB = process.argv.slice(2).includes("--link-index-ab");
+assert.deepEqual(process.argv.slice(2), reviewAB ? ["--local-only", "--link-index-ab"] : ["--local-only"]);
 assert.equal(process.env.CI, "true");
 assert.equal(process.env.GITHUB_ACTIONS, "true");
 assert.ok(process.env.RUNNER_TEMP, "Disposable Actions runner required");
@@ -24,7 +26,8 @@ const runtime = itemRaceBrowserRuntime(false);
 const container = "supabase_db_wiki-packet13-r2-clean158";
 assert.equal(runtime.container, container);
 assert.equal(runtime.env.API_URL, "http://127.0.0.1:54321");
-const directory = path.join(repoRoot, "test-results/s5-latency-profile");
+const artifactDirectory = reviewAB ? "test-results/s5-latency-profile-ab" : "test-results/s5-latency-profile";
+const directory = path.join(repoRoot, artifactDirectory);
 fs.mkdirSync(directory, { recursive: true });
 const q = value => "'" + String(value).replaceAll("'", "''") + "'";
 const ident = value => '"' + String(value).replaceAll('"', '""') + '"';
@@ -32,7 +35,7 @@ const hash = value => createHash("sha256").update(value).digest("hex");
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 const started = performance.now();
 const report = {
-  version: 3, startedAt: new Date().toISOString(), status: "running",
+  version: 4, mode: reviewAB ? "local-link-index-ab" : "db77-baseline", startedAt: new Date().toISOString(), status: "running",
   sourceCommit: spawnSync("git", ["rev-parse", "HEAD"], { cwd: repoRoot, encoding: "utf8" }).stdout.trim(),
   sourceTree: spawnSync("git", ["rev-parse", "HEAD^{tree}"], { cwd: repoRoot, encoding: "utf8" }).stdout.trim(),
   dirtyPaths: spawnSync("git", ["status", "--short"], { cwd: repoRoot, encoding: "utf8" }).stdout.trim(),
@@ -52,6 +55,7 @@ const report = {
     "Two local matches can remain active. Global cumulative deltas can include delayed counters or background work from either fixture; transaction-local counters identify each direct probe separately.",
     "Active link-index blocks convert naturally supplied, unconsumed fixture grants to normal link_index, then activate them through the real authenticated public action. Between blocks only these fixtures' old windows are expired and their supply schedule is advanced. New public windows retain the real 20-second duration; every measured response validates the active window and exact link count.",
     "No production-sized background wiki cache is seeded: this isolates the active link-index branch from the roughly million-row cache cardinality question.",
+    "When A/B is explicitly enabled, whole-RPC measurements run in fixed baseline-then-candidate order with new authentic windows/supply history. Separate paired navigation samples alternate both implementations with an identical frozen member/frame/p_at; this isolates the changed function, not end-to-end HTTP.",
     "Shared buffers, CPU quota and RAM are those of the isolated runner, not the hosted free plan. No paid-plan conclusion follows from this alone.",
     "No external load, browser paint, Realtime delivery or artificially held locks are included. Timing samples are small diagnostic samples."
   ], methodologySources: ["https://www.postgresql.org/docs/17/monitoring-stats.html"], fixtures: [], phases: [], errors: []
@@ -82,7 +86,8 @@ report.runtime = { image: info.Config.Image, digest: EXPECTED_IMAGE_ID, imageId:
 
 let databaseUser = "postgres";
 const psqlArgs = () => ["exec", "-i", "--user", "postgres", "--env",
-  "PGOPTIONS=-c app.s5_latency_profile=local-only -c plpgsql.check_asserts=on -c statement_timeout=8s -c idle_in_transaction_session_timeout=15s -c work_mem=2184kB -c jit=off",
+  "PGOPTIONS=-c app.s5_latency_profile=local-only -c plpgsql.check_asserts=on -c statement_timeout=8s -c idle_in_transaction_session_timeout=15s -c work_mem=2184kB -c jit=off" +
+    (reviewAB ? " -c app.s5_link_index_review=local-only" : ""),
   container, "psql", "-Xw", "-h", "/var/run/postgresql", "-p", "5432", "-U", databaseUser, "-d", "postgres",
   "-v", "ON_ERROR_STOP=1", "-qAt", "-f", "-"];
 const sql = statement => docker(psqlArgs(), statement);
@@ -131,11 +136,11 @@ class Connection {
     this.child.stdin.on("error", error => this.fail(error));
   }
   fail(error) { if (this.pending) { clearTimeout(this.pending.timer); this.pending.reject(error); this.pending = null; } }
-  exec(statement) {
+  exec(statement, timeout = 12_000) {
     assert.ok(!this.closed && !this.pending, this.name + " must be idle");
     return new Promise((resolve, reject) => {
       const marker = "latency_" + randomUUID().replaceAll("-", "");
-      const timer = setTimeout(() => { this.fail(Error(this.name + " SQL marker timeout")); this.child.kill("SIGTERM"); }, 12_000);
+      const timer = setTimeout(() => { this.fail(Error(this.name + " SQL marker timeout")); this.child.kill("SIGTERM"); }, timeout);
       this.pending = { marker, timer, lines: [], resolve, reject };
       this.child.stdin.write(statement + "\n\\echo " + marker + "\n");
     });
@@ -185,7 +190,7 @@ function navigationError(f, witness, actor) {
   return valid ? null : { code: "LINK_INDEX_BRANCH_NOT_ACTIVE", message: "Missing, expired, changed-frame or wrong-cardinality link_index window" };
 }
 async function httpPhase(f, name, concurrency, waves, argsFor, expectedCode, requireLinkIndex = false) {
-  const phase = { fixture: f.label, type: "http", name, concurrency, waves, instrumented: profiling,
+  const phase = { fixture: f.label, variant: databaseVariant, type: "http", name, concurrency, waves, instrumented: profiling,
     startDocumentSearchIndexPrepared: Boolean(f.indexed), requireLinkIndex, expectedLinkCount: requireLinkIndex ? f.linkCount : null, samples: [] };
   report.phases.push(phase); console.log(`PROFILE ${f.label} ${name} concurrency=${concurrency}`);
   for (let wave = 0; wave < waves; wave++) {
@@ -277,8 +282,21 @@ async function fixture(linkCount, fixtureIndex) {
   save(); return f;
 }
 
-let profiling = false;
+let profiling = false, databaseVariant = "db77", reviewConnection, originalNavigation;
 const originalSettings = {};
+const navigationSignature = "ink_product_engine.ink_s5_navigation_state_v1(uuid,ink_product_engine.ink_members_v1,timestamp with time zone)";
+const functionCountersSql = `SELECT coalesce(jsonb_agg(jsonb_build_object('id',funcid::text,'function',schemaname||'.'||funcname,
+  'calls',calls,'totalMs',total_time,'selfMs',self_time) ORDER BY self_time DESC),'[]'::jsonb)
+  FROM pg_stat_xact_user_functions WHERE calls>0 AND (schemaname IN('public','ink_product','ink_product_engine','ink_product_events')
+    OR funcname='s5_navigation_state_baseline_v1');`;
+const navigationMetadata = () => json(`SELECT jsonb_build_object('definition',pg_get_functiondef(p.oid),
+  'sha256',encode(sha256(convert_to(pg_get_functiondef(p.oid),'UTF8')),'hex'),'metadata',to_jsonb(p)-'prosrc')
+  FROM pg_proc p WHERE p.oid=${q(navigationSignature)}::regprocedure;`);
+const reviewDataWitness = () => json("SELECT jsonb_object_agg(name,witness) FROM (" +
+  ["ink_s5_navigation_windows_v1", "ink_s4_effects_v1", "ink_s5_search_documents_v1"].map(table =>
+    `SELECT ${q(table)} AS name,jsonb_build_object('rows',count(*),'sha256',
+      encode(sha256(convert_to(coalesce(string_agg(to_jsonb(t)::text,E'\\n' ORDER BY to_jsonb(t)::text),''),'UTF8')),'hex')) AS witness
+      FROM ink_product_engine.${ident(table)} t`).join(" UNION ALL ") + ") w;");
 function functionsSnapshot() {
   return json(`SELECT coalesce(jsonb_agg(jsonb_build_object('id',funcid::text,'function',schemaname||'.'||funcname,
     'calls',calls,'totalMs',total_time,'selfMs',self_time)),'[]'::jsonb) FROM pg_stat_user_functions
@@ -316,27 +334,24 @@ async function profiledPhase(f, name, operation) {
     const observed = functions.filter(row => row.function === "public." + functionName).reduce((sum, row) => sum + row.calls, 0);
     return { function: "public." + functionName, expectedSuccessfulCallsAtLeast: count, observedCalls: observed, completeLowerBound: observed >= count };
   });
-  report.phases.push({ fixture: f.label, name, type: "database-statistics", instrumented: true,
+  report.phases.push({ fixture: f.label, variant: databaseVariant, name, type: "database-statistics", instrumented: true,
     elapsedMs: performance.now() - begin, functionCounterCoverage: coverage, functions,
     statements: delta(before.statements, after.statements, ["calls", "plans", "execMs", "planMs", "sharedHits", "sharedReads", "tempReads", "tempWrites"], "execMs") });
   save();
 }
 async function directStage(f, name, expression, role, expectedCode = null, requireLinkIndex = false) {
-  const phase = { fixture: f.label, name, type: "direct-sql", instrumented: true, role,
+  const phase = { fixture: f.label, variant: databaseVariant, name, type: "direct-sql", instrumented: true, role,
     requireLinkIndex, expectedLinkCount: requireLinkIndex ? f.linkCount : null,
     description: "Fresh backend first execution followed by eight executions on that same backend. elapsedMs brackets the target function; clientRoundTripMs also includes before/after diagnostic counter queries.", samples: [] };
   report.phases.push(phase);
   const connection = new Connection(f.label + " " + name);
-  const localFunctionCounters = `SELECT coalesce(jsonb_agg(jsonb_build_object('id',funcid::text,'function',schemaname||'.'||funcname,
-    'calls',calls,'totalMs',total_time,'selfMs',self_time) ORDER BY self_time DESC),'[]'::jsonb)
-    FROM pg_stat_xact_user_functions WHERE calls>0 AND schemaname IN('public','ink_product','ink_product_engine','ink_product_events');`;
   try {
     await connection.exec("SET track_functions='all'; SET pg_stat_statements.track='all'; SET pg_stat_statements.track_planning=on;");
     phase.backend = JSON.parse(await connection.exec("SELECT jsonb_build_object('pid',pg_backend_pid(),'work_mem',current_setting('work_mem'),'jit',current_setting('jit'),'statement_timeout',current_setting('statement_timeout'),'plan_cache_mode',current_setting('plan_cache_mode'));"));
     for (let i = 0; i < 9; i++) {
       const claims = JSON.stringify({ sub: f.users[0].id, role: "authenticated" });
       const wall = performance.now();
-      const lines = (await connection.exec(`BEGIN; ${localFunctionCounters} SET LOCAL ROLE ${ident(role)};
+      const lines = (await connection.exec(`BEGIN; ${functionCountersSql} SET LOCAL ROLE ${ident(role)};
         SET LOCAL request.jwt.claims=${q(claims)}; SET LOCAL request.jwt.claim.sub=${q(f.users[0].id)};
         WITH beginning AS MATERIALIZED (SELECT clock_timestamp() AS at),
           body AS MATERIALIZED (SELECT to_jsonb(${expression}) AS value FROM beginning),
@@ -354,7 +369,7 @@ async function directStage(f, name, expression, role, expectedCode = null, requi
             'frameProgressVersion',coalesce(body.value->'body',body.value)->'self'->>'progressVersion'))
         FROM beginning,body,ending;
         RESET ROLE;
-        ${localFunctionCounters}
+        ${functionCountersSql}
         COMMIT;`)).split("\n");
       assert.equal(lines.length, 3, "Function counters before, target timing, function counters after");
       const result = JSON.parse(lines[1]);
@@ -398,7 +413,7 @@ async function activateLinkIndex(f, users, block) {
     UPDATE ink_product_engine.ink_grants_v1 SET item_id='link_index',base_tier='normal'
       WHERE session_id=${s} AND consumed_at IS NULL AND grant_id IN(${grants.map(q).join(",")}); COMMIT;`);
   const fresh = await Promise.all(users.map(user => requiredRpc(user, stateName, stateArgs(f))));
-  const phase = { fixture: f.label, name: "act_group_items_product_v1", block, type: "http", instrumented: true,
+  const phase = { fixture: f.label, variant: databaseVariant, name: "act_group_items_product_v1", block, type: "http", instrumented: true,
     operation: "link_index", concurrency: users.length, samples: [] };
   report.phases.push(phase); f.activeLinkWindows = new Map();
   const activated = await Promise.all(users.map((user, i) => rpc(user, "act_group_items_product_v1", {
@@ -441,6 +456,111 @@ async function activeLinkIndexProfile(f) {
   }
 }
 
+async function applyReviewedCandidate(f) {
+  assert.equal(reviewAB, true);
+  const proposal = path.join(repoRoot, "server-proposals/s5-link-index-state-20261210");
+  const candidateSql = fs.readFileSync(path.join(proposal, "review.sql"), "utf8");
+  const verificationSql = fs.readFileSync(path.join(proposal, "verify.sql"), "utf8");
+  const include = /^\\ir review\.sql\r?$/gm;
+  assert.equal([...verificationSql.matchAll(include)].length, 1, "Exactly one reviewed candidate include");
+  originalNavigation = navigationMetadata();
+  report.review = { candidateSqlSha256: hash(candidateSql), verificationSqlSha256: hash(verificationSql),
+    baselineDefinitionSha256: originalNavigation.sha256, baselineMetadata: originalNavigation.metadata,
+    dataBeforeVerification: reviewDataWitness(),
+    execution: "Explicit local-only A/B; original function is restored in finally" };
+  fs.writeFileSync(path.join(directory, "baseline-navigation.sql"), originalNavigation.definition + ";\n");
+  reviewConnection = new Connection("local link-index equivalence and paired timing");
+  const combined = `\\set s5_review_room ${f.room}\n\\set s5_review_actor ${f.users[0].id}\n` +
+    verificationSql.replace(include, () => candidateSql);
+  const output = await reviewConnection.exec(combined, 70_000);
+  fs.writeFileSync(path.join(directory, "equivalence-output.txt"), output + "\n");
+  const summaryLine = output.split("\n").filter(line => line.startsWith("{")).at(-1);
+  assert.ok(summaryLine, "Equivalence verification must emit its JSON summary");
+  report.review.equivalence = JSON.parse(summaryLine);
+  assert.equal(report.review.equivalence.type, "s5-link-index-equivalence");
+  assert.equal(report.review.equivalence.allPassed, true);
+  assert.equal(report.review.equivalence.caseCount, 54);
+  assert.equal(report.review.equivalence.results.length, 54);
+  assert.equal(new Set(report.review.equivalence.results.map(result => result.name)).size, 54);
+  assert.ok(report.review.equivalence.results.every(result => result.passed === true &&
+    result.baseline_json_sha256 === result.candidate_json_sha256), "Every full-JSON regression pair must match");
+  assert.equal(report.review.equivalence.baselineDefinitionSha256, originalNavigation.sha256);
+  report.review.dataAfterVerification = reviewDataWitness();
+  assert.deepEqual(report.review.dataAfterVerification, report.review.dataBeforeVerification, "All verification fixture writes roll back");
+  report.review.verificationDataRestored = true;
+  // The SQL verifier raises on every mismatch; the persistent session retains its baseline alias.
+  const candidate = navigationMetadata();
+  assert.notEqual(candidate.sha256, originalNavigation.sha256, "Verifier must leave the reviewed candidate installed locally");
+  assert.deepEqual(candidate.metadata, originalNavigation.metadata, "Candidate changes function body only");
+  report.review.candidateDefinitionSha256 = candidate.sha256;
+  assert.equal(report.review.equivalence.candidateDefinitionSha256, candidate.sha256);
+  report.review.metadataPreserved = true;
+  await reviewConnection.exec("RESET ROLE; SET statement_timeout='8s'; SET track_functions='all'; SET pg_stat_statements.track='all'; SET pg_stat_statements.track_planning=on;");
+  databaseVariant = "candidate"; save();
+}
+
+async function pairedNavigation(f) {
+  assert.ok(reviewAB && reviewConnection && databaseVariant === "candidate");
+  if (!await activateLinkIndex(f, f.users.slice(0, 1), "paired-navigation")) {
+    report.errors.push(f.label + ": paired navigation activation failed"); return;
+  }
+  const phase = { fixture: f.label, variant: "paired", type: "paired-navigation", name: "fixed-frame-time-navigation",
+    description: "One warmup pair then eight pairs; alternating execution order, identical captured member/frame/p_at, full JSON equality",
+    samples: [], equalPairs: 0 };
+  report.phases.push(phase);
+  const claims = JSON.stringify({ sub: f.users[0].id, role: "authenticated" });
+  try {
+    const input = await reviewConnection.exec(`BEGIN;
+      CREATE TEMP TABLE s5_latency_pair_input ON COMMIT DROP AS
+        SELECT e AS member,clock_timestamp() AS at FROM ink_product_engine.ink_members_v1 e
+        WHERE e.session_id=${q(f.session)} AND e.user_id=${q(f.users[0].id)} AND e.player_status='playing';
+      CREATE TEMP TABLE s5_latency_pair_results(pair integer,implementation text,body jsonb,elapsed_ms numeric) ON COMMIT DROP;
+      GRANT SELECT ON s5_latency_pair_input TO ink_product_owner;
+      GRANT SELECT,INSERT ON s5_latency_pair_results TO ink_product_owner;
+      SET LOCAL ROLE ink_product_owner; SET LOCAL request.jwt.claims=${q(claims)}; SET LOCAL request.jwt.claim.sub=${q(f.users[0].id)};
+      SELECT jsonb_build_object('pAt',at,'session',(member).session_id,'participant',(member).participant_id,
+        'epoch',(member).owner_epoch,'page',(member).current_page_id,'revision',(member).current_revision_id,
+        'progressVersion',(member).progress_version::text) FROM pg_temp.s5_latency_pair_input;`);
+    phase.input = JSON.parse(input);
+    for (let pair = 0; pair < 9; pair++) {
+      const order = pair % 2 ? ["candidate", "baseline"] : ["baseline", "candidate"];
+      for (const implementation of order) {
+        const fn = implementation === "baseline" ? "pg_temp.s5_navigation_state_baseline_v1" : "ink_product_engine.ink_s5_navigation_state_v1";
+        const lines = (await reviewConnection.exec(`${functionCountersSql}
+          WITH beginning AS MATERIALIZED (SELECT clock_timestamp() AS at),
+            body AS MATERIALIZED (SELECT ${fn}((i.member).session_id,i.member,i.at) AS value
+              FROM beginning CROSS JOIN pg_temp.s5_latency_pair_input i),
+            ending AS MATERIALIZED (SELECT clock_timestamp() AS at FROM body)
+          INSERT INTO pg_temp.s5_latency_pair_results(pair,implementation,body,elapsed_ms)
+            SELECT ${pair},${q(implementation)},body.value,extract(epoch FROM(ending.at-beginning.at))*1000 FROM beginning,body,ending
+          RETURNING jsonb_build_object('elapsedMs',elapsed_ms,'bodyMd5',md5(body::text),
+            'entries',jsonb_array_length(body->'linkIndex'->'entries'),'windowId',body->'linkIndex'->>'windowId');
+          ${functionCountersSql}`)).split("\n");
+        assert.equal(lines.length, 3);
+        const sample = { ...JSON.parse(lines[1]), pair, implementation, warmup: pair === 0,
+          functionStatsRawBefore: JSON.parse(lines[0]), functionStatsRawAfter: JSON.parse(lines[2]) };
+        sample.functionStats = delta(sample.functionStatsRawBefore, sample.functionStatsRawAfter, ["calls", "totalMs", "selfMs"], "selfMs");
+        const targetName = implementation === "baseline" ? ".s5_navigation_state_baseline_v1" : ".ink_s5_navigation_state_v1";
+        sample.targetCalls = sample.functionStats.find(entry => entry.function.endsWith(targetName))?.calls ?? 0;
+        assert.equal(sample.targetCalls, 1, "Each paired sample measures exactly one navigation call");
+        sample.helperCalls = Object.fromEntries(["ink_s4_censored_v1", "ink_s5_trap_sealed_v1"].map(name =>
+          [name, sample.functionStats.find(entry => entry.function === "ink_product_engine." + name)?.calls ?? 0]));
+        if (implementation === "candidate") assert.ok(Object.values(sample.helperCalls).every(calls => calls === 0),
+          "Candidate removes per-link censor/trap helper calls");
+        assert.equal(sample.entries, f.linkCount); assert.equal(sample.windowId, f.activeLinkWindows.get(f.users[0].id).windowId);
+        phase.samples.push(sample);
+      }
+      assert.equal(await reviewConnection.exec(`SELECT (b.body IS NOT DISTINCT FROM c.body)::text
+        FROM pg_temp.s5_latency_pair_results b JOIN pg_temp.s5_latency_pair_results c USING(pair)
+        WHERE b.pair=${pair} AND b.implementation='baseline' AND c.implementation='candidate';`), "true", "Paired full JSON equality");
+      phase.equalPairs++; save();
+    }
+    phase.baseline = summarize(phase.samples.filter(sample => sample.implementation === "baseline" && !sample.warmup));
+    phase.candidate = summarize(phase.samples.filter(sample => sample.implementation === "candidate" && !sample.warmup));
+    phase.medianSpeedup = phase.baseline.medianMs / phase.candidate.medianMs;
+  } finally { if (!reviewConnection.closed) await reviewConnection.exec("ROLLBACK; RESET ROLE;"); save(); }
+}
+
 try {
   // Fixtures and the first HTTP pass do not enable global instrumentation.
   const fixtures = [];
@@ -470,7 +590,7 @@ try {
         assert.equal(response.error, null); assert.equal(response.data, true);
       }
       f.indexed = true;
-      report.phases.push({ fixture: f.label, name: "trusted-prepare-search-index", type: "http", instrumented: true, samples });
+      report.phases.push({ fixture: f.label, variant: databaseVariant, name: "trusted-prepare-search-index", type: "http", instrumented: true, samples });
     });
     await profiledPhase(f, "public-state-1-to-4", async () => {
       await httpPhase(f, stateName, 1, 8, () => stateArgs(f), "STATE");
@@ -515,6 +635,13 @@ try {
     if (!dueRound.validated) report.errors.push(f.label + ": requested supply round was not recorded for all four participants");
     await activeLinkIndexProfile(f);
   }
+  if (reviewAB) {
+    await applyReviewedCandidate(fixtures[0]);
+    for (const f of fixtures) {
+      await activeLinkIndexProfile(f);
+      await pairedNavigation(f);
+    }
+  }
   report.tableSizes = json(`SELECT jsonb_agg(jsonb_build_object('table',schemaname||'.'||relname,'rowsEstimate',n_live_tup,
     'totalBytes',pg_total_relation_size(relid)) ORDER BY pg_total_relation_size(relid) DESC)
     FROM pg_stat_user_tables WHERE schemaname IN('ink_product','ink_product_engine');`);
@@ -526,12 +653,26 @@ try {
   report.status = "diagnostic_failed"; report.errors.push(cleanError(error)); process.exitCode = 1;
 } finally {
   for (const connection of [...activeConnections]) await connection.close();
+  if (originalNavigation) {
+    try {
+      sql(`BEGIN; ${originalNavigation.definition}; COMMIT;`);
+      const restored = navigationMetadata();
+      assert.equal(restored.sha256, originalNavigation.sha256);
+      assert.deepEqual(restored.metadata, originalNavigation.metadata);
+      const aliases = Number(sql("SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname LIKE 'pg_temp_%' AND p.proname='s5_navigation_state_baseline_v1';"));
+      assert.equal(aliases, 0, "Review-session temporary alias is removed on disconnect");
+      report.review.originalFunctionRestored = true; report.review.temporaryAliasesRemaining = aliases;
+    } catch (error) { report.errors.push("Restore local navigation function: " + cleanError(error)); report.status = "cleanup_failed"; process.exitCode = 1; }
+  }
   try {
     for (const [name, value] of Object.entries(originalSettings)) sql(`ALTER SYSTEM SET ${name}=${q(value)};`);
     if (Object.keys(originalSettings).length) sql("SELECT pg_reload_conf();");
+    report.restoredProfilingSettings = Object.fromEntries(Object.keys(originalSettings).map(name =>
+      [name, sql(`SELECT current_setting(${q(name)});`)]));
+    assert.deepEqual(report.restoredProfilingSettings, originalSettings);
     report.profilingSettingsRestored = true;
-  } catch (error) { report.errors.push("Restore local profiling settings: " + cleanError(error)); process.exitCode = 1; }
+  } catch (error) { report.errors.push("Restore local profiling settings: " + cleanError(error)); report.status = "cleanup_failed"; process.exitCode = 1; }
   clearTimeout(watchdog); report.finishedAt = new Date().toISOString(); report.elapsedMs = performance.now() - started; save();
   console.log(JSON.stringify({ status: report.status, elapsedMs: Math.round(report.elapsedMs), phases: report.phases.length,
-    requestErrors: report.requestErrorCount ?? null, errors: report.errors, artifact: "test-results/s5-latency-profile/report.json" }));
+    requestErrors: report.requestErrorCount ?? null, errors: report.errors, artifact: artifactDirectory + "/report.json" }));
 }

@@ -1,16 +1,17 @@
-# 현재 상태 — DB77 지연 계측 및 본문 반복 순회 수정 (2026-12-10)
+# 현재 상태 — 반복 링크 처리 실측 및 로컬 SQL 비교 준비 (2026-12-10)
 
-갱신: **2026-12-10 KST**. 기준 커밋은 진단 PR #90의 `0aea5989120328bc99857dde90ad73c260ffb8a2`, 운영 main은 `e16028f4fdf6ab328bd10c7b0c5484f618330054`다. 이 섹션 이후 과거 기록은 당시 상태다.
+갱신: **2026-12-10 KST**. 실측 기준은 진단 PR #90의 `fae99a5a20ccdfda1fdd8600d32a5844d82be0b3`, 운영 main 확인 기준은 `e16028f4fdf6ab328bd10c7b0c5484f618330054`다. 이 섹션 이후 과거 기록은 당시 상태다.
 
-- **확인된 프런트 비용:** 실제 GroupItemsJungle/S5WikiViewer의 50ms draw 80회 동안, 3,000-link fixture가 전체 링크 80회/240,000개를 순회했다. 제안 memo 후보는 같은 구간의 반복 순회 0회이며 검열·readOnly·문서 변경·시간 만료·정상 이동 회귀가 통과했다.
-- **제품 수정:** 검열 page ID 값 및 문서 링크가 같을 때 Set/제목 배열을 재사용한다. 실제 제품 파일 SHA-256 `c8baa2396355a20e2709cd96b54c7a4d395a96b9bd2fb1939c44b7204afbc1ba`가 최초 CI의 측정 후보와 일치한다. 이 변경을 SQL timeout 해결로 주장하지 않는다.
-- **DB77 실측:** 일회용 로컬 DB77에서 50/1500-link 문서, 실제 로컬 Auth 4명, 아이템 탐색 창이 없는 public STATE/room/document/action 및 내부 reader/due/checkpoint를 측정했다. 첫 진단은 50개 phase, 요청 오류 0, due-round 참여자 4명 확인 PASS. 운영의 8초 timeout은 재현하지 못했다. [실행 및 원본 artifact](https://github.com/Yu-HsH/wiki/actions/runs/48336217593).
-- **실행 기준:** PR head `0aea598`, checkout merge `3b0d76eeea064f4f0d8264e1d69c72766e92becc`, tree `67c7aa35d9b73bf25bdd3fec051760f22cfca53d`. DB는 4-CPU/약 15.6GiB runner이므로 운영 Nano 자원과 같지 않다. synthetic HTML 및 local API 측정이며 외부 Wikipedia/실제 Realtime 부하는 제외했다.
-- **추가 분기:** 첫 진단의 STATE에는 link_index 탐색 창이 없었다. 후속 probe는 실제 public 아이템 사용으로 20초 창을 열고, 50/1500개 링크의 활성 상태·프레임·만료 여부를 매 응답 확인하며 1/4 동시 조회와 내부 함수 비용을 측정한다. 대규모 background cache는 이 실험에서 제외한다.
-- **통계 보정:** 첫 DB 원본에서 직접 실행 함수 counter가 반복 호출에 따라 누적되는 것을 관찰해, 후속 probe는 각 호출 전후 차분을 기록한다. HTTP 누적 함수 counter의 지연 반영 및 phase 혼입 한계는 그대로 표시한다.
-- **운영 이력 보정:** main에 빠졌던 기존 76·77 SQL과 77 pgTAP 검사는 `aa1d5f187ad4342072119cbf865ec746f1b6e050`에서 바이트 그대로 복원했다. 운영에는 이미 적용된 이력이며 새 SQL을 실행하지 않았다.
-- **검증 상태:** 최초 진단 CI와 Node 985/985·build 통과. 실제 제품 파일 및 활성 검열의 동일 값 재수신, DB counter 차분 보정은 후속 CI 확인 중이다. 일반 S5 Docker/pgTAP/브라우저 gate는 별도 실행 결과로 판정한다.
-- **릴리스/플랜:** `investigate/s5-latency-db77-20261210`의 Vercel 자동 배포는 꺼져 있다. main·운영 DB·Edge·플랜 설정은 변경하지 않았다. 운영 자원 대시보드에 확인할 단서는 있으나 장애 시간대와 일치하는 측정이 없어 하드웨어 원인을 확정하지 않는다.
+- **프런트 제품 패치 확인:** 실제 GroupItemsJungle/S5WikiViewer의 50ms draw 80회 동안, 3,000-link fixture의 전수 순회 80회/240,000개 방문이 0회가 됐다. 20-link도 같은 결과다. 검열·readOnly·문서 교체·시간 전환/만료 등 9개 동작과 동일 활성 검열 값의 새 snapshot 재수신까지 통과했다. [실제 제품 소스 비교 job](https://github.com/Yu-HsH/wiki/actions/runs/48340134002/job/148431970744).
+- **제품 파일 식별:** 검열 page ID 값과 문서 링크가 같을 때 Set/제목 배열을 재사용한다. 측정 및 제품 파일 SHA-256은 `c8baa2396355a20e2709cd96b54c7a4d395a96b9bd2fb1939c44b7204afbc1ba`로 일치한다. SQL timeout 해결로 확대해 주장하지 않는다.
+- **DB77 활성 경로 실측:** 실제 public link_index 아이템 사용 후 1,500-link reader warm 중앙값 135.767ms, 같은 run의 idle reader 5.979ms. 활성 navigation 128.343ms 안에서 censor/trap helper가 각각 1,500회 실행됐다. 부모/자식 inclusive 시간은 합산하지 않는다. 활성 HTTP 1인 중앙값 142.779ms, 4인 266.609ms/최대 277.249ms였다.
+- **실측 증거:** [run 48340134002 attempt 2](https://github.com/Yu-HsH/wiki/actions/runs/48340134002/attempts/2), checkout merge `2db7ab96a899452cee8dcf93a1ca9f8f2671d4f8`, tree `8956d4f6c5f20363189eaa315ac368927bf9c13f`. 65.18초/74 phase, 요청 오류·만료 0, 활성 STATE 58개 및 public 활성화 14건 검증. direct 108 sample의 호출 전후 counter 차분이 모두 대상 호출 1회와 일치했다. 첫 attempt의 포트 충돌은 계측 전 환경 실패이며 같은 코드로 재실행했다.
+- **측정 한계:** 4-CPU/약 15.61GiB CI host, synthetic 50/1500-link HTML과 local API다. 운영 8초 timeout은 재현하지 못했다. idle/active는 같은 문서·공급 이력의 무작위 A/B가 아니다. public wiki 약 92.4만-link cache, 운영 Nano 자원, 외부 Wikipedia, 실제 Realtime/장시간 부하는 별도다.
+- **SQL 후보:** `server-proposals/s5-link-index-state-20261210/`의 review.sql은 활성 링크 목록에서 feature/effect 집합을 요청 안에서 한 번 읽도록 바꾼다. 원본 정의·helper hash 및 owner/ACL/search_path 등 metadata를 지킨다. 로컬 전용이며 새 운영 migration이 아니다.
+- **후속 비교 준비:** 명시적 `--local-only --link-index-ab`에서 원본 DB77 → 고정 frame/time의 전체 JSON 동등성 → 후보 public 1/4인 → 원본 alias/후보 교대 paired timing을 실행한다. fixture 변경 ROLLBACK, 원본 함수·metadata·profiling 설정 복원 및 temp alias 정리까지 강제한다. 이 섹션 작성 시 후보의 실행 결과는 아직 없다. 최신 결과는 PR #90/진단 artifact에서 확인한다.
+- **이력 정합성:** 운영에 이미 적용된 76·77 SQL과 77 pgTAP을 `aa1d5f187ad4342072119cbf865ec746f1b6e050`에서 바이트 그대로 복원했다. 운영 재적용은 하지 않았다.
+- **기존 검증:** `fae99a5` 프런트 Node 985/985, Vite 407 modules/build 성공. 실제 제품 브라우저 비교와 DB77 baseline 성공. [일반 S5 gate 48340134500](https://github.com/Yu-HsH/wiki/actions/runs/48340134500)도 pgTAP 및 1:1/3/4/8인 시작·이동·완주·재경기 검증에 성공했다. 이 gate에는 새 SQL 후보가 적용되지 않았다. sustained workflow SKIPPED를 통과로 계산하지 않는다.
+- **릴리스/플랜:** 조사 브랜치 Vercel 자동 배포는 꺼져 있다. main·운영 DB·Edge·유료 플랜 변경은 실행하지 않았다. 운영 Free/Nano의 memory commitment 경고는 확인했지만, 장애 시각과 맞는 자원 자료가 없어 하드웨어 원인을 확정하지 않는다.
 
 ---
 
