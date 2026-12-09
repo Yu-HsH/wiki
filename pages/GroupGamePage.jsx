@@ -534,14 +534,13 @@ export default function GroupGamePage() {
         };
         if (!visible) { stop(); return undefined; }
         const controller = new AbortController();
-        if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
-            queueMicrotask(() => {
-                if (!controller.signal.aborted) void audioManager.play("go", {
-                    key: `group-go:${courseSceneKey}`, maxAge: GROUP_GO_SOUND_MAX_AGE_MS,
-                    signal: controller.signal, waitForUnlock:true,
-                });
+        // Keep start audio independent of OS reduced-motion; only the visuals are static.
+        queueMicrotask(() => {
+            if (!controller.signal.aborted) void audioManager.play("go", {
+                key: `group-go:${courseSceneKey}`, maxAge: GROUP_GO_SOUND_MAX_AGE_MS,
+                signal: controller.signal, waitForUnlock:true,
             });
-        }
+        });
         const timer = setTimeout(stop, GROUP_GO_MS);
         return () => {
             clearTimeout(timer);
@@ -1944,7 +1943,7 @@ export default function GroupGamePage() {
             {visible && phase === GROUP_GAME_PHASE.COUNTDOWN && (startPresentationRef.current
                 ? <CountdownOverlay sceneKey={roomId} mode="group" awaitServer onComplete={handleCountdownComplete} />
                 : <div className="countdown-overlay wr-page wr-start-overlay" role="status">
-                    <CountdownJournal value="시작 확인 중" arrival />
+                    <CountdownJournal value="1" arrival />
                 </div>)}
             {visible && phase === GROUP_GAME_PHASE.PLAYING && showGroupGo && (
                 <div className="countdown-overlay wr-page wr-start-overlay" role="status">
