@@ -456,8 +456,7 @@ function PlayingGroup({ scope, transport, journal, makeRequestId, loadDocument, 
     : undefined;
   return <div className="group-items-jungle">
     <RaceFrame mode="group" label="그룹 아이템 경기" motion={moveMotion}>
-      {startIntro || <ItemRaceStart active={startCueActive} startedAt={lifecycle?.started_at}
-        startTitle={startTitle ?? article?.title} targetTitle={target?.title} />}
+      {startIntro || <ItemRaceStart active={startCueActive} startedAt={lifecycle?.started_at} />}
       <RaceHud>
         <HudBrand mode="그룹 아이템전"/>
         <div className="product-item-race-course">
