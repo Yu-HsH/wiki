@@ -22,13 +22,13 @@ export default function CountdownOverlay({ onComplete, startTitle, targetTitle, 
   const sequence = useSceneSequence(sceneKey && `scene:start:${mode}:${sceneKey}`, { eligible: motionEligible, confirmed: Boolean(startTitle && targetTitle) });
   const [stepIndex, setStepIndex] = useState(0);
   const onCompleteRef = useRef(onComplete);
-  const freshSound = useRef(motionEligible && !document.hidden && !window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  // Reduced-motion governs animation only; audio follows the independent sound settings.
+  const freshSound = useRef(motionEligible && !document.hidden);
   useEffect(() => {
     const stop = () => { freshSound.current = false; audioManager.stopEffects(); };
     const hidden = () => { if (document.hidden) stop(); };
-    const media = window.matchMedia('(prefers-reduced-motion: reduce)');
-    document.addEventListener('visibilitychange', hidden); media.addEventListener('change', stop);
-    return () => { document.removeEventListener('visibilitychange', hidden); media.removeEventListener('change', stop); };
+    document.addEventListener('visibilitychange', hidden);
+    return () => document.removeEventListener('visibilitychange', hidden);
   }, []);
   useEffect(() => {
     if (!sceneKey || !freshSound.current || stepIndex >= (awaitServer ? 3 : STEPS.length)) return;
@@ -67,7 +67,8 @@ export default function CountdownOverlay({ onComplete, startTitle, targetTitle, 
 
   return (
     <div className="countdown-overlay wr-page wr-start-overlay" aria-live="assertive" aria-atomic="true">
-      <CountdownJournal value={pending ? "시작 확인 중" : STEPS[stepIndex]} startTitle={startTitle} targetTitle={targetTitle} sequence={sequence} arrival={pending} />
+      {/* Hold the final countdown number until the server authoritatively starts the race. */}
+      <CountdownJournal value={pending ? "1" : STEPS[stepIndex]} startTitle={startTitle} targetTitle={targetTitle} sequence={sequence} arrival={pending} />
     </div>
   );
 }

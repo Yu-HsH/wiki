@@ -122,7 +122,8 @@ async function trial({ name, size, width, fast = false, handoff = false, warm = 
       await expect(pick(page)).toContainText(START);
       await expect(pick(page)).toContainText(TARGET);
       await expect(pick(page)).toHaveCount(0, { timeout:6500 });
-      assert.deepEqual(await effects(page), []);
+      await expect.poll(async () => (await played(page, "reveal")).length).toBe(1);
+      await expect.poll(async () => (await played(page, "go")).length).toBe(1);
       return;
     }
     await expect(pick(page)).toHaveClass(/is-group-sequence/);
@@ -140,7 +141,8 @@ async function trial({ name, size, width, fast = false, handoff = false, warm = 
 
     if (!fast) {
       for (const number of ["3", "2", "1"]) await expect(count(page)).toHaveText(number);
-      await expect(count(page)).toHaveText("시작 확인 중");
+      await expect(count(page)).toHaveText("1");
+      await expect(page.getByText("시작 확인 중")).toHaveCount(0);
       await expect.poll(() => mock.activations).toBe(1);
       assert.equal((await played(page, "go")).length, 0);
       await page.locator('a[data-wiki-title="' + MIDDLE + '"]').first().evaluate(link => link.click());

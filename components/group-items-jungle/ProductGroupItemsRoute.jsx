@@ -237,12 +237,11 @@ function ProductRoom({ roomId, user, logout }) {
     const stop = () => setStartCue(current => current === startCue ? null : current);
     if (!visible) { stop(); return undefined; }
     const controller = new AbortController();
-    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      queueMicrotask(() => {
-        if (!controller.signal.aborted) void audioManager.play("go", { key: `item-race-go:${startCue.sessionId}`,
-          maxAge: GROUP_GO_SOUND_MAX_AGE_MS, signal: controller.signal, waitForUnlock:true });
-      });
-    }
+    // Static accessibility presentation retains the independently configured start sound.
+    queueMicrotask(() => {
+      if (!controller.signal.aborted) void audioManager.play("go", { key: `item-race-go:${startCue.sessionId}`,
+        maxAge: GROUP_GO_SOUND_MAX_AGE_MS, signal: controller.signal, waitForUnlock:true });
+    });
     const timer = setTimeout(stop, ITEM_RACE_START_CUE_MS);
     return () => { clearTimeout(timer); controller.abort(); };
   }, [startCue, room?.phase, room?.role, room?.sessionId, visible]);

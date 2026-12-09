@@ -31,7 +31,8 @@ export default function ScheduledItemCountdown({ roomId, startsAt, serverObserve
   callback.current = onBoundary;
 
   useEffect(() => {
-    if (tick === null || !visible || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    // Accessibility reduced-motion must not silence audio cues.
+    if (tick === null || !visible) return;
     const controller = new AbortController();
     queueMicrotask(() => {
       if (controller.signal.aborted) return;
@@ -54,7 +55,9 @@ export default function ScheduledItemCountdown({ roomId, startsAt, serverObserve
 
   return <div className="countdown-overlay wr-page wr-start-overlay item-race-countdown" aria-live="assertive" aria-atomic="true"
     data-server-start-at={deadline} data-countdown-stage={inIntro ? "intro" : reached ? "handoff" : tick ? "countdown" : "waiting"}>
-    {inIntro ? <div className="item-race-intro">{intro}</div> : <CountdownJournal value={reached ? "시작 확인 중" : tick ?? "출발 준비"}
-      startTitle={startTitle} targetTitle={targetTitle} sequence arrival={reached} />}
+    {inIntro ? <div className="item-race-intro">{intro}</div> : <CountdownJournal
+      value={reached ? "1" : tick ?? "출발 준비"}
+      startTitle={groupStart ? undefined : startTitle} targetTitle={groupStart ? undefined : targetTitle}
+      sequence arrival={reached} />}
   </div>;
 }
