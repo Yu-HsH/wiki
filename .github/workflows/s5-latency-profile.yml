@@ -32,8 +32,8 @@ jobs:
         run: |
           npm ci
           npx playwright install --with-deps chromium
-      - name: Measure original component and proposed memoization
-        run: node scripts/s5-link-dom-profile.mjs --proposed-memo
+      - name: Measure original component and current product source
+        run: node scripts/s5-link-dom-profile.mjs
       - name: Upload browser evidence
         if: always()
         uses: actions/upload-artifact@v4

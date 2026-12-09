@@ -209,6 +209,13 @@ try {
         const actionsBefore=await page.evaluate(()=>window.__linkFixture.stats().actions);
         await page.locator(anchor(2)).dispatchEvent("click");
         assert.equal(await page.evaluate(()=>window.__linkFixture.stats().actions),actionsBefore,"Censored movement is blocked");
+        currentStep=`${variant}/${linkCount}: unchanged active censor`;
+        await page.evaluate(()=>window.__linkFixture.censor(["2"]));
+        await page.evaluate(()=>window.__resetLinkProfile(20));
+        await page.waitForFunction(()=>window.__linkProfile.completed?.limit===20);
+        result.unchangedActiveCensor=await page.evaluate(()=>window.__linkProfile.completed);
+        assert.equal(result.unchangedActiveCensor.actualDraws,20);
+        assert.equal(result.unchangedActiveCensor.scans,0,"Same active censor values in a new snapshot must not rescan the article");
         currentStep=`${variant}/${linkCount}: read-only transition`;
         await page.evaluate(()=>window.__linkFixture.pause(true));
         await page.waitForFunction(()=>document.querySelector('article a[data-wiki-title="문서 3"]')?.getAttribute("aria-disabled")==="true");
@@ -229,7 +236,7 @@ try {
         currentStep=`${variant}/${linkCount}: allowed movement`;
         await page.locator(anchor(3)).dispatchEvent("click");
         await page.waitForFunction(previous=>window.__linkFixture.stats().actions===previous+1,actionsBefore);
-        result.regression={censorApplied:true,censoredClickBlocked:true,readOnlyClickBlocked:true,readOnlyRecovery:true,documentReplacement:true,timeDrivenPhaseSwitch:true,timeDrivenExpiry:true,allowedMove:true};
+        result.regression={censorApplied:true,censoredClickBlocked:true,unchangedActiveCensor:true,readOnlyClickBlocked:true,readOnlyRecovery:true,documentReplacement:true,timeDrivenPhaseSwitch:true,timeDrivenExpiry:true,allowedMove:true};
       }
       await page.evaluate(()=>window.__linkFixture.unmount());
       await page.close();

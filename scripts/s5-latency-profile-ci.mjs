@@ -32,7 +32,7 @@ const hash = value => createHash("sha256").update(value).digest("hex");
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 const started = performance.now();
 const report = {
-  version: 1, startedAt: new Date().toISOString(), status: "running",
+  version: 3, startedAt: new Date().toISOString(), status: "running",
   sourceCommit: spawnSync("git", ["rev-parse", "HEAD"], { cwd: repoRoot, encoding: "utf8" }).stdout.trim(),
   sourceTree: spawnSync("git", ["rev-parse", "HEAD^{tree}"], { cwd: repoRoot, encoding: "utf8" }).stdout.trim(),
   dirtyPaths: spawnSync("git", ["status", "--short"], { cwd: repoRoot, encoding: "utf8" }).stdout.trim(),
@@ -48,8 +48,10 @@ const report = {
     "First prepare means search-index insertion into an existing immutable HTML document; Wikipedia network fetch/Edge compute is excluded.",
     "Function and nested-statement profiling adds overhead. Instrumented results are kept separate from the initial uninstrumented HTTP samples.",
     "Function total times and nested SQL execution times are inclusive: do not sum parents and children. SQL functions may inline and be absent from function statistics.",
-    "HTTP cumulative function counters can lag across phases despite a flush-interval delay; coverage checks are lower bounds. Direct SQL also records exact per-transaction function counters before COMMIT.",
+    "HTTP cumulative function counters can lag across phases despite a flush-interval delay; coverage checks are lower bounds. Direct SQL records same-transaction before/after deltas of backend-local function counters, which can otherwise include earlier unflushed transactions.",
     "Two local matches can remain active. Global cumulative deltas can include delayed counters or background work from either fixture; transaction-local counters identify each direct probe separately.",
+    "Active link-index blocks convert naturally supplied, unconsumed fixture grants to normal link_index, then activate them through the real authenticated public action. Between blocks only these fixtures' old windows are expired and their supply schedule is advanced. New public windows retain the real 20-second duration; every measured response validates the active window and exact link count.",
+    "No production-sized background wiki cache is seeded: this isolates the active link-index branch from the roughly million-row cache cardinality question.",
     "Shared buffers, CPU quota and RAM are those of the isolated runner, not the hosted free plan. No paid-plan conclusion follows from this alone.",
     "No external load, browser paint, Realtime delivery or artificially held locks are included. Timing samples are small diagnostic samples."
   ], methodologySources: ["https://www.postgresql.org/docs/17/monitoring-stats.html"], fixtures: [], phases: [], errors: []
@@ -166,22 +168,41 @@ function summarize(samples) {
   const values = samples.map(s => s.elapsedMs).sort((a, b) => a - b);
   const pct = p => values.length ? values[Math.min(values.length - 1, Math.ceil(values.length * p) - 1)] : null;
   return { count: samples.length, errors: samples.filter(s => s.error).length, minMs: values[0] ?? null,
-    medianMs: pct(.5), p95Ms: pct(.95), maxMs: values.at(-1) ?? null };
+    medianMs: values.length ? (values[Math.floor((values.length - 1) / 2)] + values[Math.floor(values.length / 2)]) / 2 : null,
+    p95Ms: pct(.95), maxMs: values.at(-1) ?? null };
 }
-async function httpPhase(f, name, concurrency, waves, argsFor, expectedCode) {
+function navigationWitness(body) {
+  const window = body?.linkIndex;
+  return { windowId: window?.windowId, tier: window?.tier, snapshotId: window?.snapshotId,
+    progressVersion: window?.progressVersion, expiresAt: window?.expiresAt, entries: window?.entries?.length,
+    frameSnapshotId: body?.self?.currentSnapshotId, frameProgressVersion: body?.self?.progressVersion };
+}
+function navigationError(f, witness, actor) {
+  const expected = f.activeLinkWindows?.get(actor);
+  const valid = expected && witness?.windowId === expected.windowId && witness.tier === "normal" && witness.entries === f.linkCount &&
+    witness.snapshotId === witness.frameSnapshotId && String(witness.progressVersion) === String(witness.frameProgressVersion) &&
+    Date.parse(witness.expiresAt) > Date.now();
+  return valid ? null : { code: "LINK_INDEX_BRANCH_NOT_ACTIVE", message: "Missing, expired, changed-frame or wrong-cardinality link_index window" };
+}
+async function httpPhase(f, name, concurrency, waves, argsFor, expectedCode, requireLinkIndex = false) {
   const phase = { fixture: f.label, type: "http", name, concurrency, waves, instrumented: profiling,
-    startDocumentSearchIndexPrepared: Boolean(f.indexed), samples: [] };
+    startDocumentSearchIndexPrepared: Boolean(f.indexed), requireLinkIndex, expectedLinkCount: requireLinkIndex ? f.linkCount : null, samples: [] };
   report.phases.push(phase); console.log(`PROFILE ${f.label} ${name} concurrency=${concurrency}`);
   for (let wave = 0; wave < waves; wave++) {
     const results = await Promise.all(f.users.slice(0, concurrency).map((user, index) => rpc(user, name, argsFor(user, index))));
     results.forEach((result, index) => {
       const sample = brief(result); sample.wave = wave; sample.actor = index;
       if (!sample.error && expectedCode && sample.code !== expectedCode) sample.error = { code: "UNEXPECTED_BODY", message: String(sample.code) };
+      if (requireLinkIndex && !sample.error) {
+        sample.navigation = navigationWitness(result.data?.body);
+        sample.error = navigationError(f, sample.navigation, f.users[index].id);
+      }
       phase.samples.push(sample);
     });
     if (phase.samples.some(s => s.error)) break; // preserve timeout evidence; do not amplify a failing fixture
   }
-  phase.summary = summarize(phase.samples); save(); return phase;
+  phase.summary = summarize(phase.samples);
+  phase.validSummary = summarize(phase.samples.filter(sample => !sample.error)); save(); return phase;
 }
 
 async function fixture(linkCount, fixtureIndex) {
@@ -300,41 +321,124 @@ async function profiledPhase(f, name, operation) {
     statements: delta(before.statements, after.statements, ["calls", "plans", "execMs", "planMs", "sharedHits", "sharedReads", "tempReads", "tempWrites"], "execMs") });
   save();
 }
-async function directStage(f, name, expression, role, expectedCode = null) {
+async function directStage(f, name, expression, role, expectedCode = null, requireLinkIndex = false) {
   const phase = { fixture: f.label, name, type: "direct-sql", instrumented: true, role,
-    description: "Fresh backend first execution followed by eight executions on that same backend. elapsedMs brackets the target function; clientRoundTripMs also includes the subsequent diagnostic counter query.", samples: [] };
+    requireLinkIndex, expectedLinkCount: requireLinkIndex ? f.linkCount : null,
+    description: "Fresh backend first execution followed by eight executions on that same backend. elapsedMs brackets the target function; clientRoundTripMs also includes before/after diagnostic counter queries.", samples: [] };
   report.phases.push(phase);
   const connection = new Connection(f.label + " " + name);
+  const localFunctionCounters = `SELECT coalesce(jsonb_agg(jsonb_build_object('id',funcid::text,'function',schemaname||'.'||funcname,
+    'calls',calls,'totalMs',total_time,'selfMs',self_time) ORDER BY self_time DESC),'[]'::jsonb)
+    FROM pg_stat_xact_user_functions WHERE calls>0 AND schemaname IN('public','ink_product','ink_product_engine','ink_product_events');`;
   try {
     await connection.exec("SET track_functions='all'; SET pg_stat_statements.track='all'; SET pg_stat_statements.track_planning=on;");
     phase.backend = JSON.parse(await connection.exec("SELECT jsonb_build_object('pid',pg_backend_pid(),'work_mem',current_setting('work_mem'),'jit',current_setting('jit'),'statement_timeout',current_setting('statement_timeout'),'plan_cache_mode',current_setting('plan_cache_mode'));"));
     for (let i = 0; i < 9; i++) {
       const claims = JSON.stringify({ sub: f.users[0].id, role: "authenticated" });
       const wall = performance.now();
-      const lines = (await connection.exec(`BEGIN; SET LOCAL ROLE ${ident(role)};
+      const lines = (await connection.exec(`BEGIN; ${localFunctionCounters} SET LOCAL ROLE ${ident(role)};
         SET LOCAL request.jwt.claims=${q(claims)}; SET LOCAL request.jwt.claim.sub=${q(f.users[0].id)};
         WITH beginning AS MATERIALIZED (SELECT clock_timestamp() AS at),
           body AS MATERIALIZED (SELECT to_jsonb(${expression}) AS value FROM beginning),
           ending AS MATERIALIZED (SELECT clock_timestamp() AS at FROM body)
         SELECT jsonb_build_object('elapsedMs',extract(epoch FROM (ending.at-beginning.at))*1000,
-          'responseBytes',octet_length(body.value::text),'code',coalesce(body.value->'body'->>'code',body.value->>'code'))
+          'responseBytes',octet_length(body.value::text),'code',coalesce(body.value->'body'->>'code',body.value->>'code'),
+          'navigation',jsonb_build_object(
+            'windowId',coalesce(body.value->'body',body.value)->'linkIndex'->>'windowId',
+            'tier',coalesce(body.value->'body',body.value)->'linkIndex'->>'tier',
+            'snapshotId',coalesce(body.value->'body',body.value)->'linkIndex'->>'snapshotId',
+            'progressVersion',coalesce(body.value->'body',body.value)->'linkIndex'->>'progressVersion',
+            'expiresAt',coalesce(body.value->'body',body.value)->'linkIndex'->>'expiresAt',
+            'entries',jsonb_array_length(coalesce(body.value->'body',body.value)->'linkIndex'->'entries'),
+            'frameSnapshotId',coalesce(body.value->'body',body.value)->'self'->>'currentSnapshotId',
+            'frameProgressVersion',coalesce(body.value->'body',body.value)->'self'->>'progressVersion'))
         FROM beginning,body,ending;
         RESET ROLE;
-        SELECT coalesce(jsonb_agg(jsonb_build_object('id',funcid::text,'function',schemaname||'.'||funcname,
-          'calls',calls,'totalMs',total_time,'selfMs',self_time) ORDER BY self_time DESC),'[]'::jsonb)
-          FROM pg_stat_xact_user_functions WHERE calls>0 AND schemaname IN('public','ink_product','ink_product_engine','ink_product_events');
+        ${localFunctionCounters}
         COMMIT;`)).split("\n");
-      assert.equal(lines.length, 2, "Timing plus transaction-local function statistics");
-      const result = JSON.parse(lines[0]); result.functionStats = JSON.parse(lines[1]);
+      assert.equal(lines.length, 3, "Function counters before, target timing, function counters after");
+      const result = JSON.parse(lines[1]);
+      result.functionStatsRawBefore = JSON.parse(lines[0]); result.functionStatsRawAfter = JSON.parse(lines[2]);
+      result.functionStats = delta(result.functionStatsRawBefore, result.functionStatsRawAfter, ["calls", "totalMs", "selfMs"], "selfMs");
+      result.functionCounterMode = "same-transaction-before-after-delta";
       result.clientRoundTripMs = performance.now() - wall;
       result.iteration = i; result.temperature = i === 0 ? "new-backend-first" : "same-backend-repeat";
       if (expectedCode && result.code !== expectedCode) result.error = { code: "UNEXPECTED_BODY", message: String(result.code) };
+      if (requireLinkIndex && !result.error) result.error = navigationError(f, result.navigation, f.users[0].id);
       phase.samples.push(result); if (result.error) break;
     }
     await connection.exec("SELECT pg_stat_force_next_flush();");
   } catch (error) { phase.samples.push({ error: { code: "DIRECT_SQL_FAILED", message: cleanError(error) }, elapsedMs: null }); }
   finally { await connection.close(); }
-  phase.first = phase.samples[0]; phase.warm = summarize(phase.samples.slice(1).filter(s => s.elapsedMs !== null)); save();
+  phase.first = phase.samples[0]; phase.rejectedSamples = phase.samples.filter(sample => sample.error).length;
+  phase.validatedSampleCount = phase.samples.length - phase.rejectedSamples;
+  phase.warm = summarize(phase.samples.slice(1).filter(s => s.elapsedMs !== null && !s.error)); save();
+}
+
+async function activateLinkIndex(f, users, block) {
+  // Fixture preparation only: retain authentic grant supply/consumption and public activation.
+  // Expire prior fixture windows instead of extending the lifetime of measured windows.
+  const r = q(f.room), s = q(f.session);
+  const nextRound = Number(sql(`SELECT coalesce(max(closed_through_round),0)+1 FROM ink_product_engine.ink_supply_rounds_v1 WHERE session_id=${s};`));
+  assert.ok(nextRound < 45, "Navigation fixture stays far from the match deadline");
+  const age = 20 + (nextRound - 1) * 25 + 1;
+  sql(`BEGIN; SET LOCAL ROLE ink_product_owner;
+    UPDATE ink_product_engine.ink_s5_navigation_windows_v1
+      SET expires_at=greatest(starts_at+interval '1 microsecond',clock_timestamp()-interval '1 millisecond')
+      WHERE session_id=${s} AND kind='link_index' AND expires_at>clock_timestamp();
+    UPDATE ink_product_engine.ink_sessions_v1 SET started_at=clock_timestamp()-make_interval(secs=>${age}) WHERE session_id=${s};
+    UPDATE ink_product.group_lifecycle_v1 SET started_at=(SELECT started_at FROM ink_product_engine.ink_sessions_v1 WHERE session_id=${s}),
+      deadline_at=(SELECT started_at+interval '20 minutes' FROM ink_product_engine.ink_sessions_v1 WHERE session_id=${s}) WHERE room_id=${r}; COMMIT;`);
+  // A single committed public STATE settles the supply before reading other inventories.
+  await requiredRpc(users[0], stateName, stateArgs(f));
+  const states = await Promise.all(users.map(user => requiredRpc(user, stateName, stateArgs(f))));
+  const grants = states.map(response => response.body.inventory?.[0]?.grantId);
+  assert.ok(grants.every(Boolean), "Every measured actor must hold a naturally supplied grant");
+  sql(`BEGIN; SET LOCAL ROLE ink_product_owner;
+    UPDATE ink_product_engine.ink_grants_v1 SET item_id='link_index',base_tier='normal'
+      WHERE session_id=${s} AND consumed_at IS NULL AND grant_id IN(${grants.map(q).join(",")}); COMMIT;`);
+  const fresh = await Promise.all(users.map(user => requiredRpc(user, stateName, stateArgs(f))));
+  const phase = { fixture: f.label, name: "act_group_items_product_v1", block, type: "http", instrumented: true,
+    operation: "link_index", concurrency: users.length, samples: [] };
+  report.phases.push(phase); f.activeLinkWindows = new Map();
+  const activated = await Promise.all(users.map((user, i) => rpc(user, "act_group_items_product_v1", {
+    ...stateArgs(f), p_request: randomUUID(), p_operation: "link_index", p_payload: {
+      grantId: String(grants[i]), expectedInventoryVersion: String(fresh[i].body.self.inventoryVersion),
+      expectedSnapshotId: String(fresh[i].body.self.currentSnapshotId), expectedProgressVersion: String(fresh[i].body.self.progressVersion) }
+  })));
+  let valid = true;
+  activated.forEach((response, i) => {
+    const sample = brief(response), window = response.data?.body?.linkIndex;
+    sample.actor = i; sample.windowId = window?.windowId; sample.entries = window?.entries?.length; sample.expiresAt = window?.expiresAt;
+    if (!sample.error && (sample.code !== "LINK_INDEX_ACTIVE" || !window?.windowId || window.tier !== "normal" ||
+      window.entries?.length !== f.linkCount || !Number.isFinite(Date.parse(window.expiresAt)))) {
+      sample.error = { code: "LINK_INDEX_ACTIVATION_INVALID", message: "Public action did not produce the expected normal-tier window and link count" };
+    } else if (!sample.error && Date.parse(window.expiresAt) <= Date.now()) {
+      sample.error = { code: "WINDOW_EXPIRED_BEFORE_MEASUREMENT", message: "Activation returned a window, but it expired before the activation batch completed" };
+    }
+    if (sample.error) valid = false; else f.activeLinkWindows.set(users[i].id, window);
+    phase.samples.push(sample);
+  });
+  phase.summary = summarize(phase.samples); phase.validated = valid; save(); return valid;
+}
+
+async function activeLinkIndexProfile(f) {
+  const b = q(JSON.stringify(f.binding)), r = q(f.room), s = q(f.session), actor = q(f.users[0].id);
+  const blocks = [
+    { name: "active-link-index-http-1", users: f.users.slice(0, 1), run: () => httpPhase(f, stateName, 1, 3, () => stateArgs(f), "STATE", true) },
+    { name: "active-link-index-http-4", users: f.users, run: () => httpPhase(f, stateName, 4, 2, () => stateArgs(f), "STATE", true) },
+    { name: "active-link-index-whole-state", users: f.users.slice(0, 1), run: () => directStage(f, "active-link-index-whole-state",
+      `public.get_group_items_product_state_v1(${r}::uuid,${s}::uuid,${b}::jsonb)`, "authenticated", "STATE", true) },
+    { name: "active-link-index-reader", users: f.users.slice(0, 1), run: () => directStage(f, "active-link-index-reader",
+      `ink_product.read_match_state_v1(${r}::uuid,${actor}::uuid)`, "ink_product_owner", "STATE", true) }
+  ];
+  for (const block of blocks) {
+    if (!await activateLinkIndex(f, block.users, block.name)) {
+      report.errors.push(f.label + " " + block.name + ": public link_index activation failed; active-branch measurement skipped");
+      break;
+    }
+    await profiledPhase(f, block.name, block.run);
+  }
 }
 
 try {
@@ -409,6 +513,7 @@ try {
       validated: dueAfter.closedAfter >= round && dueAfter.participantsCovered === f.users.length };
     report.fixtures.find(entry => entry.label === f.label).dueRound = dueRound;
     if (!dueRound.validated) report.errors.push(f.label + ": requested supply round was not recorded for all four participants");
+    await activeLinkIndexProfile(f);
   }
   report.tableSizes = json(`SELECT jsonb_agg(jsonb_build_object('table',schemaname||'.'||relname,'rowsEstimate',n_live_tup,
     'totalBytes',pg_total_relation_size(relid)) ORDER BY pg_total_relation_size(relid) DESC)

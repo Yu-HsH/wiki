@@ -1,14 +1,16 @@
-# 현재 상태 — 운영 DB77 기준 지연 계측 준비 (2026-12-10)
+# 현재 상태 — DB77 지연 계측 및 본문 반복 순회 수정 (2026-12-10)
 
-갱신: **2026-12-10 KST**. 기준 프런트/운영 main은 `e16028f4fdf6ab328bd10c7b0c5484f618330054`다. 이 섹션은 기존 2026-11-30 기록 이후의 운영·저장소 차이를 보충한다. 아래 과거 기록은 당시 상태다.
+갱신: **2026-12-10 KST**. 기준 커밋은 진단 PR #90의 `0aea5989120328bc99857dde90ad73c260ffb8a2`, 운영 main은 `e16028f4fdf6ab328bd10c7b0c5484f618330054`다. 이 섹션 이후 과거 기록은 당시 상태다.
 
-- **운영 직접 확인:** Supabase 이력은 77개이며, `20261129150457`과 `20261201094219`가 적용돼 있다. 내부 presence helper와 phase2 advance→STATE 1회 분기도 실제 함수 정의에서 확인했다. 운영 77 적용 성공과 이후 4인 QA 실패는 서로 다른 판정이다.
-- **소스 기준 보정:** 현재 main에 빠져 있던 76·77 SQL 및 77 회귀 검사를 원본 `aa1d5f187ad4342072119cbf865ec746f1b6e050`에서 바이트 그대로 가져왔다. 새 운영 마이그레이션을 추가하거나 기존 이력을 다시 적용한 것이 아니다.
-- **진단 브랜치:** `investigate/s5-latency-db77-20261210`. 해당 브랜치의 Vercel 자동 배포를 비활성화하고, 일회용 로컬 Supabase에서만 실행하는 진단 CI를 준비한다. main/운영 DB/Edge/플랜 설정은 변경하지 않았다.
-- **조사 범위:** STATE·room·document·action 및 내부 projection/due/checkpoint 비용, 최초/반복 실행과 동시 호출, 합성 문서 크기 차이를 측정한다. 운영 장애 재현·근본 원인 해결 판정은 아직 없다.
-- **별도 클라이언트 측정:** 실제 S5 React 본문에서 50ms 표시 갱신에 따라 링크 전체 순회가 반복되는지, 동일 입력에서 참조 안정화로 줄어드는지 확인한다. 서버 DB timeout의 원인으로 간주하지 않는다.
-- **환경 한계:** 격리 CI는 운영 CPU·메모리·외부 Wikipedia 지연과 동일하지 않다. 운영은 Free이며 현재 자원 시계열이 없어 플랜 한계로 단정하지 않는다.
-- **검증 상태:** 측정 결과 대기. 진단 하니스 성공은 운영 4인 장시간 안정성 PASS와 다르다.
+- **확인된 프런트 비용:** 실제 GroupItemsJungle/S5WikiViewer의 50ms draw 80회 동안, 3,000-link fixture가 전체 링크 80회/240,000개를 순회했다. 제안 memo 후보는 같은 구간의 반복 순회 0회이며 검열·readOnly·문서 변경·시간 만료·정상 이동 회귀가 통과했다.
+- **제품 수정:** 검열 page ID 값 및 문서 링크가 같을 때 Set/제목 배열을 재사용한다. 실제 제품 파일 SHA-256 `c8baa2396355a20e2709cd96b54c7a4d395a96b9bd2fb1939c44b7204afbc1ba`가 최초 CI의 측정 후보와 일치한다. 이 변경을 SQL timeout 해결로 주장하지 않는다.
+- **DB77 실측:** 일회용 로컬 DB77에서 50/1500-link 문서, 실제 로컬 Auth 4명, 아이템 탐색 창이 없는 public STATE/room/document/action 및 내부 reader/due/checkpoint를 측정했다. 첫 진단은 50개 phase, 요청 오류 0, due-round 참여자 4명 확인 PASS. 운영의 8초 timeout은 재현하지 못했다. [실행 및 원본 artifact](https://github.com/Yu-HsH/wiki/actions/runs/48336217593).
+- **실행 기준:** PR head `0aea598`, checkout merge `3b0d76eeea064f4f0d8264e1d69c72766e92becc`, tree `67c7aa35d9b73bf25bdd3fec051760f22cfca53d`. DB는 4-CPU/약 15.6GiB runner이므로 운영 Nano 자원과 같지 않다. synthetic HTML 및 local API 측정이며 외부 Wikipedia/실제 Realtime 부하는 제외했다.
+- **추가 분기:** 첫 진단의 STATE에는 link_index 탐색 창이 없었다. 후속 probe는 실제 public 아이템 사용으로 20초 창을 열고, 50/1500개 링크의 활성 상태·프레임·만료 여부를 매 응답 확인하며 1/4 동시 조회와 내부 함수 비용을 측정한다. 대규모 background cache는 이 실험에서 제외한다.
+- **통계 보정:** 첫 DB 원본에서 직접 실행 함수 counter가 반복 호출에 따라 누적되는 것을 관찰해, 후속 probe는 각 호출 전후 차분을 기록한다. HTTP 누적 함수 counter의 지연 반영 및 phase 혼입 한계는 그대로 표시한다.
+- **운영 이력 보정:** main에 빠졌던 기존 76·77 SQL과 77 pgTAP 검사는 `aa1d5f187ad4342072119cbf865ec746f1b6e050`에서 바이트 그대로 복원했다. 운영에는 이미 적용된 이력이며 새 SQL을 실행하지 않았다.
+- **검증 상태:** 최초 진단 CI와 Node 985/985·build 통과. 실제 제품 파일 및 활성 검열의 동일 값 재수신, DB counter 차분 보정은 후속 CI 확인 중이다. 일반 S5 Docker/pgTAP/브라우저 gate는 별도 실행 결과로 판정한다.
+- **릴리스/플랜:** `investigate/s5-latency-db77-20261210`의 Vercel 자동 배포는 꺼져 있다. main·운영 DB·Edge·플랜 설정은 변경하지 않았다. 운영 자원 대시보드에 확인할 단서는 있으나 장애 시간대와 일치하는 측정이 없어 하드웨어 원인을 확정하지 않는다.
 
 ---
 
