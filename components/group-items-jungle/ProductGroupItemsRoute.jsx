@@ -511,16 +511,19 @@ function ProductRoom({ roomId, user, logout }) {
         await logout();
         navigate("/");
       }}>
-      <LobbyHeader kicker="탐험가 집결 캠프" title="그룹 아이템전 대기실"
+      <LobbyHeader kicker="GROUP · EXPEDITION CAMP" title="탐험가 집결 캠프"
         onLeave={leaveLobby ? () => void command("leave", "/play") : undefined}>
-        {room.roomCode && <span className="wr-head-code"><span>방 코드</span><CopyCodeButton code={room.roomCode} compact /></span>}
+        {room.roomCode && <span className="wr-head-code"><span className="wr-head-code-label">코드</span><CopyCodeButton code={room.roomCode} compact /></span>}
+        <span className="wr-rule-strip">{room.minimumPlayers}–{room.maximumPlayers}명 · 20분 · 아이템 사용 · 동일 코스</span>
       </LobbyHeader>
+      <div className="wr-room-briefing">
+        <span className="wr-kicker">후보 선택 → READY로 제출 → 방장 시작</span>
+        <p>모두 같은 코스를 탐험합니다. 아이템을 사용해 경주하며, 완주 후에는 개인 기록을 확인할 수 있습니다.</p>
+      </div>
       {actionError}
-      {MODE_FOLLOWUP_ENABLED && <div className="s5-lobby-emotes"><S5KionDock mode="lobby" roomId={roomId} actorId={actorId}
-        players={room.players} disabled={pending} label="대기방 키온 감정표현" /></div>}
       <div className="wr-group-layout">
-        <div className="wr-group-main s5-lobby-candidates">
-          <section className="wr-course" aria-labelledby="s5-course-title">
+        <aside className="wr-group-mine s5-lobby-candidates" aria-labelledby="s5-course-title">
+          <section className="s5-lobby-course" aria-labelledby="s5-course-title">
             <div className="wr-course-head"><h2 id="s5-course-title" className="wr-section-label">{room.freeWiki ? "출발·목표 문서 후보" : "공통 코스"}</h2></div>
             {!room.freeWiki && <div className="wr-course-route"><span className="wr-route-chip">{room.startDocument?.title || "서버 지정 출발 문서"}</span>
               <span aria-hidden="true">→</span>
@@ -550,10 +553,12 @@ function ProductRoom({ roomId, user, logout }) {
                 disabled={pending} onClick={() => void command("unready")}>준비 취소</button>}
             </div>
           </section>
-        </div>
-        <aside aria-label="탐험대">
-          <ItemRoomRoster mode="group" players={roster} user={user} maxPlayers={room.maximumPlayers} />
         </aside>
+        <div className="wr-group-main">
+          <ItemRoomRoster mode="group" players={roster} user={user} maxPlayers={room.maximumPlayers}
+            emotes={MODE_FOLLOWUP_ENABLED && <S5KionDock mode="lobby" roomId={roomId} actorId={actorId}
+              players={room.players} disabled={pending} label="대기방 키온 감정표현" />} />
+        </div>
       </div>
       <div className="wr-lobby-actions wr-lobby-actions--group">
         <p className="wr-lobby-status" id="s5-start-status" role="status">
