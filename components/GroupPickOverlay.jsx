@@ -61,6 +61,20 @@ function VisibleGroupPickOverlay({ startTitle, targetTitle, players = [], sceneK
   const audio = GROUP_START_AUDIO.map(cue => ({ ...cue, at: cue.at / pace }));
   const soundFrame = useAudioCues(!seenOnMount && sceneKey && `group-start:${sceneKey}`, audio, { resume:true, visibleFrame:true });
   useEffect(() => { if (sequence) audioManager.prepare(['open', 'reveal']); }, [sequence]);
+  useEffect(() => {
+    // On reduced-motion devices the documents are revealed immediately in a static frame.
+    // Give one bounded reveal sound instead of disabling sound with the animation.
+    if (seenOnMount || !confirmed || players.length < 3 ||
+        !window.matchMedia("(prefers-reduced-motion: reduce)").matches || document.hidden) return undefined;
+    const controller = new AbortController();
+    queueMicrotask(() => {
+      if (!controller.signal.aborted) void audioManager.play("reveal", {
+        key: `group-static-course:${identity}`, maxAge:850,
+        waitForUnlock:true, signal:controller.signal,
+      });
+    });
+    return () => controller.abort();
+  }, [identity, seenOnMount, confirmed, players.length]);
 
   function rememberCourse() {
     if (seenOnMount || presented.current || !confirmed || document.hidden || !root.current?.isConnected) return;

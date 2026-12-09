@@ -186,7 +186,8 @@ async function trial(name, width) {
           await expect.poll(() => fixture.joins).toBeGreaterThan(1);
         }
         if (name === "ordered") {
-          await expect(count(page)).toHaveText("시작 확인 중",{timeout:15000});
+          await expect(count(page)).toHaveText("1",{timeout:15000});
+          await expect(page.getByText("시작 확인 중")).toHaveCount(0);
           const ticks = await page.evaluate(() => [...new Set(window.startTimeline
             .filter(event => event.phase === "countdown").map(event => event.countdown))]);
           assert.deepEqual(ticks,["3","2","1"]);
