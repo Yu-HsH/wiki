@@ -6,6 +6,7 @@ import { buildProfileCard, DENSITY, mergeRewardSlots, NAME_FALLBACK } from "../.
 import ExpeditionDialog from "./ExpeditionDialog.jsx";
 import { HostTag, MeTag, StatusMark } from "./LobbyParts.jsx";
 import "./itemRoomLobby.css";
+import "./itemGroupUnified.css";
 
 export function ItemRoomRoster({ mode, players, user, maxPlayers, emotes }) {
   const [profileId, setProfileId] = useState(null);
