@@ -8,6 +8,9 @@ on:
       - 'scripts/jungle65-full-fixtures.mjs'
       - 'components/RoomLobbyEmotes.css'
       - 'components/RaceRoomEmotes.css'
+      - 'components/wiki-race/ItemRoomLobby.jsx'
+      - 'components/wiki-race/itemGroupUnified.css'
+      - 'components/group-items-jungle/ProductGroupItemsRoute.jsx'
       - 'css/jungle65Expedition.css'
       - 'css/wikiRaceLobby.css'
   workflow_dispatch:
