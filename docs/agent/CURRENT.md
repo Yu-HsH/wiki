@@ -1,3 +1,17 @@
+# 현재 상태 — 룰렛 V2 단일 helper 최적화 격리 검증 완료·운영 미적용 (2026-12-10)
+
+최종 측정은 [run48491110305](https://github.com/Yu-HsH/wiki/actions/runs/48491110305), source `6b3fa0dc2305672ec102c53790092a7bc191304b`, tree `2038e2cec5e53415c329c6469463e176ce2897ed`다. 원본 ZIP SHA256은 `25eb25f1724bb6f1f3ddb32b7a28636a3b3b32f4dc4e8c8db4e5f9e80766a7f0`이다. 이 결과 갱신은 CURRENT·rollout-notes만 바꾸며 측정 코드와 검증한 SQL은 그대로다. 아래 이전 준비·실패·V1 기록은 당시 이력이다.
+
+- **변경:** `ink_s5_lost_link_candidates_v1` 하나에서 방 목적지 관계와 유효 출구 조인을 각각 MATERIALIZED로 계산한 뒤 기존 goal/censor 검사를 수행한다. 원본 course_exits, self/destination/goal/censor 조건, 목적지 page/revision, 마지막 DISTINCT·정렬·빈 배열, owner/ACL/OID/실행 속성을 유지했다. 잠금·추첨·검증 횟수는 그대로다. 최종 전체 정의 SHA256은 `c30ea545041f47125b68e4a29487d3172caaf8bd17ffd1b0165c95546f28c6d4`다.
+- **짝 비교:** 계측을 끈 3쌍은2,362.242→523.467ms(77.84%),2,372.982→546.928ms(76.95%),2,424.417→659.766ms(72.79%)다. 전체12직접 호출과6쌍을 보존했고 선택 child item/target/code가 일치한다. 임의 UUID·전체 최종 게임 상태 동등성을 주장하지 않는다.
+- **실제 API:** 원본/후보각24회, 총48룰렛+96이동을 ABBA 순서로 기록했다. 성공·효과2개각6회 SQL중앙2,377.100→587.497ms, HTTP중앙2,390.312→596.088ms다. 동반 정상 이동(MOVED)각11건 SQL중앙2,211.521→430.595ms, HTTP중앙2,230.417→442.434ms다. 무작위 효과가 다른 비짝 결과다. 전체 이동은 원본46MOVED+TRAP_STOPPED1+STALE_DOCUMENT1, 후보47MOVED+TRAP_STOPPED1이고 transport/collector오류0이다.
+- **병목 연결:** 직접 계측3회 helper는각24회, auto_execute는각74회로 유지됐다. course_document20,930–20,940→50–60회, censor24,372–26,112→3,612–5,352회, helper누적1,762–1,833→약30ms다. 2효과파동의 이동각12건 모두 같은표본의 trace/PID 잠금연결을 확인했으며 원본258/후보38표본이다. 표본수를 정확한 대기ms로 환산하지 않는다.
+- **동등성·보존:** 전체 배열68/68과 명시적 예상배열27·포함2·제외2 통과. 62회 reset각83테이블/의존5/sequence1 확인. 정확한 적용·원복 SQL, writer2개 종료 확인, candidate16설치/16원복, 마지막285함수catalog일치, 임시객체제거·역할/설정파일복원·스택제거 통과. 독립 감사는156통계쌍의7,129delta를 재계산해 불일치0을 확인했다.
+- **자원·한계:** 전체 읽기구간이SQL안에 들어온286cgroup표본에서 메모리 최대336.9MiB/상한512MiB, throttle/OOM/메모리압력 증가0이다. 전체DB 내부표본구간CPU이고 룰렛 단독/전체구간 적분이 아니다. 빠른 실패23파동은CPU측정null이다. 운영 하드웨어·8–10초 STATE/room/Kion지연·브라우저/Realtime 전체 해결을 주장하지 않는다. 후보에도약0.5–0.66초와동시이동수백ms가 남고 trap후보·enablement검사가 다음 비용후보다.
+- **검토·운영 경계:** [rollout-notes](../../server-proposals/s5-roulette-profile-20261210/rollout-notes.md)에 정확한 apply/rollback해시와 검증결과를 갱신했다. 15:21KST 운영 READ ONLY에서 원본/의존함수6개·DB77·제약조건 일치를 확인했으며 적용 직전 재확인이 필요하다. main은`e16028f4fdf6ab328bd10c7b0c5484f618330054`, 이번 운영DB·main·Edge·요금제 변경0이다. AGENTS.md§1의 이 함수 운영 적용 건별 승인이 남아 있다.
+
+---
+
 # 현재 상태 — 룰렛 1차 후보 검증 완료·남은 반복 검열 계산 보정 (2026-12-10)
 
 [run48489393840](https://github.com/Yu-HsH/wiki/actions/runs/48489393840)은 source `3cc7d2d009319d17187ced224719fd0670162d89`, tree `a7ebb60313b723ff53a070e2178f3b7bf4496774`에서 완료했다. 원본 ZIP SHA256은 `97c7c9116154e1ed3d1a18f4fe2a363114441b8c903bb040dc2f3ddec5143370`이다. 아래 이전 준비·실패 표시는 당시 이력이다.
