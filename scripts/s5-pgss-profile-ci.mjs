@@ -91,7 +91,8 @@ function terminate(child, signal) {
 }
 function command(file, args, { input, timeoutMs = 20_000, allowFailure = false, detached = false, maxOutput = 4_000_000 } = {}) {
   return new Promise((resolve, reject) => {
-    const child = spawn(file, args, { cwd: repoRoot, env: process.env, detached, stdio: ['pipe', 'pipe', 'pipe'] });
+    const child = spawn(file, args, { cwd: repoRoot, env: process.env, detached,
+      stdio: [input === undefined ? 'ignore' : 'pipe', 'pipe', 'pipe'] });
     child.profileProcessGroup = detached; children.add(child);
     let stdout = '', stderr = '', timedOut = false, processError, overflow = false, killTimer;
     const timer = setTimeout(() => {
@@ -104,7 +105,7 @@ function command(file, args, { input, timeoutMs = 20_000, allowFailure = false, 
     });
     child.stderr.on('data', chunk => { stderr = (stderr + chunk).slice(-6000); });
     child.on('error', error => { processError = clean(error); });
-    child.stdin.on('error', error => { processError ??= clean(error); });
+    if (child.stdin) child.stdin.on('error', error => { processError ??= clean(error); });
     child.on('close', (code, signal) => {
       children.delete(child); clearTimeout(timer); clearTimeout(killTimer);
       const result = { code, signal, timedOut, overflow, error: processError ?? null, stdout: stdout.trim(), stderr: clean(stderr) };
@@ -112,7 +113,7 @@ function command(file, args, { input, timeoutMs = 20_000, allowFailure = false, 
         reject(Error(file + ' failed: ' + JSON.stringify({ ...result, stdout: undefined })));
       else resolve(result);
     });
-    child.stdin.end(input ?? '');
+    if (child.stdin) child.stdin.end(input);
   });
 }
 const docker = async (args, options) => (await command('docker', args, options)).stdout;

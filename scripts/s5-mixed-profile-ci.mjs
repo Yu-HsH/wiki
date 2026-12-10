@@ -167,7 +167,8 @@ let collectorsStopped = false, collectorTasks = [], databaseObserver;
 
 function command(commandName, args, { input, timeout = 15_000, env = process.env, maxOutput = 2_000_000 } = {}) {
   return new Promise((resolve, reject) => {
-    const child = spawn(commandName, args, { cwd: repoRoot, env, stdio: ['pipe','pipe','pipe'] });
+    const child = spawn(commandName, args, { cwd: repoRoot, env,
+      stdio: [input === undefined ? 'ignore' : 'pipe','pipe','pipe'] });
     processes.add(child); let output = '', stderr = '', settled = false;
     const finish = (error, value) => { if (settled) return; settled = true; clearTimeout(timer); error ? reject(error) : resolve(value); };
     const timer = setTimeout(() => { child.kill('SIGTERM'); finish(Error(commandName + ' diagnostic command timeout')); }, timeout);
@@ -175,7 +176,7 @@ function command(commandName, args, { input, timeout = 15_000, env = process.env
     child.stderr.on('data', chunk => { stderr = (stderr + chunk).slice(-6000); });
     child.on('error', error => finish(Error(cleanError(error))));
     child.on('close', code => { processes.delete(child); finish(code === 0 ? null : Error(commandName + ': ' + code + ': ' + cleanError(stderr)), output.trim()); });
-    child.stdin.on('error', error => finish(Error(cleanError(error)))); child.stdin.end(input ?? '');
+    if(child.stdin){child.stdin.on('error', error => finish(Error(cleanError(error))));child.stdin.end(input);}
   });
 }
 const sqlAsync = statement => command('docker', psqlArgs(), { input: statement });
