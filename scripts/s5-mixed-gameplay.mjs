@@ -15,10 +15,11 @@ const cleanError = value => String(value?.message ?? value).replace(/\beyJ[\w-]*
 
 export function naturalItemDecision(slot, grant, safety = {}) {
   if (!slot?.itemId) return { use: false, reason: 'empty-slot' };
-  if (RETAINED_MOVEMENT_ITEMS.has(slot.itemId)) return { use: false, reason: 'retained-to-avoid-unprepared-destination' };
+  if (RETAINED_MOVEMENT_ITEMS.has(slot.itemId) && !safety.lostLinkAllowed)
+    return { use: false, reason: 'retained-to-avoid-unprepared-destination' };
   if (slot.itemId === 'undo' && !safety.undoAllowed) return { use: false, reason: 'undo-requires-observed-normal-move' };
   if (slot.itemId === 'cannon' && !safety.cannonAllowed) return { use: false, reason: 'cannon-requires-known-nongoal-current-frames' };
-  if (slot.itemId === 'roulette' && (grant?.effectiveTier === 'enhanced' || slot.label?.includes('강화')))
+  if (slot.itemId === 'roulette' && (grant?.effectiveTier === 'enhanced' || slot.label?.includes('강화')) && !safety.enhancedRouletteAllowed)
     return { use: false, reason: 'enhanced-auto-effects-outside-workload' };
   if (slot.itemId === 'parry') return { use: false, reason: 'requires-live-incoming-warning' };
   if (slot.disabled || !slot.available) return { use: false, reason: 'server-ui-condition-not-available' };
@@ -33,6 +34,7 @@ export function attachMixedObserver({ page, actorIndex, actorId, apiUrl, roomId,
   const api = new URL(apiUrl);
   assert.equal(api.origin, 'http://127.0.0.1:54321');
   const records = [], frames = [], tasks = new Set(), pending = new WeakMap(), socketHandlers = [];
+  const observedPageIds = new Set();
   const stats = { successfulStates: 0, invalidScopes: 0, unreadableResponses: 0, kionJoinAcks: 0,
     kionFrames: 0, kionSystemErrors: 0, droppedRows: 0 };
   const topic = 'mode-kion:race:' + roomId + ':' + actorId;
@@ -91,6 +93,7 @@ export function attachMixedObserver({ page, actorIndex, actorId, apiUrl, roomId,
         inventory: (Array.isArray(body.inventory) ? body.inventory : []).map(grant => ({
           itemId: grant.itemId, effectiveTier: grant.effectiveTier, grantId: grant.grantId,
         })) };
+      if (latest.status === 'playing' && latest.currentPageId != null) observedPageIds.add(String(latest.currentPageId));
       stats.successfulStates++;
     })().catch(error => { row.failure = 'metadata-handler'; stats.unreadableResponses++; });
     tasks.add(task); void task.finally(() => tasks.delete(task));
@@ -129,10 +132,11 @@ export function attachMixedObserver({ page, actorIndex, actorId, apiUrl, roomId,
   page.on('response', response); page.on('websocket', websocket);
   return {
     records, frames, stats, get sequence() { return sequence; }, get latest() { return latest; },
+    get observedPageIds() { return [...observedPageIds]; },
     after: (after, operation, kind = 'action') => records.find(row => row.sequence > after && row.kind === kind &&
       (kind !== 'action' || row.operation === operation)),
     async drain() { await Promise.allSettled([...tasks]); },
-    snapshot() { return { actor: actorIndex, stats: { ...stats }, records: records.map(row => ({ ...row })),
+    snapshot() { return { actor: actorIndex, stats: { ...stats }, observedPageIds: [...observedPageIds], records: records.map(row => ({ ...row })),
       frames: frames.map(row => ({ ...row })), latest: latest ? { ...latest, inventory: latest.inventory.map(({ itemId, effectiveTier }) => ({ itemId, effectiveTier })) } : null }; },
     stop() {
       stopped = true; page.off('request', request); page.off('requestfinished', finished); page.off('requestfailed', failed);
@@ -157,14 +161,20 @@ export async function runMixedGameplay({ actors, fixture, epochMs, report, actio
   Object.assign(report, { startedAtEpochMs: epochMs, plannedDurationMs: MIXED_DURATION_MS, scheduledEndEpochMs: endEpochMs,
     policy: { normalMoveIntervalMs: 8000, itemAttemptIntervalMs: 14000, kionIntervalMs: 30000,
       kionSenders: 'one rotating sender each 30 seconds', naturalItemsOnly: true, faultInjection: false,
-      retainedItems: [...RETAINED_MOVEMENT_ITEMS, 'enhanced roulette'], grantMutations: 0, clockRewrites: 0,
+      retainedItems: [
+        ...(!fixture.lostLinkClosureVerified ? RETAINED_MOVEMENT_ITEMS : []),
+        ...(!fixture.enhancedRouletteClosureVerified ? ['enhanced roulette'] : []),
+      ], grantMutations: 0, clockRewrites: 0,
+      itemSelection: 'Rotate through eligible natural inventory slots so an unavailable conditional item cannot starve another slot',
+      lostLink: 'Allowed only after the parent fixture proves the original engine candidate closure stays in prepared non-goal fixture documents',
+      enhancedRoulette: 'Requires verified movement closure, fresh actual safe player frames and observed page history wholly inside the prepared non-goal fixture set after an ordinary move',
       undo: 'UI enabled after an observed ordinary move; DB validates prior normal-link frame',
       cannon: 'Only while all four observed current frames are actual start or loop fixtures; target must differ',
       trap: 'First offered loop if available, otherwise first offered known non-goal fixture link; no rerolls' },
     actors: [], kion: [], errors: [], coverageGaps: [] });
   const controls = actors.map((actor, index) => ({ actor: index, normalMoves: 0, moveMinutes: [], itemAttempts: 0,
     acceptedItemCommands: 0, settledItemCommands: 0, itemOutcomes: {}, skips: {}, inventorySamples: [],
-    documentSamples: [], nextMoveAt: epochMs + 1000 + index * 1500, nextItemAt: epochMs + 4000 + index * 2100,
+    documentSamples: [], nextItemSlot: 0, nextMoveAt: epochMs + 1000 + index * 1500, nextItemAt: epochMs + 4000 + index * 2100,
     nextKionAt: epochMs + 10000 + index * 30000, lastInventoryAt: 0, warnings: new Set() }));
   const snapshot = () => { report.actors = controls.map(({ nextMoveAt, nextItemAt, nextKionAt, lastInventoryAt, warnings, ...control }) => ({ ...control })); };
   const skip = (index, reason, item = '') => {
@@ -199,9 +209,11 @@ export async function runMixedGameplay({ actors, fixture, epochMs, report, actio
     const actor = actors[index], { page } = actor;
     await closeTools(page);
     const before = await domSample(actor);
-    if (before.phase !== 'playing' || !before.articlePresent || before.readOnly || before.statusBanner) {
+    if (before.phase !== 'playing' || !before.articlePresent || before.readOnly) {
       skip(index, 'move-currently-unavailable'); return;
     }
+    // A nonfatal item rejection also renders statusBanner. Actual read-only
+    // state and link eligibility govern movement; a stale rejection is not a lock.
     const target = fixture.loops.find(document => document.title !== before.title);
     assert.ok(target);
     const anchor = page.locator('.gip-document article.article-content a[data-wiki-title=' + JSON.stringify(target.title) + ']').first();
@@ -246,20 +258,31 @@ export async function runMixedGameplay({ actors, fixture, epochMs, report, actio
         slots: slots.map(({ label, ...slot }) => slot),
         inventory: latest.inventory.map(({ itemId, effectiveTier }) => ({ itemId, effectiveTier })) });
     }
+    const currentFramesSafe = actors.every(value => {
+      const state = value.mixedObserver.latest;
+      return state?.status === 'playing' && Date.now() - state.atEpochMs < 10000 &&
+        fixture.safeNavigationPages.includes(String(state.currentPageId));
+    });
+    const historyKnownSafe = actors.every(value => value.mixedObserver.observedPageIds.length > 0 &&
+      value.mixedObserver.observedPageIds.every(page => fixture.safeNavigationPages.includes(page)));
     const safety = {
       undoAllowed: control.normalMoves > 0,
-      cannonAllowed: actors.every(value => {
-        const state = value.mixedObserver.latest;
-        return state?.status === 'playing' && Date.now() - state.atEpochMs < 10000 &&
-          fixture.safeNavigationPages.includes(String(state.currentPageId));
-      }) && actors.some(value => String(value.mixedObserver.latest?.currentPageId) !== String(latest.currentPageId)),
+      lostLinkAllowed: fixture.lostLinkClosureVerified === true && currentFramesSafe,
+      enhancedRouletteAllowed: fixture.enhancedRouletteClosureVerified === true && currentFramesSafe && historyKnownSafe && control.normalMoves > 0,
+      historyKnownSafe,
+      cannonAllowed: currentFramesSafe && actors.some(value => String(value.mixedObserver.latest?.currentPageId) !== String(latest.currentPageId)),
     };
     let selected, grant;
-    for (const slot of slots) {
+    const orderedSlots = slots.map((_, offset) => slots[(control.nextItemSlot + offset) % slots.length]);
+    for (const slot of orderedSlots) {
       const candidate = latest.inventory[slot.slotIndex]?.itemId === slot.itemId ? latest.inventory[slot.slotIndex]
         : latest.inventory.find(value => value.itemId === slot.itemId);
       const decision = naturalItemDecision(slot, candidate, safety);
-      if (decision.use) { selected = slot; grant = candidate; break; }
+      if (decision.use) {
+        selected = slot; grant = candidate;
+        control.nextItemSlot = (slot.slotIndex + 1) % slots.length;
+        break;
+      }
       if (slot.itemId) skip(index, decision.reason, slot.itemId);
     }
     if (!selected) { await claimReward(index); return; }
@@ -287,12 +310,26 @@ export async function runMixedGameplay({ actors, fixture, epochMs, report, actio
     // "사용하기". The existing component's single action button is authoritative.
     const use = panel.locator('button.gip-use');
     if (!await use.isEnabled()) { skip(index, 'use-disabled-by-current-contract', itemId); await closeTools(page); return; }
+    const guardedMovement = ['cannon', 'lost_link'].includes(itemId) || itemId === 'roulette' && grant.effectiveTier === 'enhanced';
+    if (guardedMovement) {
+      const safeAtClick = actors.every(value => {
+        const state = value.mixedObserver.latest;
+        return state?.status === 'playing' && Date.now() - state.atEpochMs < 10000 &&
+          fixture.safeNavigationPages.includes(String(state.currentPageId));
+      });
+      const historySafeAtClick = actors.every(value => value.mixedObserver.observedPageIds.length > 0 &&
+        value.mixedObserver.observedPageIds.every(page => fixture.safeNavigationPages.includes(page)));
+      if (!safeAtClick || itemId === 'roulette' && !historySafeAtClick) {
+        skip(index, 'navigation-evidence-changed-before-click', itemId); await closeTools(page); return;
+      }
+    }
     control.itemAttempts++;
     const operation = ITEM_OPERATIONS[itemId] ?? itemId;
     const record = { actor: index, phase: 'mixed', atMs: Date.now(), operation, itemId, tier: grant.effectiveTier, source: 'naturally-drawn-inventory-ui',
-      ...(itemId === 'undo' || itemId === 'cannon' ? { movementSafety: { ...safety,
-        observedFrames: actors.map(value => ({ actor: value.index, page: value.mixedObserver.latest?.currentPageId,
-          observedAtEpochMs: value.mixedObserver.latest?.atEpochMs })) } } : {}) };
+      ...(['undo', 'cannon', 'lost_link'].includes(itemId) || itemId === 'roulette' && grant.effectiveTier === 'enhanced' ? { movementSafety: { ...safety,
+        observedFrames: actors.map(value => ({ actor: value.index, page: value.mixedObserver.latest?.currentPageId, status: value.mixedObserver.latest?.status,
+          observedAtEpochMs: value.mixedObserver.latest?.atEpochMs })),
+        observedPageHistory: actors.map(value => ({ actor: value.index, pages: value.mixedObserver.observedPageIds })) } } : {}) };
     actions.push(record);
     const response = await command(index, operation, () => use.click({ timeout: 2500 }));
     Object.assign(record, { status: response?.status ?? null, code: response?.code ?? null, ok: response?.ok ?? null,
@@ -358,9 +395,21 @@ export async function runMixedGameplay({ actors, fixture, epochMs, report, actio
     const record = { actor: index, scheduledAtEpochMs, atEpochMs: Date.now(), accepted: false, delivered: false, recipients: [] };
     report.kion.push(record);
     await closeTools(page);
-    const button = page.getByRole('button', { name: '키온 보내기', exact: true });
-    if (!await button.isVisible() || !await button.isEnabled()) {
-      record.skipped = 'kion-ui-currently-disabled'; skip(index, record.skipped); return;
+    // The real accessible name includes the visible 🙂 emoji. Scope the
+    // existing trigger instead of treating an unmatched exact name as disabled.
+    const button = page.locator('.s5-kion-floating .wr-kion-picker__trigger');
+    const triggerCount = await button.count();
+    record.trigger = { count: triggerCount, visible: null, enabled: null, label: null };
+    if (triggerCount !== 1) {
+      record.skipped = triggerCount ? 'kion-trigger-ambiguous' : 'kion-trigger-missing';
+      skip(index, record.skipped); return;
+    }
+    record.trigger.visible = await button.isVisible();
+    record.trigger.enabled = await button.isEnabled();
+    record.trigger.label = (await button.textContent())?.trim() ?? '';
+    if (!record.trigger.visible || !record.trigger.enabled) {
+      record.skipped = record.trigger.visible ? 'kion-trigger-disabled' : 'kion-trigger-hidden';
+      skip(index, record.skipped); return;
     }
     await button.click({ timeout: 3000 });
     const response = await command(index, 'kion', () => page.getByRole('button', { name: '감정표현 보내기: 안녕!', exact: true })
@@ -409,6 +458,20 @@ export async function runMixedGameplay({ actors, fixture, epochMs, report, actio
       }
       snapshot(); await delay(250);
     }
+  }
+  // A selector contract problem must fail before the fifteen-minute run,
+  // while a real disabled/connection state remains observed without bypassing it.
+  report.kionTriggerPreflight = [];
+  for (const actor of actors) {
+    const trigger = actor.page.locator('.s5-kion-floating .wr-kion-picker__trigger');
+    const count = await trigger.count();
+    const evidence = { actor: actor.index, count,
+      visible: count === 1 ? await trigger.isVisible() : null,
+      enabled: count === 1 ? await trigger.isEnabled() : null,
+      label: count === 1 ? (await trigger.textContent())?.trim() ?? '' : null };
+    report.kionTriggerPreflight.push(evidence); save();
+    assert.equal(count, 1, 'Exactly one actual race Kion picker trigger for actor ' + actor.index);
+    assert.equal(evidence.visible, true, 'Actual race Kion picker trigger is visible for actor ' + actor.index);
   }
   snapshot(); save();
   const workers = actors.map((_, index) => worker(index));

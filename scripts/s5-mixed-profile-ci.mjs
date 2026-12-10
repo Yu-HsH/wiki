@@ -55,7 +55,7 @@ const report = {
     "REST RPC and local Supabase Realtime WebSockets are not mocked or proxied. Only external Wikipedia/Edge wiki HTML and remote font stylesheets are fixture responses. Trusted document preparation calls the real local public service-role RPC.",
     "Lobby creation/join/candidate/ready use real public RPCs before browser attachment. Four actual product routes subscribe before the host clicks the real start button. Startup and the controlled collector/STATE overlap experiment are retained separately from the 900-second mixed window.",
     "HTTP/WebSocket observers attach before navigation. Resource/DOM collectors start only after all waiting routes and recipient-scoped subscriptions are ready, before the host starts the match; initial route navigation is outside their sample scope.",
-    "Four actual clients alternate ordinary non-goal links, use naturally drawn eligible items and send Kion through the UI. Undo uses already observed ordinary movement; cannon is attempted only while all observed player frames are the actual start or loop fixtures. Lost link and enhanced roulette are retained; full or reactive inventories can leave real coverage gaps. No grant mutation, reroll, clock rewrite, network outage or manual recovery is introduced.",
+    "Four actual clients alternate ordinary non-goal links, use naturally drawn eligible items and send Kion through the UI. Undo uses already observed ordinary movement; forced navigation is limited by a read-only proof over the actual cached page closure and prepared HTML. Full or reactive inventories can still leave real coverage gaps. No grant mutation, reroll, clock rewrite, network outage or manual recovery is introduced.",
     "Natural item draws can differ between comparison cells. Per-minute accepted commands and DB consumption events show the actual item workload; one accepted item does not establish continuous item activity across 15 minutes.",
     "The phase 4 and 5 fixture policies follow scripts/item-mode-launch.psql. Original maintenance entry points run under the helper's recorded local scheduler; hosted job launch and scheduling resource costs are not reproduced unless the evidence explicitly records pg_cron.",
     "Passive HTTP pending counts show on-wire singleflight behavior only. Internal refresh attempts or the reader closure's queued/coalesced counts are not exposed and are not inferred as exact counts.",
@@ -284,7 +284,7 @@ async function createFixture() {
   const targets = Array.from({length:871}, (_,i) => ({ publicId:randomUUID(), page:String(98610000+i), revision:String(8100+i),
     title:i<2 ? `Realtime loop ${i} ${token}` : `Realtime target ${i} ${token}` }));
   f.candidates = Array.from({length:4}, (_,i) => ({ publicId:randomUUID(), page:String(98600000+i),revision:String(7100+i),title:`Realtime candidate ${i} ${token}` }));
-  f.loops = targets.slice(0,2); f.cached = targets.slice(0,6); f.documents = [...f.candidates,...f.loops];
+  f.loops = targets.slice(0,2); f.cached = targets.slice(0,6); f.documents = [...f.candidates,...f.cached];
   for (const document of f.documents) {
     document.links = targets.filter(target => target.page!==document.page).slice(0,f.linkCount);
     document.html = '<div class="mw-parser-output"><h2>연결 문서</h2>' + document.links.map((link,i) =>
@@ -346,6 +346,80 @@ async function createFixture() {
     publicCache:json("SELECT jsonb_build_object('pages',(SELECT count(*) FROM public.wiki_pages),'snapshots',(SELECT count(*) FROM public.wiki_page_snapshots),'links',(SELECT count(*) FROM public.wiki_snapshot_links));")};
   return f;
 }
+async function verifyLostLinkClosure(f) {
+  // Read-only hypothetical member frames cover every reachable prepared page.
+  // They do not move a member, choose a random destination, or alter a grant.
+  const witness = await jsonAsync(`BEGIN READ ONLY;
+    WITH observed AS MATERIALIZED (SELECT clock_timestamp() AS at),
+      room AS (SELECT * FROM ink_product.rooms WHERE id=${q(f.room)}),
+      safe AS (SELECT s.* FROM room r CROSS JOIN LATERAL ink_product.s5_room_pages_v1(r.id) p
+        JOIN ink_product.wiki_snapshots s ON s.id=p.snapshot_id
+        WHERE s.page_id IN (${f.safeNavigationPages.map(q).join(',')})),
+      frames AS (SELECT m.participant_id, m.user_id, s.page_id, s.revision_id,
+        ink_product_engine.ink_s5_lost_link_candidates_v1(
+          jsonb_populate_record(NULL::ink_product_engine.ink_members_v1,to_jsonb(m)||
+            jsonb_build_object('current_page_id',s.page_id,'current_revision_id',s.revision_id)),o.at) AS candidates
+        FROM ink_product_engine.ink_members_v1 m CROSS JOIN safe s CROSS JOIN observed o
+        WHERE m.session_id=${q(f.session)}::uuid),
+      cached_edges AS (SELECT DISTINCT source.page_id AS source_page,destination.page_id AS target_page
+        FROM public.wiki_page_snapshots source JOIN public.wiki_snapshot_links l ON l.snapshot_id=source.id
+        JOIN public.wiki_page_snapshots destination ON destination.page_id=l.target_page_id
+          AND (l.target_revision_id IS NULL OR destination.revision_id=l.target_revision_id)
+        WHERE source.page_id IN (${f.safeNavigationPages.map(q).join(',')}))
+    SELECT jsonb_build_object('observedAt',(SELECT at FROM observed),'readOnly',current_setting('transaction_read_only'),
+      'session',r.session_id,'goalPage',(SELECT page_id FROM ink_product.wiki_snapshots WHERE id=r.selected_goal_snapshot_id),
+      'safeSources',(SELECT jsonb_agg(jsonb_build_object('page',page_id,'revision',revision_id,
+        'isGoal',ink_product.course_is_goal(r.session_id,page_id,revision_id)) ORDER BY page_id) FROM safe),
+      'publicSnapshots',(SELECT jsonb_agg(jsonb_build_object('id',id,'page',page_id,'revision',revision_id) ORDER BY page_id)
+        FROM public.wiki_page_snapshots),
+      'cachedEdges',(SELECT jsonb_agg(jsonb_build_object('source',source_page,'target',target_page)
+        ORDER BY source_page,target_page) FROM cached_edges),
+      'frames',(SELECT jsonb_agg(jsonb_build_object('actor',CASE user_id
+        ${f.users.map((user,index)=>`WHEN ${q(user.id)}::uuid THEN ${index}`).join(' ')} ELSE -1 END,
+        'page',page_id,'revision',revision_id,'candidates',candidates) ORDER BY participant_id,page_id) FROM frames),
+      'sources',(SELECT jsonb_agg(jsonb_build_object('name',n.nspname||'.'||p.proname,
+        'args',pg_get_function_identity_arguments(p.oid),'volatility',p.provolatile,
+        'md5',md5(pg_get_functiondef(p.oid)),
+        'sha256',encode(sha256(convert_to(pg_get_functiondef(p.oid),'UTF8')),'hex')) ORDER BY n.nspname,p.proname)
+        FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE p.prokind='f' AND
+          ((n.nspname='ink_product_engine' AND p.proname IN('ink_s5_lost_link_candidates_v1','ink_s5_lost_link_plan_v2',
+            'ink_s5_phase1_auto_candidates_v1','ink_s5_phase1_auto_execute_v1','ink_s5_phase1_roulette_v1')) OR
+           (n.nspname='ink_product' AND p.proname IN('course_document','course_exits','course_is_goal','s5_room_pages_v1','s5_cache_adjacent_wiki_v1')))))
+      FROM room r;
+    ROLLBACK;`);
+  report.fixture.movementClosure = witness;
+  save();
+  assert.equal(witness.readOnly,'on');
+  assert.equal(witness.session,f.session);
+  assert.ok(witness.goalPage && !f.safeNavigationPages.includes(witness.goalPage));
+  assert.deepEqual(witness.safeSources.map(value=>value.page).sort(),[...f.safeNavigationPages].sort());
+  assert.ok(witness.safeSources.every(value=>value.isGoal===false));
+  assert.deepEqual(witness.publicSnapshots.map(value=>value.id).sort(),f.documents.map(value=>value.publicId).sort());
+  assert.ok(witness.cachedEdges.length>0 && witness.cachedEdges.every(value=>
+    f.safeNavigationPages.includes(value.source)&&f.safeNavigationPages.includes(value.target)));
+  assert.equal(witness.frames.length,4*f.safeNavigationPages.length);
+  assert.deepEqual([...new Set(witness.frames.map(value=>value.actor))].sort(),[0,1,2,3]);
+  assert.ok(witness.frames.every(value=>value.candidates.length>0&&value.candidates.every(page=>f.safeNavigationPages.includes(page))));
+  assert.equal(witness.sources.length,10);
+  const unchangedSources={
+    'ink_s5_lost_link_candidates_v1':'7d58a61ac6407e09b78ee7bb903cc8bb',
+    'ink_s5_lost_link_plan_v2':'08751a97c45e8e8a7f3b406cb5984a45',
+    'ink_s5_phase1_auto_candidates_v1':'90884c8fb42e2340697bfe47fe796e13',
+    'ink_s5_phase1_auto_execute_v1':'cb35b4951e0bdecec272f0d7eba8353a',
+    'ink_s5_phase1_roulette_v1':'895d8bd9b322a0605541930402d6d1e2',
+  };
+  for(const [name,md5] of Object.entries(unchangedSources))
+    assert.equal(witness.sources.find(value=>value.name==='ink_product_engine.'+name)?.md5,md5,name+' original definition');
+  assert.ok(witness.sources.filter(value=>value.name.includes('ink_s5_lost_link_')).every(value=>value.volatility==='s'));
+  witness.verified=true;
+  witness.scope='All cached one-hop destinations are prepared and non-goal; every such source has closed candidates, so both enhanced lost-link hops remain prepared. Effects may remove candidates later; ordinary server rejections are preserved.';
+  f.lostLinkClosureVerified=true;
+  // The unchanged automatic roulette pool uses the same lost-link planner,
+  // install-only bookmark, and genuine prior-navigation undo; the driver also
+  // checks fresh actual player pages before allowing the enhanced roulette.
+  f.enhancedRouletteClosureVerified=true;
+  save();
+}
 function gameWitnessSql(f) {
   return `SELECT jsonb_build_object('observedAt',clock_timestamp(),'roomVersion',r.version,'phase',r.phase,'freeWiki',r.free_wiki,
     'session',r.session_id,'startedAt',(SELECT started_at FROM ink_product_engine.ink_sessions_v1 WHERE session_id=r.session_id),
@@ -355,7 +429,10 @@ function gameWitnessSql(f) {
     'pins',(SELECT count(*) FROM ink_product.free_wiki_pages_v1 WHERE room_id=r.id),
     'receipts',(SELECT count(*) FROM ink_product.match_receipts WHERE room_id=r.id),
     'consumedGrants',(SELECT count(*) FROM ink_product_engine.ink_grants_v1 WHERE session_id=r.session_id AND consumed_at IS NOT NULL),
-    'consumedGrantEvents',(SELECT coalesce(jsonb_agg(jsonb_build_object('consumedAt',g.consumed_at,'itemId',g.item_id)
+    'consumedGrantEvents',(SELECT coalesce(jsonb_agg(jsonb_build_object('consumedAt',g.consumed_at,'itemId',g.item_id,
+      'grantId',g.grant_id,'ownerParticipantId',g.owner_participant_id,'consumedReceiptId',g.consumed_receipt_id,
+      'automaticChild',EXISTS(SELECT FROM ink_product_engine.ink_s5_phase1_auto_v1 a
+        WHERE a.session_id=g.session_id AND a.virtual_grant=g.grant_id))
       ORDER BY g.consumed_at,g.item_id),'[]'::jsonb) FROM ink_product_engine.ink_grants_v1 g
       WHERE g.session_id=r.session_id AND g.consumed_at IS NOT NULL),
     'navigationWindows',(SELECT count(*) FROM ink_product_engine.ink_s5_navigation_windows_v1 WHERE session_id=r.session_id),
@@ -552,10 +629,11 @@ try {
   assert.equal(report.startupWitness.phase,'playing');assert.equal(report.startupWitness.freeWiki,true);
   assert.ok(report.startupWitness.members.every(member=>Number(member.progressVersion)===0));
   fixtureState.session=report.startupWitness.session;
-  fixtureState.safeNavigationPages=[...new Set([...fixtureState.loops.map(document=>document.page),
+  fixtureState.safeNavigationPages=[...new Set([...fixtureState.cached.map(document=>document.page),
     ...report.startupWitness.members.map(member=>String(member.page))])];
   assert.ok(fixtureState.safeNavigationPages.every(page=>fixtureState.documents.some(document=>document.page===page)));
   report.fixture.workloadSafeNavigationPages=fixtureState.safeNavigationPages;
+  await verifyLostLinkClosure(fixtureState);
   // Controlled HTTP STATE/concurrent collector timing has its own DB-clock
   // intervals and is excluded from the parent scraper's 900-second epoch.
   setPhase('controlled-overlap'); report.controlledOverlap={}; save();
@@ -597,9 +675,13 @@ try {
   report.mixedCoverage=report.mixedGameplay.coverage;
   report.mixedCoverageGaps=report.mixedGameplay.coverageGaps;
   report.mixedGameplayErrors=report.mixedGameplay.errors;
-  report.mixedCoverage.naturalItemsConsumed=Number(report.finalWitness.consumedGrants)-Number(report.afterOverlapWitness.consumedGrants);
-  const consumedInWindow=report.finalWitness.consumedGrantEvents.filter(event=>Date.parse(event.consumedAt)>=workloadEpochMs&&
+  report.mixedCoverage.naturalItemsConsumed=report.finalWitness.consumedGrantEvents.filter(event=>event.automaticChild===false).length-
+    report.afterOverlapWitness.consumedGrantEvents.filter(event=>event.automaticChild===false).length;
+  const allConsumedInWindow=report.finalWitness.consumedGrantEvents.filter(event=>Date.parse(event.consumedAt)>=workloadEpochMs&&
     Date.parse(event.consumedAt)<report.mixedGameplay.windowEndedAtEpochMs);
+  const consumedInWindow=allConsumedInWindow.filter(event=>event.automaticChild===false);
+  report.mixedCoverage.automaticChildGrantsConsumedInWindow=allConsumedInWindow.filter(event=>event.automaticChild===true).length;
+  report.mixedCoverage.allGrantsConsumedInWindow=allConsumedInWindow.length;
   report.mixedCoverage.naturalItemsConsumedInWindow=consumedInWindow.length;
   report.mixedGameplay.itemConsumptionByMinute=Array.from({length:15},(_,minute)=>{
     const events=consumedInWindow.filter(event=>Math.floor((Date.parse(event.consumedAt)-workloadEpochMs)/60000)===minute);
@@ -613,8 +695,10 @@ try {
   report.coverageChecks={
     actual900Seconds:report.observedWorkloadMs>=MIXED_DURATION_MS,
     fourActorsMoved:report.mixedCoverage.allActorsMoved,
+    fourActorsMovedEachMinute:report.mixedCoverage.allActorsMovedEachMinute,
     acceptedItemCommands:report.mixedCoverage.totalAcceptedItemCommands>0,
     naturalItemsConsumed:report.mixedCoverage.naturalItemsConsumedInWindow>0,
+    naturalItemsConsumedEachMinute:report.mixedCoverage.minutesWithItemConsumption.length===15,
     allPlannedKionAcknowledgedAndDelivered:report.mixedGameplay.kionAttempts===30&&report.mixedCoverage.allKionAcceptedAndDelivered,
     controlledPhaseCompleted:report.controlledOverlap.status==='completed',
     validFourStateComparisonPairs:Number(overlap.validFourStatePairs)>=3,
@@ -626,7 +710,7 @@ try {
   };
   // The fast no-text collector can finish before the unchanged STATE begins.
   // Its measured non-overlap is a comparator result, not proof of interference.
-  const requiredCoverage=['actual900Seconds','fourActorsMoved','acceptedItemCommands','naturalItemsConsumed',
+  const requiredCoverage=['actual900Seconds','fourActorsMoved','fourActorsMovedEachMinute','acceptedItemCommands','naturalItemsConsumed','naturalItemsConsumedEachMinute',
     'allPlannedKionAcknowledgedAndDelivered','controlledPhaseCompleted','validFourStateComparisonPairs',
     'maintenanceMinuteExecutionObserved','maintenanceDailyGateObserved','maintenanceCronStartupObserved',
     ...(includePgssText?['actualOverlapDemonstrated']:[])];
