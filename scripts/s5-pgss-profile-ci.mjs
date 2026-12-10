@@ -72,7 +72,9 @@ const save = () => fs.writeFileSync(path.join(directory, 'report.json'), JSON.st
 const children = new Set();
 let budgetExpired = false, guarded = false, databaseUser = 'postgres', cgroupPath, sampling = false, collectorTask;
 let childReport, originalFingerprint, originalSources, restContainer, realtimeContainer;
-let observerTrack = 'top';
+// The initial role-discovery connection uses postgres, which is not necessarily a
+// superuser in the pinned Supabase image. Add the SUSET option only after discovery.
+let observerTrack = null;
 const budget = setTimeout(() => {
   budgetExpired = true; report.errors.push('1000-second wrapper budget exhausted'); report.status = 'budget_exceeded'; save();
   for (const child of children) terminate(child, 'SIGTERM');
@@ -109,7 +111,7 @@ function command(file, args, { input, timeoutMs = 20_000, allowFailure = false, 
 const docker = async (args, options) => (await command('docker', args, options)).stdout;
 const inspect = async name => JSON.parse(await docker(['inspect', name, '--format', '{{json .}}']));
 const psqlArgs = () => ['exec', '-i', '--user', 'postgres', '--env',
-  `PGOPTIONS=-c app.s5_resource_profile=local-only -c app.s5_pgss_profile=local-only -c pg_stat_statements.track=${observerTrack} -c plpgsql.check_asserts=on -c statement_timeout=8s -c lock_timeout=8s -c idle_in_transaction_session_timeout=15s`,
+  `PGOPTIONS=-c app.s5_resource_profile=local-only -c app.s5_pgss_profile=local-only${observerTrack === null ? '' : ' -c pg_stat_statements.track=' + observerTrack} -c plpgsql.check_asserts=on -c statement_timeout=8s -c lock_timeout=8s -c idle_in_transaction_session_timeout=15s`,
   container, 'psql', '-Xw', '-h', '/var/run/postgresql', '-p', '5432', '-U', databaseUser, '-d', 'postgres', '-v', 'ON_ERROR_STOP=1', '-qAt', '-f', '-'];
 const sql = async (statement, options = {}) => docker(psqlArgs(), { input: statement, timeoutMs: options.timeoutMs ?? 30_000, maxOutput: 8_000_000 });
 const json = async statement => JSON.parse(await sql(statement));
@@ -450,6 +452,10 @@ try {
     report.containerBefore = safeContainer(info);
     const superusers = await json("SELECT jsonb_agg(rolname ORDER BY rolname) FROM pg_roles WHERE rolsuper AND rolname IN('postgres','supabase_admin');");
     assert.ok(superusers?.length); databaseUser = superusers.includes('postgres') ? 'postgres' : 'supabase_admin';
+    observerTrack = 'top';
+    report.observerIdentity = await json("SELECT jsonb_build_object('sessionUser',session_user,'currentUser',current_user,'superuser',(SELECT rolsuper FROM pg_roles WHERE rolname=session_user),'track',current_setting('pg_stat_statements.track'));");
+    assert.equal(report.observerIdentity.sessionUser, databaseUser); assert.equal(report.observerIdentity.currentUser, databaseUser);
+    assert.equal(report.observerIdentity.superuser, true); assert.equal(report.observerIdentity.track, 'top');
     await sql("DO $guard$ BEGIN ASSERT current_setting('app.s5_resource_profile',true)='local-only'; ASSERT current_database()='postgres' AND session_user=" + q(databaseUser) + " AND inet_server_addr() IS NULL; END $guard$;");
     assert.equal(await sql('SELECT count(*) FROM ink_product.rooms;'), '0', 'Fresh DB with no rooms required');
     report.migrations = await json('SELECT jsonb_agg(version ORDER BY version) FROM supabase_migrations.schema_migrations;');
