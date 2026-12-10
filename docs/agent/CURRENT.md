@@ -7,6 +7,7 @@
 - **실제 HTTP:** 원본 public action을 호출하는 제한된 임시 invoker observer로 룰렛12회와200ms 뒤 일반 이동2회를 기록한다. 모든 결과를 보존하고 재추첨하지 않는다. RPC trace/PID/함수 통계/실제 blocker를 연결한다. HTTP의 profile on/off는 두 모드 모두 track_functions=all이므로 snapshot 부가 비용 비교다.
 - **보존:** 함수 통계의 rollback 계수는 실제 DB canary로 확인한다. 원본 함수 SHA·owner·ACL·관계 메타데이터·완전한 행 지문·공개 의존 데이터·역할 설정을 확인한다. 임시 객체는 제거한다. 원본 제품 함수나 migration 변경은 없다.
 - **실행 범위:** 새 push 전용 CI는 이 진단 브랜치에만 연결한다. Vercel preview도 비활성화했다. main·운영 DB·Edge·요금제 변경은0이다. 첫 계측 후 가장 큰 반복 계산을 근거로 좁은 후보를 선택한다.
+- **첫 CI 준비 실패:** [run48482566416](https://github.com/Yu-HsH/wiki/actions/runs/48482566416), source `72483a23879c11cddffc7b6e51e585199157f61b`, tree `63ae2e19dd9cdb318a5c9493b841c63d9ad5fb50`는 새 DB에 `cron.job`이 없는데 직접 조회한 계측 guard 오류로 초기 단계에서 멈췄다. 함수 계측·HTTP 표본0이며 성능 표본에 포함하지 않는다. 기존 다른 진단과 같이 테이블 존재를 먼저 확인하도록 보정하고 실제 두 자동 효과 응답 검증을 추가했다. 항상 실행되는 스택 정리는 성공했다.
 
 ---
 

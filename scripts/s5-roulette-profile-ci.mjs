@@ -312,6 +312,7 @@ async function directTrial(receipt,profileEnabled,index){
     if(profileEnabled)sample.functions=functionStatsDelta(sample.before,sample.after);
     await c.exec('ROLLBACK;');sample.rolledBack=true;
     assert.equal(sample.result.code,'ROULETTE_RESOLVED');assert.equal(sample.result.ok,true);
+    assert.equal(sample.result.success,true);assert.equal(sample.result.automaticChildren?.length,2,'Declared two-child cohort must actually execute');
   }catch(e){sample.error=cleanError(e);if(!c.closed&&!c.pending)await c.exec('ROLLBACK;').catch(()=>{});throw e;}
   finally{sample.finishedAtLocal=new Date().toISOString();save();}
 }
@@ -366,8 +367,10 @@ try{
     assert.equal(await sqlAsync('SELECT count(*) FROM ink_product.rooms;'),'0');assert.equal(await sqlAsync('SHOW server_version;'),'17.6');
     report.migrations=await jsonAsync('SELECT jsonb_agg(version ORDER BY version) FROM supabase_migrations.schema_migrations;');
     assert.equal(report.migrations.length,77);assert.equal(report.migrations.at(-1),'20261201094219');
-    report.cron=await jsonAsync(`SELECT jsonb_build_object('jobs',(SELECT coalesce(jsonb_agg(jobname),'[]'::jsonb) FROM cron.job),
-      'enabledMaintenance',(SELECT coalesce(jsonb_agg(job),'[]'::jsonb) FROM ink_product.maintenance_jobs_v1 WHERE enabled));`);
+    const cronTablePresent=(await sqlAsync("SELECT to_regclass('cron.job') IS NOT NULL;"))==='t';
+    report.cron={cronTablePresent,
+      jobs:cronTablePresent?await jsonAsync("SELECT coalesce(jsonb_agg(jobname),'[]'::jsonb) FROM cron.job;"):[],
+      enabledMaintenance:await jsonAsync("SELECT coalesce(jsonb_agg(job),'[]'::jsonb) FROM ink_product.maintenance_jobs_v1 WHERE enabled;")};
     assert.deepEqual(report.cron.jobs,[]);assert.deepEqual(report.cron.enabledMaintenance,[]);
     originalCatalog=report.originalCatalog=await jsonAsync(catalogSql);
     originalSettings=report.originalSettings=await jsonAsync(settingsSql);
