@@ -317,12 +317,14 @@ export async function runPgssOverlapProbe({ report, fixture, Connection, sqlAsyn
       END $absent$;
       CREATE FUNCTION public.${probeName}(p_room uuid,p_session uuid,p_binding jsonb)
       RETURNS jsonb LANGUAGE plpgsql VOLATILE SECURITY INVOKER SET search_path='' AS $state_timer$${stateTimerSource}$state_timer$;
-      REVOKE ALL ON FUNCTION ${probeSignature} FROM PUBLIC,anon,authenticated,service_role;
+      -- Supabase default privileges may explicitly grant postgres EXECUTE on
+      -- a function created by supabase_admin. Restrict this owned timer only.
+      REVOKE ALL ON FUNCTION ${probeSignature} FROM PUBLIC,anon,authenticated,service_role,postgres;
       GRANT EXECUTE ON FUNCTION ${probeSignature} TO authenticated;
       COMMENT ON FUNCTION ${probeSignature} IS ${q(ownershipTag)};
       CREATE FUNCTION pg_temp.${timerName}() RETURNS jsonb LANGUAGE plpgsql VOLATILE SECURITY INVOKER
       SET search_path='' AS $collector_timer$${collectorTimerSource}$collector_timer$;
-      REVOKE ALL ON FUNCTION ${timerSignature} FROM PUBLIC,anon,authenticated,service_role;
+      REVOKE ALL ON FUNCTION ${timerSignature} FROM PUBLIC,anon,authenticated,service_role,postgres;
       COMMENT ON FUNCTION ${timerSignature} IS ${q(ownershipTag)};
       NOTIFY pgrst,'reload schema';
       SELECT jsonb_build_object('public',(SELECT jsonb_build_object('oid',p.oid::text,
