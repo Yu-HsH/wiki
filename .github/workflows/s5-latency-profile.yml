@@ -1,0 +1,120 @@
+name: S5 DB77 latency diagnosis
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/s5-latency-profile.yml'
+      - 'scripts/s5-latency-*'
+      - 'scripts/s5-link-dom-profile.mjs'
+      - 'scripts/s5-first-entry-profile-ci.mjs'
+      - 'server-proposals/s5-link-index-state-20261210/**'
+      - 'components/group-items-jungle/GroupItemsJungle.jsx'
+      - 'supabase/migrations/20261129150457_duel_v4_rematch_target_reset.sql'
+      - 'supabase/migrations/20261201094219_s5_phase2_presence_and_state_pressure_v1.sql'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  browser:
+    name: Browser document-link traversal comparison
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install locked dependencies and Chromium
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+      - name: Measure original component and current product source
+        run: node scripts/s5-link-dom-profile.mjs
+      - name: Upload browser evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: s5-link-dom-profile
+          path: test-results/latency/**
+          if-no-files-found: warn
+          retention-days: 14
+  profile:
+    name: Local DB77 baseline and link-index candidate comparison
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      CI: 'true'
+      SUPABASE_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Check diagnostic syntax
+        run: node --check scripts/s5-latency-profile-ci.mjs
+      - name: Start disposable Supabase and apply the 77 historical migrations
+        run: npx --no-install supabase start --yes --exclude vector
+      - name: Open admission for local synthetic accounts
+        run: |
+          docker exec -i --user postgres supabase_db_wiki-packet13-r2-clean158 \
+            psql -Xw -U postgres -d postgres -v pr63_ci_database=postgres \
+            < scripts/open-pr63-ci-admission.psql
+      - name: Compare DB77 and local link-index candidate with exact response checks
+        run: node scripts/s5-latency-profile-ci.mjs --local-only --link-index-ab
+      - name: Upload measurement evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: s5-db77-link-index-ab
+          path: test-results/s5-latency-profile-ab/**
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Remove disposable stack
+        if: always()
+        run: npx --no-install supabase stop --no-backup || true
+  first-entry:
+    name: Four-player first free-wiki entry and document preparation
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      CI: 'true'
+      SUPABASE_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Check first-entry diagnostic syntax
+        run: node --check scripts/s5-first-entry-profile-ci.mjs
+      - name: Start fresh disposable DB77 for first entry
+        run: npx --no-install supabase start --yes --exclude vector
+      - name: Open admission for local synthetic accounts
+        run: |
+          docker exec -i --user postgres supabase_db_wiki-packet13-r2-clean158 \
+            psql -Xw -U postgres -d postgres -v pr63_ci_database=postgres \
+            < scripts/open-pr63-ci-admission.psql
+      - name: Measure actual scheduled start and first per-client request chain
+        run: node scripts/s5-first-entry-profile-ci.mjs --local-only
+      - name: Upload first-entry evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: s5-db77-first-entry-profile
+          path: test-results/s5-latency-profile-first-entry/**
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Remove first-entry disposable stack
+        if: always()
+        run: npx --no-install supabase stop --no-backup || true

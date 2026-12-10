@@ -1,0 +1,69 @@
+{
+  "scope": "DB77 source metadata for local-only proposal; captured read-only, no gameplay call.",
+  "query": "SELECT jsonb_build_object('observed_at_utc',clock_timestamp(),'definitions',jsonb_agg(jsonb_build_object(\n  'function',p.oid::regprocedure::text,'prosrc',p.prosrc,'definition',pg_get_functiondef(p.oid),\n  'prosrc_md5',md5(p.prosrc),'definition_sha256',encode(sha256(convert_to(pg_get_functiondef(p.oid),'UTF8')),'hex'),\n  'owner',pg_get_userbyid(p.proowner),'acl',p.proacl,'security_definer',p.prosecdef,\n  'settings',p.proconfig,'volatility',p.provolatile,'parallel',p.proparallel,'strict',p.proisstrict,\n  'cost',p.procost,'rows',p.prorows) ORDER BY p.oid::regprocedure::text)) AS metadata\nFROM pg_proc p WHERE p.oid=ANY(ARRAY[\n 'ink_product_engine.ink_s5_navigation_state_v1(uuid,ink_product_engine.ink_members_v1,timestamp with time zone)'::regprocedure,\n 'ink_product_engine.ink_s4_censored_v1(uuid,ink_product_engine.ink_members_v1,text,timestamp with time zone)'::regprocedure,\n 'ink_product_engine.ink_s5_trap_sealed_v1(uuid,ink_product_engine.ink_members_v1,text,timestamp with time zone)'::regprocedure]);",
+  "metadata": {
+    "definitions": [
+      {
+        "acl": [
+          "ink_product_owner=X/ink_product_owner"
+        ],
+        "cost": 100,
+        "rows": 0,
+        "owner": "ink_product_owner",
+        "prosrc": "\r\n  SELECT EXISTS (\r\n    SELECT 1 FROM ink_product_engine.ink_s4_effects_v1 e\r\n    WHERE ink_product_engine.ink_s4_fixture_id_v1(p_session)\r\n      AND e.session_id=p_session AND (p_member).session_id=p_session\r\n      AND e.participant_id=(p_member).participant_id AND e.owner_epoch=(p_member).owner_epoch AND e.kind='censor'\r\n      AND e.progress_version=(p_member).progress_version AND e.page_id=(p_member).current_page_id\r\n      AND e.revision_id=(p_member).current_revision_id\r\n      AND e.starts_at<=p_at AND p_at<e.expires_at AND (e.closed_at IS NULL OR p_at<e.closed_at)\r\n      AND CASE WHEN p_at<(e.payload->>'phase2At')::timestamptz OR e.payload->>'phase2At' IS NULL\r\n        THEN (e.payload->'phase1') ? p_destination ELSE (e.payload->'phase2') ? p_destination END\r\n  )\r\n",
+        "strict": false,
+        "function": "ink_product_engine.ink_s4_censored_v1(uuid,ink_product_engine.ink_members_v1,text,timestamp with time zone)",
+        "parallel": "u",
+        "settings": [
+          "search_path=\"\""
+        ],
+        "definition": "CREATE OR REPLACE FUNCTION ink_product_engine.ink_s4_censored_v1(p_session uuid, p_member ink_product_engine.ink_members_v1, p_destination text, p_at timestamp with time zone)\n RETURNS boolean\n LANGUAGE sql\n STABLE\n SET search_path TO ''\nAS $function$\r\n  SELECT EXISTS (\r\n    SELECT 1 FROM ink_product_engine.ink_s4_effects_v1 e\r\n    WHERE ink_product_engine.ink_s4_fixture_id_v1(p_session)\r\n      AND e.session_id=p_session AND (p_member).session_id=p_session\r\n      AND e.participant_id=(p_member).participant_id AND e.owner_epoch=(p_member).owner_epoch AND e.kind='censor'\r\n      AND e.progress_version=(p_member).progress_version AND e.page_id=(p_member).current_page_id\r\n      AND e.revision_id=(p_member).current_revision_id\r\n      AND e.starts_at<=p_at AND p_at<e.expires_at AND (e.closed_at IS NULL OR p_at<e.closed_at)\r\n      AND CASE WHEN p_at<(e.payload->>'phase2At')::timestamptz OR e.payload->>'phase2At' IS NULL\r\n        THEN (e.payload->'phase1') ? p_destination ELSE (e.payload->'phase2') ? p_destination END\r\n  )\r\n$function$\n",
+        "prosrc_md5": "6f1038792d1eccd6ef6af7bda6702393",
+        "volatility": "s",
+        "security_definer": false,
+        "definition_sha256": "006d8a4acd4169fd51a65f5e945a0129b71704b2793efca1696c60b39e566f0e"
+      },
+      {
+        "acl": [
+          "ink_product_owner=X/ink_product_owner"
+        ],
+        "cost": 100,
+        "rows": 0,
+        "owner": "ink_product_owner",
+        "prosrc": "\nDECLARE\n  v_snapshot ink_product.wiki_snapshots;\n  v_window ink_product_engine.ink_s5_navigation_windows_v1;\n  v_hash text;\n  v_search jsonb;\n  v_links jsonb;\nBEGIN\n  IF p_member.session_id=p_session AND p_member.player_status='playing' AND p_member.user_id=ink_product.request_actor_v1() THEN\n    v_snapshot := ink_product.course_document(p_session,p_member.current_page_id);\n    IF v_snapshot.revision_id=p_member.current_revision_id THEN\n      FOR v_window IN\n        SELECT DISTINCT ON (kind) * FROM ink_product_engine.ink_s5_navigation_windows_v1 w\n        WHERE w.session_id=p_session AND w.participant_id=p_member.participant_id\n          AND w.owner_epoch=p_member.owner_epoch AND w.snapshot_id=v_snapshot.id\n          AND w.progress_version=p_member.progress_version AND w.starts_at<=p_at AND p_at<w.expires_at\n        ORDER BY kind,starts_at DESC,window_id DESC\n      LOOP\n        IF v_window.kind='search' THEN\n          SELECT document_hash INTO STRICT v_hash FROM ink_product_engine.ink_s5_search_documents_v1\n            WHERE snapshot_id=v_snapshot.id;\n          v_search := jsonb_build_object('windowId',v_window.window_id,'tier',v_window.tier,\n            'snapshotId',v_snapshot.id,'progressVersion',v_window.progress_version::text,'documentHash',v_hash,\n            'expiresAt',v_window.expires_at,'remainingSuccesses',v_window.success_limit-v_window.used_successes,\n            'lastResult',CASE WHEN v_window.used_successes>0 THEN jsonb_build_object(\n              'availableAt',v_window.available_at,'query',v_window.last_query,\n              'count',CASE WHEN p_at>=v_window.available_at THEN v_window.last_count END) END);\n        ELSE\n          SELECT jsonb_build_object('windowId',v_window.window_id,'tier',v_window.tier,\n            'snapshotId',v_snapshot.id,'progressVersion',v_window.progress_version::text,'expiresAt',v_window.expires_at,\n            'entries',coalesce(jsonb_agg(jsonb_build_object('pageId',l.page_id,'title',l.canonical_title,\n              'blocked',ink_product_engine.ink_s4_censored_v1(p_session,p_member,l.page_id,p_at)\n                OR ink_product_engine.ink_s5_trap_sealed_v1(p_session,p_member,l.page_id,p_at),\n              'section',CASE WHEN v_window.tier='enhanced' THEN coalesce(i.link_sections->>l.page_id,'기타') END)\n              ORDER BY l.canonical_title COLLATE pg_catalog.\"C\",l.page_id),'[]'::jsonb))\n          INTO v_links FROM ink_product.s5_document_links_v1((select id from ink_product.rooms where session_id=p_session),v_snapshot.id) l LEFT JOIN ink_product_engine.ink_s5_search_documents_v1 i USING(snapshot_id)\n          WHERE l.snapshot_id=v_snapshot.id AND NOT (l.page_id=ANY(v_window.hidden_page_ids))\n            AND l.page_id IN (SELECT ink_product.course_exits(p_session,v_snapshot.page_id,v_snapshot.revision_id));\n        END IF;\n      END LOOP;\n    END IF;\n  END IF;\n  RETURN jsonb_build_object('search',v_search,'linkIndex',v_links);\nEND;\n",
+        "strict": false,
+        "function": "ink_product_engine.ink_s5_navigation_state_v1(uuid,ink_product_engine.ink_members_v1,timestamp with time zone)",
+        "parallel": "u",
+        "settings": [
+          "search_path=\"\""
+        ],
+        "definition": "CREATE OR REPLACE FUNCTION ink_product_engine.ink_s5_navigation_state_v1(p_session uuid, p_member ink_product_engine.ink_members_v1, p_at timestamp with time zone)\n RETURNS jsonb\n LANGUAGE plpgsql\n STABLE\n SET search_path TO ''\nAS $function$\nDECLARE\n  v_snapshot ink_product.wiki_snapshots;\n  v_window ink_product_engine.ink_s5_navigation_windows_v1;\n  v_hash text;\n  v_search jsonb;\n  v_links jsonb;\nBEGIN\n  IF p_member.session_id=p_session AND p_member.player_status='playing' AND p_member.user_id=ink_product.request_actor_v1() THEN\n    v_snapshot := ink_product.course_document(p_session,p_member.current_page_id);\n    IF v_snapshot.revision_id=p_member.current_revision_id THEN\n      FOR v_window IN\n        SELECT DISTINCT ON (kind) * FROM ink_product_engine.ink_s5_navigation_windows_v1 w\n        WHERE w.session_id=p_session AND w.participant_id=p_member.participant_id\n          AND w.owner_epoch=p_member.owner_epoch AND w.snapshot_id=v_snapshot.id\n          AND w.progress_version=p_member.progress_version AND w.starts_at<=p_at AND p_at<w.expires_at\n        ORDER BY kind,starts_at DESC,window_id DESC\n      LOOP\n        IF v_window.kind='search' THEN\n          SELECT document_hash INTO STRICT v_hash FROM ink_product_engine.ink_s5_search_documents_v1\n            WHERE snapshot_id=v_snapshot.id;\n          v_search := jsonb_build_object('windowId',v_window.window_id,'tier',v_window.tier,\n            'snapshotId',v_snapshot.id,'progressVersion',v_window.progress_version::text,'documentHash',v_hash,\n            'expiresAt',v_window.expires_at,'remainingSuccesses',v_window.success_limit-v_window.used_successes,\n            'lastResult',CASE WHEN v_window.used_successes>0 THEN jsonb_build_object(\n              'availableAt',v_window.available_at,'query',v_window.last_query,\n              'count',CASE WHEN p_at>=v_window.available_at THEN v_window.last_count END) END);\n        ELSE\n          SELECT jsonb_build_object('windowId',v_window.window_id,'tier',v_window.tier,\n            'snapshotId',v_snapshot.id,'progressVersion',v_window.progress_version::text,'expiresAt',v_window.expires_at,\n            'entries',coalesce(jsonb_agg(jsonb_build_object('pageId',l.page_id,'title',l.canonical_title,\n              'blocked',ink_product_engine.ink_s4_censored_v1(p_session,p_member,l.page_id,p_at)\n                OR ink_product_engine.ink_s5_trap_sealed_v1(p_session,p_member,l.page_id,p_at),\n              'section',CASE WHEN v_window.tier='enhanced' THEN coalesce(i.link_sections->>l.page_id,'기타') END)\n              ORDER BY l.canonical_title COLLATE pg_catalog.\"C\",l.page_id),'[]'::jsonb))\n          INTO v_links FROM ink_product.s5_document_links_v1((select id from ink_product.rooms where session_id=p_session),v_snapshot.id) l LEFT JOIN ink_product_engine.ink_s5_search_documents_v1 i USING(snapshot_id)\n          WHERE l.snapshot_id=v_snapshot.id AND NOT (l.page_id=ANY(v_window.hidden_page_ids))\n            AND l.page_id IN (SELECT ink_product.course_exits(p_session,v_snapshot.page_id,v_snapshot.revision_id));\n        END IF;\n      END LOOP;\n    END IF;\n  END IF;\n  RETURN jsonb_build_object('search',v_search,'linkIndex',v_links);\nEND;\n$function$\n",
+        "prosrc_md5": "2d301fb2fe4bc0de224d55ce5c371ce6",
+        "volatility": "s",
+        "security_definer": false,
+        "definition_sha256": "5e784bfd1247b15d08bd384284f2289de968aa3a5e0d296292d6804de49d524c"
+      },
+      {
+        "acl": [
+          "ink_product_owner=X/ink_product_owner"
+        ],
+        "cost": 100,
+        "rows": 0,
+        "owner": "ink_product_owner",
+        "prosrc": "\r\n  SELECT EXISTS (\r\n    SELECT FROM ink_product_engine.ink_s4_effects_v1 e\r\n    WHERE ink_product_engine.ink_s5_enabled_v1(p_session)\r\n      AND e.session_id=p_session AND (p_member).session_id=p_session\r\n      AND e.participant_id=(p_member).participant_id AND e.owner_epoch=(p_member).owner_epoch\r\n      AND (p_member).player_status='playing' AND e.kind='trap_seal' AND e.closed_at IS NULL AND e.starts_at<=p_at\r\n      AND (e.progress_version,e.page_id,e.revision_id)=\r\n        ((p_member).progress_version,(p_member).current_page_id,(p_member).current_revision_id)\r\n      AND e.payload->>'destinationPageId'=p_destination\r\n  )\r\n",
+        "strict": false,
+        "function": "ink_product_engine.ink_s5_trap_sealed_v1(uuid,ink_product_engine.ink_members_v1,text,timestamp with time zone)",
+        "parallel": "u",
+        "settings": [
+          "search_path=\"\""
+        ],
+        "definition": "CREATE OR REPLACE FUNCTION ink_product_engine.ink_s5_trap_sealed_v1(p_session uuid, p_member ink_product_engine.ink_members_v1, p_destination text, p_at timestamp with time zone)\n RETURNS boolean\n LANGUAGE sql\n STABLE\n SET search_path TO ''\nAS $function$\r\n  SELECT EXISTS (\r\n    SELECT FROM ink_product_engine.ink_s4_effects_v1 e\r\n    WHERE ink_product_engine.ink_s5_enabled_v1(p_session)\r\n      AND e.session_id=p_session AND (p_member).session_id=p_session\r\n      AND e.participant_id=(p_member).participant_id AND e.owner_epoch=(p_member).owner_epoch\r\n      AND (p_member).player_status='playing' AND e.kind='trap_seal' AND e.closed_at IS NULL AND e.starts_at<=p_at\r\n      AND (e.progress_version,e.page_id,e.revision_id)=\r\n        ((p_member).progress_version,(p_member).current_page_id,(p_member).current_revision_id)\r\n      AND e.payload->>'destinationPageId'=p_destination\r\n  )\r\n$function$\n",
+        "prosrc_md5": "4db90d2a64eb2c6eb7cc97368194dfe2",
+        "volatility": "s",
+        "security_definer": false,
+        "definition_sha256": "dc9e4ac561386bc91926f4de9bab3e26179c16e8203b76c48bfc1810a94c70f3"
+      }
+    ],
+    "observed_at_utc": "2026-12-09T15:40:31.379185+00:00"
+  }
+}

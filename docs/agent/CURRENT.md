@@ -1,3 +1,106 @@
+# 현재 상태 — 강화 룰렛 5.48초 지연·동시 행동 잠금 대기 관측 (2026-12-10)
+
+갱신: **2026-12-10 KST**. 측정 기준 커밋은 `0be51c02d513872e5d519745cef5263e1567a3c7`, 실제 CI checkout은 `47494dadd0bbda9a4bec8415d8103c030423618b`, 공통 tree는 `252d22ad3bbd1465bddcd9b254551cde5af95abe`다. [run 48466330353](https://github.com/Yu-HsH/wiki/actions/runs/48466330353)의 두 900초 실행과 독립 감사를 완료했다. 이 절 아래의 이전 ‘진행 중/미실행’은 당시 기록이다. 이 갱신은 결과 문서만 바꾸며 새로운 코드 검증 성공을 뜻하지 않는다.
+
+- **실제 수초 지연 [산출물]:** no-text 조건의 12:54:34.374–39.853 KST 강화 룰렛이 **5,478.472ms** 걸렸다. 같은 구간의 일반 이동 두 건은 **4,870.808ms / MOVED**와 **4,474.521ms / STALE_DOCUMENT**였다. 8초 timeout 0을 지연 없음으로 해석하지 않는다. 원본 `s5-db77-pgss-mixed-large-no-text.zip` 내부 mixed report, 독립 `roulette-lock-episode.json`에 시간·결과가 남아 있다.
+- **잠금과 범위 [산출물/추론 구분]:** 5회 연속 DB 표본에 PID 1410 실행, 1412 transactionid 대기→1410, 1413 tuple 대기→1412가 남았다. 같은 구간의 신호 version/changedAt이 유지되다 요청 종료 뒤 갱신됐다. 정확한 PID↔RPC ID는 미수집이므로 룰렛과 잠금 사슬의 대응은 시간·코드 추론이다. 동일 구간 STATE 4건 최대23.350ms, room 4건 최대20.922ms로, 서버 전체 HTTP 정지로 일반화하지 않는다.
+- **코드에서 좁힌 경로 [코드, 내부 시간 미측정]:** public action이 room과 member를 잠그고 공통 dispatch가 session을 잠근 상태에서 강화 룰렛의 후보 실행·rollback 검사가 이어진다. 보존된 자동 효과는 censor와 lost_link 2개다. 4인·phase2 경로의 소스 계산은 후보 (18+15)×검증/적용2=66회와 선택 효과4회, auto_execute 총70회다. 이는 프로파일러 카운터가 아니다. trap 전체 토큰 목록 반복 생성, lost_link 출구별 목적지 검사, link_index 전체 JSON 생성, 전후 checkpoint를 함수별 계측할 우선순위로 정했다. 잠금 제거·검증 삭제·운영 최적화는 하지 않았다.
+- **이번 사건의 자원 [독립 검산]:** 지연 내부에 들어가는 4.001초 cgroup 표본 구간은 memory426.94→436.18MiB, 상한 접촉/OOM/CPU quota throttle/메모리 PSI/physical read 증가0, physical write4KiB다. CPU 사용 누적4.139초(전체 DB 약1.035core), CPU PSI full9.372ms, IO PSI full0.078ms였다. 정확한 HTTP 경계의 적분이나 룰렛 단독 CPU로 표현하지 않는다. 지연 전후 7.999초 표본도 상한/메모리 회수/major fault 증가0이다. 주기 PGSS 수집·cron·Kion 요청의 사건 구간 겹침은0이다. Kion 동시 지연이나 호스트 전체 자원 부족 배제의 근거로 확대하지 않는다.
+- **실제 혼합 범위 [독립 검산]:** 본문 포함/생략 각900.000/900.001초, 관측 RPC8,872/9,206건, 일반 이동441/433건이며 네 사용자 모두 매분 이동했다. Kion은 조건별30/30회가 수락되고 각3명에게 실제 WS/화면 도달했다. STATE p95 84.445/88.535ms, action 최대361.882/5,478.472ms다. 두 조건의 자연 추첨이 다르고 enhanced roulette은 no-text에서만 사용되어 이 최대값 차이를 통계 본문 제거의 악화/개선 효과로 계산하지 않는다.
+- **남은 범위 실패 [숨기지 않음]:** 두 조건 모두 `completed_with_coverage_gaps`; 유일한 미충족 기준은 `naturalItemsConsumedEachMinute`다. 보유 아이템 실제 소비35/67회는6/11개 분에 있었고 no-text 자동 효과 grant2개는 별도다. 끝의8슬롯은 정정5+패링3 / 정정6+패링2로 채워졌다. 실제 사용 조건이 없는 정정 거절162/149회가 남았으며 이동/키온은 계속됐다. 자동 실행의 정정 시도는 약14초 주기로 짧은 디버프에 즉시 반응하는 사람보다 방어 아이템이 쌓이기 쉽다. 모든 인간 플레이에서 불가피한 정체로 주장하지 않고, 강제 지급/난수 재시도/기준 완화로 CI를 통과시키지 않았다.
+- **PGSS 사전 통제 구간 [독립 검산]:** 조건별12쌍·STATE96회. 본문 포함은 동시48/48회 실제 SQL 겹침, 수집기 중앙32.142ms, STATE baseline/concurrent10.7755/15.529ms, 짝별 중앙값 차이+2.72425ms다. 본문 생략은 수집기1.650ms로48회 모두 STATE 시작 전 종료, STATE10.4205/10.576ms, 짝별 차이+0.115ms다. 전체 사전 지정 쌍을 비교하고 겹친 표본만 골라 개선율로 계산하지 않는다. PGSS 비용은 확인했으나 이번5초 행동 지연 전체를 설명하지 못한다.
+- **유지보수 [독립 검산/한계]:** 조건별 실제 pg_cron minute15/15성공·daily3/3NOT_DUE, minute 전체 최대38.198/55.842ms. 모든 minute processed/rooms_processed=0이므로 실행 진입·조회 부하만 검증했으며 쌓인 방 정리나 일간 삭제 부하는 미검증이다. 원본 함수/소유자/catalog/schema 보존·임시 객체/cron 제거·스택 정리를 확인했다. 설정 원복 일부는 실행 중 assertion으로 확인했으나 원복 후 raw row는 보존되지 않은 한계를 유지한다.
+- **CI 전체 상태:** 이 head의 Frontend·S5 gate·DB77 latency·Realtime/adjacent-cache는 success, sustained는 skipped다. 구 PGSS 2×2 [run48466330350](https://github.com/Yu-HsH/wiki/actions/runs/48466330350/job/148879183359)의 no-text는54322 port 충돌로 준비 실패, 구 자원 비교 [run48466330384](https://github.com/Yu-HsH/wiki/actions/runs/48466330384/job/148879183251)의 small1024는 빈 stdin EPIPE로 준비 실패했다. 혼합 run은 위 자연 소비 범위 실패다. 전체 CI 통과나 운영 배포 준비 완료로 표시하지 않는다.
+- **증거·다음 단계:** 네 시도의 원본 ZIP8개와 digest, 독립 overlap/gameplay/maintenance/resources 감사, source 계약·계측기 회귀를 보존한다. 최종 text ZIP SHA256 `b7ec13df06e264d1d652cf9fdb7cc21007d3152f6a4e4f68bc9f858fb848589c`, no-text `887780c2846da154d3ec9317f21a6dbe4965d5a2fe3c3cd6111987e51253a151`. 다음은 같은 DB77·4인·870링크 강화 룰렛의 함수별 시간/호출 수와 RPC-PID 연결을 계측하고, 가장 큰 반복 계산 하나의 결과 동등성을 유지하는 수정 후보를 비교한다. 지금까지의 운영 STATE/room/Kion 8–10초 및 cron startup 지연 전부가 해결된 것은 아니다.
+- **적용 상태:** 진단 PR #90에 실험·결과만 반영했다. 이번 단계의 main·운영 DB·Edge·요금제 변경은0이다. 사용자 플레이 없이 격리 실험을 수행했으며, 다음 내부 계측도 자동화할 수 있다.
+
+---
+
+# 현재 상태 — 실제 SQL 겹침 확인·혼합 조작 보정 (2026-12-10)
+
+갱신: **2026-12-10 KST**. 부분 측정 코드 `6ff80b64d0244de90f8e8237f907b9ba9e96fe59`, 실제 CI checkout `8f75d42935b25c832ae10bb831da37ec2ae5578c`, tree `2c827243893ff96d68a813015f2e4f9dd3ca8a0c`. [run 48463129118](https://github.com/Yu-HsH/wiki/actions/runs/48463129118)의 두 900초 실행은 완료했지만 Kion 범위 부족으로 CI 실패다. 아래 과거의 ‘미실행’ 표시는 당시 기록이다.
+
+- **실제 겹침 [독립 검산]:** 두 조건 각각 12쌍·STATE 96회가 유효하다. 본문 포함은 동시 STATE 48/48회, 12라운드 모두 네 사용자의 SQL 구간이 겹쳤다. 수집기 SQL 중앙값 26.517ms; STATE baseline/concurrent 중앙값 7.142/10.494ms, 라운드별 paired 중앙값 차이 +1.66575ms다. false는 수집기 1.113ms, 실제 겹침 7/48회·3라운드, STATE 8.074/9.3645ms, paired 차이 +0.698ms다. 운영의 수초 지연 재현은 아니다. 겹친 요청만 선택한 통계가 아닌 미리 정한 전체 유효 쌍을 주 비교로 사용한다.
+- **부분 혼합 측정 [범위 부족]:** 두 조건 각 900.001초, 본문 포함/생략 RPC 6,033/5,954건, STATE 최대 151.074/543.988ms. HTTP/network/8초 요청/재가입 0이나 Kion은 UI 도구의 정확한 이름 선택 오류로 0/30회였다. 실제 아이템 소비 18/13회는 첫 2~3분에 몰렸고 모든 사용자의 연속 이동도 충족하지 못했다. 이를 15분 완전 혼합 성공으로 계산하지 않는다.
+- **정기 작업 [독립 검산]:** 두 조건 각각 실제 pg_cron minute 15/15 성공, daily 3/3 NOT_DUE. 실행 PID·서버 구간 일치, 누락/실패/시작 timeout 0. minute 전체 최대 35.884/41.083ms다. 계측 guard/settings를 포함한 pre-call 시간을 순수 startup으로 표현하지 않는다. 원본 함수·역할·스키마·설정 복원·스택 제거는 확인했다.
+- **도구 보정 [다음 실행]:** 실제 Kion trigger를 사용하고 selector 누락/숨김/disabled를 분리한다. 일시적인 아이템 오류 안내가 이동을 영구 차단하지 않도록 실제 readOnly/link 상태를 따른다. 두 인벤토리 슬롯을 번갈아 시도한다. 기존 6개 prepared HTML을 실제 캐시 6개 목적지까지 확장한 10개 문서로 바꾼다(public snapshots 10/pages 875 유지, links 5,220→8,700). 원본 후보 함수·실제 member의 읽기 전용 가상 frame·캐시 간선으로 non-goal 이동의 닫힌 집합을 검증한 뒤 lost_link와 enhanced roulette을 허용한다. 공급/시계/난수/제품 함수는 조작하지 않는다.
+- **범위 판정 강화:** 네 사용자의 매분 이동, 자동 효과용 가상 grant를 제외한 매분 실제 아이템 소비, Kion 30회와 세 수신자 WS/표시를 모두 확인한다. 자동 효과 grant는 별도 집계한다. 합법적인 아이템 조건 거부와 부족한 범위는 계속 기록하며 성공으로 덮지 않는다.
+- **이전 시도 보존:** 첫 run 48461365454는 계측 ACL 검사 전후의 준비 실패; run 48462309442의 text는 빈 stdin EPIPE 준비 실패다. 후자의 no-text는 900.001초 부분 실행으로 Kion 부족이다. 전자는 성능 표본에 넣지 않으며 각 원본 ZIP digest와 감사 JSON을 보존했다.
+- **적용 범위:** 진단 PR #90만 변경한다. main·운영 DB·Edge·요금제는 변경하지 않는다. 이 격리 실험에는 사용자 조작이 필요하지 않다. 새로운 10문서 후속 결과는 기존 6문서 부분 결과와 분리해 보고한다.
+
+---
+
+# 현재 상태 — 실제 겹침·15분 혼합 플레이 실험 구현 (2026-12-10)
+
+갱신: **2026-12-10 KST**. 사용자가 “실험단계를 해보자”라고 승인한 후속 격리 조사다. 첫 실행 기준은 `a28a30d2707e946c1dc621cf95ef0265f006e617`·tree `e6bf1775a4f8ab7be79fcf6566ccd27d474d3672`다. 아래 기존 2×2 완료 수치는 이전 측정이며 새 실험 성공을 뜻하지 않는다.
+
+- **첫 실행 실패와 수정 [산출물/코드]:** [run 48461365454](https://github.com/Yu-HsH/wiki/actions/runs/48461365454)의 두 조건은 512개 seed와 네 브라우저 경기 진입 후, 실제 겹침 측정 전에 임시 계측 함수의 ACL 검사에서 멈췄다. Supabase의 기본 함수 권한으로 postgres EXECUTE가 추가된 것이 원인이다. 실제 측정 라운드 0·900초 구간 미진입이며 게임 지연 재현으로 계산하지 않는다. 임시 객체 제거·원본 함수/역할/schema 보존·스택 제거와 두 ZIP digest를 확인했다. 임시 계측 함수에 대해서만 postgres 권한도 명시적으로 회수하고 동일 조건을 다시 실행한다. 원본 함수·기본 권한·역할은 변경하지 않는다.
+- **실행기 입력 연결 보정 [산출물/코드]:** `2e89db88423edc9a1bb7c15b5d583ae2287efda5`의 [run 48462309442](https://github.com/Yu-HsH/wiki/actions/runs/48462309442)에서 large-text는 첫 git 조회가 exit 0으로 종료한 뒤 빈 stdin write EPIPE가 발생해 준비 전 중단됐다. large-no-text는 이 기록 시점에 실행 중이다. wrapper와 mixed child에서 입력이 없는 명령은 stdin을 연결하지 않도록 고쳤으며, 실제 SQL 입력의 write 오류 검사는 유지한다. 두 함수의 실제 소스를 실행한 회귀에서 빠른 무입력 git 128회·입력 바이트 왕복 8회·비정상 종료 거부 2회가 통과했다. 이 검사는 DB/게임 결과를 대신하지 않는다. 실패를 보존하고 보정된 동일 하니스의 두 조건을 다시 실행한다.
+
+- **동시 실행 [코드, 아직 CI 미실행]:** 새 `s5-pgss-overlap-probe.mjs`가 기존 exporter 집계와 네 인증 사용자의 원본 STATE 호출을 교대 12쌍으로 비교한다. 수집기는 예열한 지속 SQL 연결을 사용하고, 임시 SECURITY INVOKER 계측 RPC가 원본 STATE를 그대로 호출한다. 같은 DB의 시작·종료 시각으로 실제 겹침을 계산하며 HTTP/SQL 시간은 분리한다. SQL sleep·원본 함수 교체·권한 우회는 없다. 큰 본문 조건에서 유효 겹침 부족은 coverage gap이다.
+- **혼합 플레이 [코드, 아직 CI 미실행]:** 별도 `s5-mixed-profile-ci.mjs`와 `s5-mixed-gameplay.mjs`가 실제 제품 빌드·네 독립 브라우저·원본 DB77·Realtime으로 900초를 관측한다. 일반 이동, 자연 지급된 사용 가능 아이템, UI 키온 30회와 다른 세 창의 실제 WebSocket/표시를 기록한다. 실제 consumed_at 분당 집계로 초반 한 번의 사용을 15분 연속 아이템 부하로 오해하지 않는다. 무작위 지급·시계·장애를 조작하지 않는다.
+- **정기 작업 [코드, 아직 CI 미실행]:** 보존한 운영 관측의 postgres 실행 역할·1분/5분 주기와 저장소 launch 명령의 limit 50을 사용한다. 가능하면 실제 pg_cron으로 원본 maintenance 함수를 실행하고, 불가능하면 합성 주기 실행임을 명시해 cron startup 검증으로 계산하지 않는다. 일간 작업은 관측 당시와 같은 NOT_DUE 상태이며 30일 보관 데이터 삭제 부하는 재현하지 않는다. 임시 작업·계측 객체는 소유권을 확인해 제거하고 설정을 복원한다.
+- **비교 조건 [코드]:** 기존 PGSS wrapper에 고정 `--mixed-workload` 옵션을 추가했다. 512개/16MiB 합성 SQL 이력, DB-only 512MiB·2 CPU·swap 0·운영 주요 GUC는 같고 기존 view/본문 생략 두 조건만 비교한다. 900초의 수집기 30회와 별도 사전 실제 겹침 구간을 구분한다. 기존 195초 2×2 경로는 유지한다.
+- **현재 검증 [실행/미실행 구분]:** 새 JS 문법, 순수 interval/아이템 조건 및 PGSS 생성기 검사와 diff 검사를 수행했다. 첫 CI의 DB/브라우저 준비는 실행됐지만 실제 겹침·900초·정기 작업 구간은 아직 완료되지 않았다. 오류·부족한 범위는 원본 산출물에 남기고 성공으로 바꾸지 않는다.
+- **적용 범위:** 진단 PR #90 조사 브랜치만 수정한다. 새 제품 코드·운영 DB·main·Edge·요금제 변경은 없다. 지금 단계는 자동화로 실행하므로 사용자 옆자리 플레이가 필요하지 않다. 운영 환경에서만 남는 원인은 이후 실제 관측과 구분한다.
+
+---
+
+# 현재 상태 — PGSS 2×2 비교 완료 (2026-12-10)
+
+갱신: **2026-12-10 KST**. 측정 코드 기준 `08700518fb099d556a369aff2463bfb7958cb9ca`, CI checkout `a340cf8eaa13ea19661fd2da5a423c3a5e8200bc`, 공통 tree `95dbfc488a07d53f29d1728808bf9b420a022734`. 진단 PR #90의 조사 브랜치이며, 아래 이전 섹션은 당시 이력이다.
+
+- **완료 범위 [산출물]:** [run 48454883140](https://github.com/Yu-HsH/wiki/actions/runs/48454883140)의 4개 cell 모두 완료. DB77·512MiB·실험용 2 CPU·swap 0·work_mem 2184kB, 512개 SQL 본문 64KiB/16MiB × 기존 view/false의 2×2다. 실제 본문 길이·SHA·512 distinct query ID·calls/rows 1과 seed 이후 reset/eviction 부재를 독립 검산했다.
+- **조회 자체 비용 [산출물]:** idle EXPLAIN 후속 7회 중앙값 small view/false = 1.279/0.909ms, large view/false = 41.690/0.905ms. large view만 8회 모두 root temp read/write 각각 2,076블록, 나머지 0. root와 Function Scan은 합산하지 않았다. 첫 호출은 따로 기록하며 cold-cache 결과가 아니다. 게임 구간의 수집기 7회 socket 중앙값은 3.454/2.193/46.632/2.470ms다.
+- **게임 결과와 핵심 한계 [산출물]:** 조건별 195.001초, 합계 HTTP 1,907건·STATE 1,007건·일반 이동 16건. HTTP/network/명시적 app false/8초 이상/Realtime 재가입 0. STATE p95는 52.505/50.432/52.520/67.106ms. **통계 수집 28회 전부 관측 HTTP 진행 구간과 겹침 0**이므로 게임 동시 처리 간섭 완화나 운영 8~10초 지연 해결로 해석하지 않는다.
+- **자원 [산출물]:** 구간 표본 memory.current 최대 293.520/298.477/325.656/320.379MiB, OOM·memory max-event·reclaim·CPU throttle 증가 0. 임시 블록 사용은 물리 디스크 병목의 증명이 아니다. DB만 cap한 환경이며 운영 Nano 전체 자원·오래된 통계·아이템/Kion/cron 장기 부하와 다르다.
+- **실패 보존 [산출물]:** 첫 [run 48454227261](https://github.com/Yu-HsH/wiki/actions/runs/48454227261)은 postgres role discovery 전에 SUSET 옵션을 넣은 wrapper 오류로 4개 모두 측정 전 실패했다. 알려진 로컬 superuser를 선택한 뒤 설정하도록 최소 수정한 재실행이다. 실패를 성능 표본에서 제외했다. EXPLAIN 64-bit Query Identifier의 JS Number 반올림은 rawOutput의 정확한 정수로 검산했고 시간/블록 수치는 일치했다.
+- **수정 후보 [공식 소스·실측]:** 운영에서 관측한 163바이트 SQL은 Supabase의 과거 exporter 설정과 일치한다. 두 숫자 집계의 소스만 pg_stat_statements(false)로 바꾸면 본문 조회를 제외할 수 있다. 관리형 exporter 설정의 고객 수정 API는 확인하지 못했으며, 운영 설정은 변경하지 않았다. 현재 운영 주기·통계 파일 크기는 미확인이다.
+- **다음 비교 [미실행]:** 통계 집계와 게임 요청을 같은 시점에 발행하고 실제 겹침을 검증하는 비교가 우선이다. 이후 장애 주입 없는 15분 4인 일반 이동·자연 아이템·Kion·동일 maintenance/cron 비교, 필요시 동일 조건 512/1024MiB를 비교한다. 이번 결과만으로 플랜 변경 효과를 확정하지 않는다.
+- **적용/기록:** main·운영 DB·Edge·요금제 변경 없음. 제품 파일 SHA `c8baa2396355a20e2709cd96b54c7a4d395a96b9bd2fb1939c44b7204afbc1ba` 유지. 원본 스키마·함수/소스 보존과 모든 격리 스택 제거 확인. 이 갱신은 문서만 변경하며 측정 코드는 위 기준 SHA다. 문서 기록으로 동일 실험을 반복하지 않는다. 별도 기존 장시간 회귀 job의 상태는 해당 run에서 확인하며, sustained SKIPPED를 성공으로 계산하지 않는다.
+
+---
+
+# 현재 상태 — 운영 지연 관측 후 PGSS 비교 구현 (2026-12-10)
+
+갱신: **2026-12-10 KST**. 비교 첫 실행 기준 `17dfa1031a7bd0f5589c420253911c16611541f4`, 진단 PR #90의 `investigate/s5-latency-db77-20261210` 브랜치다. 아래 이전 기록은 당시 상태이며, 운영 확인 기준은 `e16028f4fdf6ab328bd10c7b0c5484f618330054`다.
+
+- **자원 3조건 완료 [산출물]:** [run 48365827125](https://github.com/Yu-HsH/wiki/actions/runs/48365827125)의 작은캐시/1GiB·큰캐시/1GiB·큰캐시/512MiB가 모두 완료됐다. 각 실제4브라우저195초에서 오류·재연결·8초 요청·OOM0이었다. DB만2CPU·swap0 제한, 운영 cron/누적 PGSS/아이템 사용이 없는 조건이다. 이전 아래 ‘준비’ 표시는 이 완료 결과로 대체한다.
+- **운영 실제 관측 [산출물, 2026-12-10 09:46~10:09 KST]:** 네 사용자 POST2,100건에서 STATE최대10.468초·room8.791초·action8.977초·Kion7.551초. 동시간 프로젝트 statement timeout42건(STATE28/room12/action1/exporter1), cron 두 실행은 job startup timeout11.656/10.067초. 09:59~10:00에 이미 응답이 낮아졌으며, 10:01:54 폐창 보고 뒤 두 DB표본은 게임active/aborted0이었다. 폐창이 회복 원인이라는 인과는 주장하지 않는다.
+- **새 가설 [코드·관측]:** exporter의 pg_stat_statements view 집계가 IO/BuffileRead를 보였다. 공식 PostgreSQL17.6 구현의 query-text materialization 경로는 비용 후보지만 CPU·메모리·IO 중 최초 병목은 미확정이다. 운영 통계 파일 크기 조회는 connector 규칙으로 차단됐으며 미실행·우회없음이다.
+- **이번 비교 [코드, 첫 측정 전 실패 후 수정]:** `scripts/s5-pgss-profile-ci.mjs`와 `scripts/s5-pgss-profile-seed.mjs`는 DB77·512MiB·2CPU·swap0·work_mem2184kB에서 512개 합성 통계의 전체 SQL본문128B/32768B와 view/false 조회를2×2로 비교한다. reset은 폐기 로컬DB에서 seed전에1회. 실제distinctqueryid·본문bytes를검증하고 측정세션 track=none으로 관측자 이력증가를제외한다.
+- **첫 시도 [산출물]:** [run 48454227261](https://github.com/Yu-HsH/wiki/actions/runs/48454227261)의 네 조건 모두 초기 role discovery 연결에서 `pg_stat_statements.track` 설정 권한 오류로 중단됐다. seed·게임·성능 측정 전 실패로, 지연 재현으로 집계하지 않는다. 초기 연결에는 SUSET 옵션을 넣지 않고, 알려진 로컬 superuser를 선택한 다음 설정하고 실제 identity/track을 확인하도록 wrapper를 수정했다. 실패 산출물을 보존하고 동일 조건을 재실행한다.
+- **측정 계약 [코드]:** 초기 SQL8회는 EXPLAIN(ANALYZE,BUFFERS,TIMING OFF)로 첫target호출과후속7회분리. 기존195초4브라우저에는합성30초주기·단일비행7slot의원문/false집계를붙인다. row/text검증은setup,195초안에서는본문조회추가없음. 새하니스운영호스트/외부자격증명입력거부·원본함수/제품/스키마보존·실패증거/스택정리계약유지.
+- **판정 범위:** 운영 통계규모·실제scrape주기·8분이후아이템/Kion/cron장애와동일한재현은아니다. 임시I/O나측정timeout은관측결과로보존하며근본해결로표기하지않는다. CI 실행결과는 실제완료후기준SHA와run을추가한다.
+- **적용 상태:** 조사브랜치에서사용자가요청한격리비교만진행한다. main·운영DB·Edge·플랜변경은없고, 이브랜치Vercel자동배포는비활성이다.
+
+---
+
+# 현재 상태 — Realtime 재실행 완료와 캐시·메모리 비교 준비 (2026-12-10)
+
+갱신: **2026-12-10 KST**. 청정 Realtime 실행의 코드 기준은 진단 PR #90의 `f8531ef4cace1ebf4bbcd495f2cecead9eb242b1`, 운영 main 확인 기준은 `e16028f4fdf6ab328bd10c7b0c5484f618330054`다. 이 섹션 이후 과거 기록은 당시 상태다.
+
+- **프런트 제품 패치:** 실제 50ms draw 80회/3,000-link 비교에서 전수 순회 80회·링크 방문 240,000회→0. 검열·readOnly·문서 교체·효과 시각 등 9개 동작과 동일 활성 값 재수신이 통과했다. 제품 파일 SHA-256 `c8baa2396355a20e2709cd96b54c7a4d395a96b9bd2fb1939c44b7204afbc1ba`. [실제 소스 비교](https://github.com/Yu-HsH/wiki/actions/runs/48340134002/job/148431970744).
+- **DB SQL 후보 비교 성공:** [run 48345915928](https://github.com/Yu-HsH/wiki/actions/runs/48345915928), checkout merge `146431771d7eb0556bc6cd023966807642c3e36d`, tree `77b25e408d34007f0580fdbe6448d3260f6e6a47`. 91.862초/102 phase/errors 0. 1,500-link 고정 member/frame/p_at 교대 navigation 중앙값 159.016→11.3285ms(측정 각8회), censor/trap helper 각각 1,500→0회.
+- **전체 응답 비교:** 같은 A/B의 active HTTP STATE 1인 중앙값 169.514→34.337ms(각3회), 동시4개 314.769→48.333ms(각8표본). 전체 HTTP는 baseline→candidate 고정 순서/새 window·공급 이력이며, 입력을 완전히 고정한 비교는 별도 paired navigation이다. 4인 장시간 플레이나 운영 8초 timeout 해결로 해석하지 않는다.
+- **후보 의미/원복:** 54개 JSON 전체 동등성, 50/1500-link 각각9쌍 JSON 일치, direct+paired 180개 함수 counter 차분, owner/ACL/search_path 등 metadata 보존, fixture 3테이블 내용복원, 원본함수/설정복원·temp alias0 통과. 후보 정의 SHA `2d9d5f0ce2c9a9153b125ada48f18ce0fb0d90cc4e31f9bc320647b2af6af6cb`. 최초 run의 검증 CASE 문법 오류는 괄호 한 곳만 고쳤으며 제품 후보와 판정 기준은 그대로다.
+- **실제 장애와의 반대 근거:** 12/6 경기 시작10:02:11.952513 KST, 첫 timeout10:02:27.795(+15.842s). 해당 경기 engine/public receipt91/18개에 link_index0, 첫 normal_link10:03:06, search10:03:30. retention marker없음/30일 purge대상아님. 취소·롤백 시도나 request ID 없는 오류의 개별 방 귀속은 미확인이다. 이 활성 아이템 개선을 당시 최초 장애의 해결로 연결하지 않는다.
+- **운영 추가 관찰:** 01:21 KST JIT=off이며 실제 RPC누적 jit 통계0, JIT변경 근거없음. 현재 top-level 누적 STATE 평균402.918ms/최대7,851.388ms 등은 여러 버전·기간의 합계로 12/6 전용이나 현재코드만의 측정이 아니다. 내부 planning/IO timing 미수집 때문에 원인분리는 불가하다.
+- **실제 첫 진입 측정:** [run 48350983711 / job 148471148672](https://github.com/Yu-HsH/wiki/actions/runs/48350983711/job/148471148672), merge `17a9b7fc491472b744a7475a2483723ca85d163d`, tree `95af5a88541aed093f88aaed3f4b8c81c1aa225f`. 원본 DB77에서 freeWiki:true → 후보/준비 → 실제 start_scheduled → 네 명 room/STATE/document/필요한 prepare를 응답 의존 순서로 실행했다. STATE 최대 48.372ms, 첫 네 체인 141.380ms, 870링크의 같은 문서 prepare 3건/최대 3건 겹침, 이웃 6개 실제 import/pin. HTTP 51건 오류 0·STATE 8초 초과 0. 함수 통계 반영 지연과 각 단계 활동 표본 2개 한계를 보존했다. 8초 운영 지연은 이 조건에서 미재현이다.
+- **Realtime 정적 검토:** DB77 정상 경로의 presence timestamp 쓰기는 알림을 발행하지 않는다. 신호 수신은 room과 STATE를 깨우지만 각각 single-flight와 최대 1회 trailing을 쓴다. 가득 찬 공급도 discarded_full 회차를 닫고, 만료 처리는 closed_at/watermark를 남긴다. 120초는 정상 보급 경계이나 무한 due의 근거는 없다. migration 정적 검토로 운영의 별도 trigger 부재까지 단정하지 않는다.
+- **캐시 위치 비교 완료:** 같은 head/tree의 early [run 48357135733](https://github.com/Yu-HsH/wiki/actions/runs/48357135733)와 tail [run 48357135929](https://github.com/Yu-HsH/wiki/actions/runs/48357135929) 모두 52 HTTP·오류0·8초초과0. 874페이지/10snapshot/3480링크, cache6개 위치만0–5/864–869이며 최초 STATE 최대45.200/27.447ms. 목적지 조회 shared hits121→1006, 실행0.324→2.040ms이나 전체 adjacency4.576/4.619ms로 장시간 지연은 미재현이다. 별도 runner이므로 tail의 전체 응답이 빠른 것을 개선효과로 계산하지 않는다.
+- **첫 Realtime 측정:** 위 run의 Realtime job148493356446은 `failure`다. about:blank→route 전환 도중 측정 시작14.378초 전 DOM collector의 execution context 오류1건이 발생했다. 그와 별도로 실제195초 구간의 네 연결은 모두 검증됐고, HTTP476(STATE252/room216/document4/action4), 200응답476·STATE ok252·MOVED4, 요청실패/재연결/8초초과0이었다. STATE 중앙21.67/p95 46.27/최대109.62ms, actor별 STATE63/room54, reader별 동시HTTP최대1이다. 원본 실패와 유효 측정구간을 분리 보존한다.
+- **청정 Realtime 재실행 완료:** [run48360566110/job148505648729](https://github.com/Yu-HsH/wiki/actions/runs/48360566110/job/148505648729)은 success/cleanup success, report completed·collector오류0. 195초 게임HTTP469(STATE248/room213/document4/action4), 전부200·STATE ok248·MOVED4. STATE중앙18.37/p95 34.71/최대53.10ms, 사용자별reader동시1, 신호44/재가입0/8초초과0. checkout d8c2ab362240c597e170e9bd0dad3faca53da946/tree b1119b674ef1b2e1a24a591beaf38bb774512d5d, ZIP SHA b78d5c3ba6a02b739c79c5ae2c64c655724c037506daf309c7f7549fa51116a9. 첫 실패시도와 합산하지 않는다.
+- **Realtime 범위:** 현재 프런트에는 링크 순회 패치가 포함되며, 원본 DB77/실제 REST·WS/자연 보급/정상 UI 이동4회다. 외부 Wikipedia·Edge 문서는 합성 fixture다. 실제 HTTP backend10PID에서 JIT on/work_mem4MB가 관측되어 운영 JIT off와 차이가 있다. 자원 제한이 없는 runner이고, 정기 operational maintenance는 포함하지 않는다.
+- **운영 정기 작업의 반대 근거:** 읽기 전용 과거 cron/maintenance 조회에서 12/6 10:02 minute29.585ms는 최초timeout전에,10:05 minute282.789ms/daily56.341ms는 오류묶음전에 종료됐다.10:06 minute 전체16.935초/내부14.370초(processed1/errors0/partial)는 그 뒤다. 서버 background도느렸다는관측이나최초장애원인은아니다. STATE는due/checkpoint를공유하되방잠금SKIP LOCKED라worker방잠금만으로14초STATE대기를단정하지않는다.
+- **후속 자원 비교 구현:** 세fresh로컬DB77에서A작은cache/1024MiB,B총924177links·5200snapshots/1024MiB,C동일배경/512MiB를실행한다. CPU2·swap0은실험통제값이며DB만제한한다. 공통GUC는운영관측값(jitoff/work_mem2184kB/shared224MB/effective384MB/maxconn60등),DB·REST·Realtime재접속뒤실제HTTP10probe로확인한다. nodewrapper/seedhelper/workflow만추가하고기존main은strict --analyze-public-cache 고정3테이블준비훅만추가했다. 기본하니스행동은그대로다.
+- **준비·계측·실패범위:** background918957links/5190snapshots는고정ID·시각·분포이며각2만행batch의DB RETURNINGhash를독립JS예상hash와대조한다. 공통CHECKPOINT뒤foreground생성/ANALYZE를끝내고실제4브라우저195초를재사용한다. OS완전cold는아니다. 실제cgroup메모리/CPU/swapreadback과2초counter/PSI,준비·실플레이·종료전OOM구간을보존하며초기OOM도실패처리한다. wrapper·제품·schema/원본함수불변과정리를확인한다. 구현/문법/독립정적검토완료이며**3조건의실제실행결과는아직없다**;CIartifact확인후판정한다.
+- **범위:** 원본/후보 A/B는4CPU·약15.61GiB격리환경이며 Nano자원·전체공개캐시·외부Wikipedia·실제Realtime은 다르다. 아이템 미활성 STATE가 public link92.4만행을 직접 전수조회하는 코드는 확인하지 못했다. 최초 진입 probe도 외부Wikipedia/Edge HTTP·auth/브라우저를 실행하지 않는다.
+- **이력/회귀:** 운영에 이미 적용된76·77 SQL/77pgTAP을 aa1d5f1에서 바이트그대로복원했다. 프런트985/985·build 및 일반 S5 gate42파일/1,740pgTAP·1:1/3/4/8인 완주·재경기 통과. 일반 gate에는 새 SQL 후보가 적용되지 않는다. sustained SKIPPED는 통과로세지않는다.
+- **적용 상태:** `server-proposals/s5-link-index-state-20261210/`는 local-only SQL검토안이며 새운영migration이 아니다. 조사브랜치Vercel자동배포off, main·운영DB·Edge·플랜변경없음.01:06KST운영77개/원본navigation SHA확인,02:33KST main e16028f 재확인. Free/Nano의memory commitment경고만으로과거장애원인이나즉시유료전환필요성을확정하지않는다.
+
+---
+
 # 현재 상태 — 그룹 아이템전 연결 부하 완화 소스 검증 (2026-11-30)
 
 갱신: **2026-11-30 KST**. 변경 전 운영 `main` 기준은 `7b94095ac7d8ae9e40e08bfd2e67efc7f178a39f` (PR #74 병합 완료), 이전 PR #72의 재경기/키온 개선도 반영되어 있다. 본 문서 이후 아래의 오래된 2026-11-29 상태·배포 준비 서술은 **역사적 기록**이다.
