@@ -1,0 +1,55 @@
+name: S5 isolated roulette function and contention profile
+
+on:
+  push:
+    branches: [investigate/s5-roulette-profile-20261210]
+    paths:
+      - '.github/workflows/s5-roulette-profile.yml'
+      - 'scripts/s5-roulette-profile-*.mjs'
+      - 'scripts/s5-roulette-fixture-snapshot.mjs'
+      - 'server-proposals/s5-roulette-profile-20261210/**'
+
+permissions:
+  contents: read
+
+jobs:
+  profile:
+    name: DB77 roulette functions and concurrent actions
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      CI: 'true'
+      SUPABASE_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Check focused diagnostic programs
+        run: |
+          node --check scripts/s5-roulette-profile-ci.mjs
+          node --check scripts/s5-roulette-profile-sql.mjs
+          node --check scripts/s5-roulette-fixture-snapshot.mjs
+      - name: Start fresh disposable DB77
+        run: npx --no-install supabase start --yes --exclude vector
+      - name: Open admission for local synthetic accounts
+        run: |
+          docker exec -i --user postgres supabase_db_wiki-packet13-r2-clean158 \
+            psql -Xw -U postgres -d postgres -v pr63_ci_database=postgres \
+            < scripts/open-pr63-ci-admission.psql
+      - name: Profile original roulette functions and concurrent actions
+        run: node scripts/s5-roulette-profile-ci.mjs --local-only
+      - name: Upload function, contention and preservation evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: s5-db77-roulette-profile
+          path: test-results/s5-roulette-profile/**
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Remove disposable stack
+        if: always()
+        run: npx --no-install supabase stop --no-backup || true

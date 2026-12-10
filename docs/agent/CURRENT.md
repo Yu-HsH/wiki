@@ -1,3 +1,15 @@
+# 현재 상태 — 강화 룰렛 함수별 계측 준비 (2026-12-10)
+
+사용자의 자동 진행 요청에 따라 `investigate/s5-roulette-profile-20261210`에서 집중 실험을 준비했다. 기준은 이전 결과 문서 커밋 `c0009246fda2b6b343948704b7e198eb5298aadf`다. 아래 5.48초 관측 결과를 이어받되 새 계측은 아직 실행 전이며 성능 개선을 주장하지 않는다.
+
+- **실험:** DB77 원본·4인·문서당870링크·DB512MiB/2CPU. 실제 예약 시작/이동/문서 준비/자연 두 슬롯 보급을 거친 뒤, 기존 보유 grant 하나만 강화 룰렛으로 바꾸는 명시적 합성 fixture다. 전체 product 데이터의 행 지문을 확인하며 각 사례 전 복원하고, 실제 STATE로 presence를 갱신한다.
+- **내부 프로파일:** 원본 draw로 성공+자동효과2개인 고정 부모 receipt 첫3개를 선택한다. 원본 `apply_match_command_v1` 진입을 track_functions all/none로 비교하고 전부 rollback한다. public RPC 재현이나 과거 사건의 정확한 replay가 아니다. 임의 child/reward UUID와 실제 시계는 유지된다.
+- **실제 HTTP:** 원본 public action을 호출하는 제한된 임시 invoker observer로 룰렛12회와200ms 뒤 일반 이동2회를 기록한다. 모든 결과를 보존하고 재추첨하지 않는다. RPC trace/PID/함수 통계/실제 blocker를 연결한다. HTTP의 profile on/off는 두 모드 모두 track_functions=all이므로 snapshot 부가 비용 비교다.
+- **보존:** 함수 통계의 rollback 계수는 실제 DB canary로 확인한다. 원본 함수 SHA·owner·ACL·관계 메타데이터·완전한 행 지문·공개 의존 데이터·역할 설정을 확인한다. 임시 객체는 제거한다. 원본 제품 함수나 migration 변경은 없다.
+- **실행 범위:** 새 push 전용 CI는 이 진단 브랜치에만 연결한다. Vercel preview도 비활성화했다. main·운영 DB·Edge·요금제 변경은0이다. 첫 계측 후 가장 큰 반복 계산을 근거로 좁은 후보를 선택한다.
+
+---
+
 # 현재 상태 — 강화 룰렛 5.48초 지연·동시 행동 잠금 대기 관측 (2026-12-10)
 
 갱신: **2026-12-10 KST**. 측정 기준 커밋은 `0be51c02d513872e5d519745cef5263e1567a3c7`, 실제 CI checkout은 `47494dadd0bbda9a4bec8415d8103c030423618b`, 공통 tree는 `252d22ad3bbd1465bddcd9b254551cde5af95abe`다. [run 48466330353](https://github.com/Yu-HsH/wiki/actions/runs/48466330353)의 두 900초 실행과 독립 감사를 완료했다. 이 절 아래의 이전 ‘진행 중/미실행’은 당시 기록이다. 이 갱신은 결과 문서만 바꾸며 새로운 코드 검증 성공을 뜻하지 않는다.
