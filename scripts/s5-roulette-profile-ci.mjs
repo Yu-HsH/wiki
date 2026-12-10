@@ -117,7 +117,7 @@ const catalogSql=`SELECT coalesce(jsonb_agg(jsonb_build_object('oid',p.oid::text
   AND p.proname NOT LIKE 's5_ci_%';`;
 let fixtureState,observer,snapshot,snapshotConnection,directConnection,activityConnection,equivalenceConnection,candidate,cgroupPath,profileApplied=false;
 let originalRoleSettings,originalSettings,originalCatalog,originalSystemOverrides;
-const expectedCandidateSha='702548ac9cc7f77af9c524334ab0363e35a62e0a02ed78df257f0b1423615aa0';
+const expectedCandidateSha='c30ea545041f47125b68e4a29487d3172caaf8bd17ffd1b0165c95546f28c6d4';
 let rehearsalNeedsRestore=false,rehearsalRollbackSql;
 const pendingRolloutWriters=new Set();
 

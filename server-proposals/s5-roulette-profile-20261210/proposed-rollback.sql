@@ -23,7 +23,7 @@ DO $s5_lost_link_proposed_rollback$
 DECLARE
   target regprocedure:=to_regprocedure('ink_product_engine.ink_s5_lost_link_candidates_v1(ink_product_engine.ink_members_v1,timestamp with time zone)');
   original_sha constant text:='f804f02aa1c38567fb649ad1dcc70ebc4e49d607dd3547214084f51bbe2eed72';
-  candidate_sha constant text:='702548ac9cc7f77af9c524334ab0363e35a62e0a02ed78df257f0b1423615aa0';
+  candidate_sha constant text:='c30ea545041f47125b68e4a29487d3172caaf8bd17ffd1b0165c95546f28c6d4';
   -- Canonical original: LF header/trailer and the original CRLF body.
   original_definition constant text:=$s5_original_header$CREATE OR REPLACE FUNCTION ink_product_engine.ink_s5_lost_link_candidates_v1(p_member ink_product_engine.ink_members_v1, p_at timestamp with time zone)
  RETURNS text[]

@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto';
 
 export const LOST_LINK_SIGNATURE = 'ink_product_engine.ink_s5_lost_link_candidates_v1(ink_product_engine.ink_members_v1,timestamp with time zone)';
 export const LOST_LINK_ORIGINAL_SHA256 = 'f804f02aa1c38567fb649ad1dcc70ebc4e49d607dd3547214084f51bbe2eed72';
+export const LOST_LINK_CANDIDATE_SHA256 = 'c30ea545041f47125b68e4a29487d3172caaf8bd17ffd1b0165c95546f28c6d4';
 export const LOST_LINK_CANDIDATE_BODY = '\n' + fs.readFileSync(new URL(
   '../server-proposals/s5-roulette-profile-20261210/review.sql', import.meta.url), 'utf8');
 
@@ -116,6 +117,7 @@ export function createLostLinkCandidate({ sqlAsync, jsonAsync, databaseUser, fix
   const guard = guardSql(databaseUser, fixture);
   let original, candidateDefinition, candidateSha, needsRestore = false;
   report.scope = 'One original lost-link candidate helper body, guarded disposable DB77 only';
+  report.candidateVersion = 'v2';
   report.signature = LOST_LINK_SIGNATURE; report.originalSha256 = LOST_LINK_ORIGINAL_SHA256;
   report.dependencies = LOST_LINK_DEPENDENCIES;
   report.proofConstraints = uniqueKeys;
@@ -129,7 +131,7 @@ export function createLostLinkCandidate({ sqlAsync, jsonAsync, databaseUser, fix
       original = before;
       candidateDefinition = original.definition.replace(original.source, LOST_LINK_CANDIDATE_BODY);
       candidateSha = hash(candidateDefinition);
-      assert.notEqual(candidateSha, LOST_LINK_ORIGINAL_SHA256);
+      assert.equal(candidateSha, LOST_LINK_CANDIDATE_SHA256, 'Candidate source bytes must match the reviewed V2 definition');
       report.original = original; report.candidateDefinition = candidateDefinition;
       report.candidateSha256 = candidateSha; report.candidateBodySha256 = hash(LOST_LINK_CANDIDATE_BODY);
     } else assert.deepEqual(before, original, 'Original definition/metadata/OID must be restored exactly');
