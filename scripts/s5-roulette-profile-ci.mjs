@@ -16,7 +16,7 @@ import { itemRaceBrowserRuntime } from './item-race-review-runtime.mjs';
 import { createRouletteProfileObserver, functionStatsSnapshotSql, functionStatsDelta,
   functionStatsCanarySql, FUNCTION_STATISTICS_NOTES } from './s5-roulette-profile-sql.mjs';
 import { createFixtureSnapshot } from './s5-roulette-fixture-snapshot.mjs';
-import { createLostLinkCandidate } from './s5-roulette-profile-candidate.mjs';
+import { createLostLinkCandidate, LOST_LINK_SIGNATURE, LOST_LINK_ORIGINAL_SHA256 } from './s5-roulette-profile-candidate.mjs';
 import { runLostLinkEquivalence } from './s5-roulette-profile-equivalence.mjs';
 
 assert.deepEqual(process.argv.slice(2), ['--local-only']);
@@ -116,6 +116,14 @@ const catalogSql=`SELECT coalesce(jsonb_agg(jsonb_build_object('oid',p.oid::text
   AND p.proname NOT LIKE 's5_ci_%';`;
 let fixtureState,observer,snapshot,snapshotConnection,directConnection,activityConnection,equivalenceConnection,candidate,cgroupPath,profileApplied=false;
 let originalRoleSettings,originalSettings,originalCatalog,originalSystemOverrides;
+const expectedCandidateSha='702548ac9cc7f77af9c524334ab0363e35a62e0a02ed78df257f0b1423615aa0';
+let rehearsalNeedsRestore=false,rehearsalRollbackSql;
+async function restoreRehearsal(){if(!rehearsalNeedsRestore)return;
+  const actual=await sqlAsync(`SELECT encode(sha256(convert_to(pg_get_functiondef(${q(LOST_LINK_SIGNATURE)}::regprocedure),'UTF8')),'hex');`);
+  assert.ok([LOST_LINK_ORIGINAL_SHA256,expectedCandidateSha].includes(actual),'Rehearsal cleanup refuses unknown helper');
+  if(actual===expectedCandidateSha)await sqlAsync(rehearsalRollbackSql);
+  rehearsalNeedsRestore=false;
+}
 async function cgroupSample(phase){if(!cgroupPath)return;
   const startedAtEpochMs=Date.now();
   const values={};for(const name of ['memory.current','memory.max','memory.events','memory.pressure','cpu.stat','cpu.pressure','io.stat','io.pressure'])
@@ -408,6 +416,29 @@ try{
     cgroupPath=path.resolve('/sys/fs/cgroup','.'+relative);assert.ok(cgroupPath.startsWith('/sys/fs/cgroup/'));
     report.cgroupBefore=await cgroupSample('before-fixture');
   });
+  await stage('exact-rollout-files-local-rehearsal',async()=>{
+    const folder=path.join(repoRoot,'server-proposals/s5-roulette-profile-20261210');
+    const applySql=fs.readFileSync(path.join(folder,'proposed-apply.sql'),'utf8');
+    rehearsalRollbackSql=fs.readFileSync(path.join(folder,'proposed-rollback.sql'),'utf8');
+    report.rolloutRehearsal={scope:'Exact reviewed files on the already-guarded fresh local DB77; no hosted write.',
+      applyFileSha256:hash(applySql),rollbackFileSha256:hash(rehearsalRollbackSql)};
+    const parseCaptures=output=>output.split('\n').filter(line=>line.trim()).map(line=>JSON.parse(line));
+    rehearsalNeedsRestore=true;
+    const apply=report.rolloutRehearsal.apply=parseCaptures(await sqlAsync(applySql));
+    assert.equal(apply.length,2);assert.equal(apply[0].stage,'before_apply');assert.equal(apply[1].stage,'after_apply');
+    assert.equal(apply[0].definitionSha256,LOST_LINK_ORIGINAL_SHA256);assert.equal(apply[1].definitionSha256,expectedCandidateSha);
+    const appliedCatalog=await jsonAsync(catalogSql);
+    const changed=appliedCatalog.filter((value,index)=>JSON.stringify(value)!==JSON.stringify(originalCatalog[index]));
+    assert.equal(appliedCatalog.length,originalCatalog.length);assert.equal(changed.length,1);
+    assert.equal(changed[0].name,'ink_product_engine.ink_s5_lost_link_candidates_v1');assert.equal(changed[0].sha256,expectedCandidateSha);
+    report.rolloutRehearsal.changedFunctions=changed;
+    const rollback=report.rolloutRehearsal.rollback=parseCaptures(await sqlAsync(rehearsalRollbackSql));
+    assert.equal(rollback.length,2);assert.equal(rollback[0].stage,'before_rollback');assert.equal(rollback[1].stage,'after_rollback');
+    assert.equal(rollback[1].definitionSha256,LOST_LINK_ORIGINAL_SHA256);
+    for(const key of ['definition','definitionSha256','pgProc'])assert.deepEqual(rollback[1][key],apply[0][key],key);
+    assert.deepEqual(await jsonAsync(catalogSql),originalCatalog);
+    rehearsalNeedsRestore=false;report.rolloutRehearsal.status='passed';report.rolloutRehearsal.fullCatalogRestored=true;
+  });
   await stage('fixture-through-original-rpcs',async()=>{fixtureState=await createFixture();await finishFixture(fixtureState);});
   await stage('snapshot-and-profiler-canary',async()=>{
     snapshotConnection=new Connection('snapshot');directConnection=new Connection('direct');activityConnection=new Connection('activity');
@@ -424,6 +455,7 @@ try{
   await stage('candidate-guard-and-exact-helper-equivalence',async()=>{
     report.candidate={};candidate=createLostLinkCandidate({sqlAsync,jsonAsync,databaseUser,fixture:fixtureState,report:report.candidate});
     await candidate.install();await candidate.restore();
+    assert.equal(report.candidate.candidateSha256,expectedCandidateSha);
     equivalenceConnection=new Connection('equivalence');report.equivalence={};
     await runLostLinkEquivalence({connection:equivalenceConnection,fixture:fixtureState,
       originalDefinition:report.candidate.original.definition,candidateDefinition:report.candidate.candidateDefinition,report:report.equivalence});
@@ -466,6 +498,7 @@ finally{
   report.cleanup={startedAt:new Date().toISOString()};save();
   try{
     if(candidate)await candidate.restore();
+    await restoreRehearsal();
     if(observer)await observer.cleanup();
     if(snapshot)await snapshot.cleanup();
     if(originalCatalog){report.finalCatalog=await jsonAsync(catalogSql);assert.deepEqual(report.finalCatalog,originalCatalog);report.cleanup.originalFunctionsPreserved=true;}

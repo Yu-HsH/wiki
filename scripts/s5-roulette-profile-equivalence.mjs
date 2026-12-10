@@ -90,7 +90,9 @@ export async function runLostLinkEquivalence({ connection, fixture, originalDefi
   }
   try {
     await connection.exec(`BEGIN; ${guard}`); began = true;
-    await connection.exec(definitions.join('\n') + `
+    // pg_get_functiondef does not include a statement terminator. Terminate
+    // only the execution text; retain the exact supplied/cloned definitions.
+    await connection.exec(definitions.map(definition => definition + '\n;').join('\n') + `
       DO $grant$ DECLARE temp_schema text; BEGIN
         SELECT nspname INTO STRICT temp_schema FROM pg_namespace WHERE oid=pg_my_temp_schema();
         EXECUTE format('GRANT USAGE ON SCHEMA %I TO ink_product_owner',temp_schema);
