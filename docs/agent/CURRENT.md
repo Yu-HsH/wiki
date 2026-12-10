@@ -10,6 +10,7 @@
 - **비교 설계:** 같은 fixture의 고정 부모3개×계측all/none×원본/후보12회와, 원본24/후보24의 실제 public HTTP를 ABBA 순서로 비교한다. 실제 성공/실패·효과 수를 나누고 모든 요청을 보존한다. helper 전체 배열의 고정 입력 동등성을 별도로 확인한다. main·운영 DB·Edge·요금제 변경0, 기존 migration 변경0이다.
 - **후보 설치·복원/검증 도구 보정:** [run48486269777](https://github.com/Yu-HsH/wiki/actions/runs/48486269777), source `a09baa908c7daae94a9e36702db375ab66903e99`, tree `9f0452a6089aeb80bb4ae0415bf9f6fd00cb3274`에서 실제 후보 설치·정확한 원복은 성공했다. 임시 함수 두 개를 연결할 때 `pg_get_functiondef` 끝에 없는 세미콜론을 추가하지 않아 동등성 사례 실행 전에 구문 오류로 중단됐다. 이 실행은 성능 비교 표본0이다. 실행 문자열에만 구분자를 추가했다. 다음 실행에는 오프라인 `proposed-apply.sql`/`proposed-rollback.sql` 자체의 로컬 적용→원복도 리허설한다.
 - **현재 운영 읽기 대조:** 2026-12-10 15:21 KST에 명시적인 READ ONLY transaction으로 확인한 운영 DB는PostgreSQL17.6, migration77/최신20261201094219다. 대상+의존 함수6개의 전체 정의 SHA와 owner/ACL/속성이 기준과 일치한다. 관련 PK/UNIQUE5개·유효한 유일 인덱스·free_wiki NOT NULL도 확인했다. 운영 쓰기나 플랜 변경은 수행하지 않았다.
+- **정확한 적용·원복 파일 리허설:** [run48487728697](https://github.com/Yu-HsH/wiki/actions/runs/48487728697), source `210e40d78032fb557ef521ba6596762171fa32a7`, tree `13c9316e32bea4126394180a528bc5db9c5272f6`에서 두 검토 SQL 자체의 격리 적용→원복은 성공했다. 변경된 함수는 대상 하나이며 원본 전체 정의·pg_proc·카탈로그가 돌아왔다. 이후 임시 함수 헤더가 `pg_temp_N` 대신 `pg_temp`로 출력되어 이름 정규화 검사에서 멈췄다. 동등성 사례·성능 표본은0이며 개선 결과에 포함하지 않는다. 허용하는 정확한 임시 스키마 이름만 보정하고, SQL 본문 전체 바이트 비교는 유지한다. 실패한 명령의 응답이 불확실할 때 해당 로컬 writer backend 종료를 확인한 뒤 원복하는 처리도 다음 실행에서 보강한다. 스택 제거는 성공했다.
 
 ---
 

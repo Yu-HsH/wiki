@@ -17,6 +17,38 @@ const parseOne = raw => {
   return JSON.parse(lines[0]);
 };
 
+export function assertExactLostLinkCloneDefinition(definition, name, expectedDefinition) {
+  assert.ok(cloneNames.includes(name), 'Unexpected lost-link clone name');
+  assert.equal(typeof definition, 'string');
+  assert.match(expectedDefinition, definitionHead);
+  const header = new RegExp(`^CREATE OR REPLACE FUNCTION (pg_temp(?:_[0-9]+)?)\\.${name}(?=\\()`);
+  const match = definition.match(header);
+  assert.ok(match, 'Clone must have the exact expected name in pg_temp or a numbered temp schema');
+  const restored = definition.replace(header, `CREATE OR REPLACE FUNCTION ${originalName}`);
+  assert.equal(restored, expectedDefinition, 'Clone must change only its qualified name');
+  return { temporarySchema: match[1], exactDefinitionPreserved: true };
+}
+
+function cloneNormalizationChecks(suppliedDefinitions) {
+  let accepted = 0, rejected = 0;
+  for (const [index, expected] of suppliedDefinitions.entries()) {
+    const name = cloneNames[index];
+    for (const schema of ['pg_temp', 'pg_temp_17']) {
+      const clone = expected.replace(definitionHead, `CREATE OR REPLACE FUNCTION ${schema}.${name}`);
+      assertExactLostLinkCloneDefinition(clone, name, expected); accepted++;
+      const changedBody = clone.replace(/\bSELECT\b/, 'SELECT DISTINCT');
+      assert.notEqual(changedBody, clone, 'Normalization self-check needs an actual SQL body change');
+      assert.throws(() => assertExactLostLinkCloneDefinition(changedBody, name, expected),
+        /Clone must change only its qualified name/); rejected++;
+    }
+    const invalidSchema = expected.replace(definitionHead, `CREATE OR REPLACE FUNCTION pg_temp_untrusted.${name}`);
+    assert.throws(() => assertExactLostLinkCloneDefinition(invalidSchema, name, expected),
+      /exact expected name/); rejected++;
+  }
+  return { acceptedAliasAndNumberedDefinitions: accepted, rejectedBodyOrSchemaChanges: rejected,
+    comparison: 'Only the anchored exact qualified-name header is normalized; the entire remaining definition must be byte-identical.' };
+}
+
 export async function runLostLinkEquivalence({ connection, fixture, originalDefinition, candidateDefinition, report }) {
   assert.ok(connection && typeof connection.exec === 'function');
   assert.ok(report && typeof report === 'object');
@@ -32,6 +64,7 @@ export async function runLostLinkEquivalence({ connection, fixture, originalDefi
   report.scope = 'Whole sorted text[] equality at explicit timestamps; bounded per-case SQL calls, not an end-to-end performance claim.';
   report.originalDefinitionSha256 = sha(originalDefinition);
   report.candidateDefinitionSha256 = sha(candidateDefinition);
+  report.cloneNormalizationChecks = cloneNormalizationChecks([originalDefinition, candidateDefinition]);
   report.cloneDefinitions = definitions;
   report.cases = [];
   report.mutations = [];
@@ -106,9 +139,8 @@ export async function runLostLinkEquivalence({ connection, fixture, originalDefi
       (${q(cloneSignature(cloneNames[0]))}::regprocedure,${q(cloneSignature(cloneNames[1]))}::regprocedure);`);
     for (const [index, name] of cloneNames.entries()) {
       const clone = report.clones.find(value => value.name === name); assert.ok(clone);
-      const restored = clone.definition.replace(new RegExp(`^CREATE OR REPLACE FUNCTION pg_temp_[0-9]+\\.${name}(?=\\()`),
-        `CREATE OR REPLACE FUNCTION ${originalName}`);
-      assert.equal(restored, [originalDefinition, candidateDefinition][index], 'Clone must change only its qualified name');
+      clone.exactDefinitionCheck = assertExactLostLinkCloneDefinition(clone.definition, name,
+        [originalDefinition, candidateDefinition][index]);
       assert.equal(clone.language, 'sql'); assert.equal(clone.volatility, 's'); assert.equal(clone.strict, false);
       assert.equal(clone.securityDefiner, false); assert.deepEqual(clone.config, ['search_path=""']);
       assert.equal(clone.result, 'text[]');

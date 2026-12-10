@@ -70,7 +70,8 @@ function command(program,args,{input,timeout=15000,maxOutput=24000000}={}){
 }
 const docker=(args,input,timeout=15000)=>command('docker',args,{input,timeout});
 let databaseUser='postgres';
-const psqlArgs=()=>['exec','-i','--user','postgres','--env',
+const psqlArgs=(applicationName)=>['exec','-i','--user','postgres',
+  ...(applicationName?['--env','PGAPPNAME='+applicationName]:[]),'--env',
   'PGOPTIONS=-c app.s5_latency_profile=local-only -c plpgsql.check_asserts=on -c statement_timeout=8s -c idle_in_transaction_session_timeout=15s -c work_mem=2184kB -c jit=off',
   container,'psql','-Xw','-h','/var/run/postgresql','-p','5432','-U',databaseUser,'-d','postgres','-v','ON_ERROR_STOP=1','-qAt','-f','-'];
 const sqlAsync=statement=>docker(psqlArgs(),statement);
@@ -81,8 +82,8 @@ function sql(statement){const r=spawnSync('docker',psqlArgs(),{cwd:repoRoot,inpu
   if(r.error||r.status!==0)throw Error('Fixture SQL: '+cleanError(r.error??r.stderr));return r.stdout.trim();}
 const json=statement=>JSON.parse(sql(statement));
 class Connection{
-  constructor(name){this.name=name;this.stderr='';this.closed=false;activeConnections.add(this);
-    this.child=spawn('docker',psqlArgs(),{cwd:repoRoot,stdio:['pipe','pipe','pipe']});
+  constructor(name,{applicationName,tracked=true}={}){this.name=name;this.stderr='';this.closed=false;if(tracked)activeConnections.add(this);
+    this.child=spawn('docker',psqlArgs(applicationName),{cwd:repoRoot,stdio:['pipe','pipe','pipe']});
     this.child.stderr.on('data',c=>{this.stderr=(this.stderr+c).slice(-4000);});
     createInterface({input:this.child.stdout}).on('line',line=>{if(!this.pending)return;
       if(line.trim()!==this.pending.marker){if(line.trim())this.pending.lines.push(line.trim());return;}
@@ -118,10 +119,96 @@ let fixtureState,observer,snapshot,snapshotConnection,directConnection,activityC
 let originalRoleSettings,originalSettings,originalCatalog,originalSystemOverrides;
 const expectedCandidateSha='702548ac9cc7f77af9c524334ab0363e35a62e0a02ed78df257f0b1423615aa0';
 let rehearsalNeedsRestore=false,rehearsalRollbackSql;
+const pendingRolloutWriters=new Set();
+
+// BEGIN owned-rollout adapter: independently exercisable without a database.
+async function executeOwnedRollout({prepare,execute,settle}){
+  let prepared=false;
+  try{
+    await prepare();prepared=true;
+    const result=await execute();
+    await settle(false);
+    return result;
+  }catch(error){
+    if(prepared){
+      try{await settle(true);}
+      catch(settlementError){throw new AggregateError([error,settlementError],
+        'Rollout result uncertain and its own writer could not be confirmed settled');}
+    }
+    throw error;
+  }
+}
+// END owned-rollout adapter.
+
+async function rolloutSql(label,statement){
+  const applicationName='s5-rollout:'+label+':'+randomUUID().replaceAll('-','');
+  assert.match(applicationName,/^[A-Za-z0-9:_-]{1,63}$/);
+  const writer=new Connection('rollout-'+label,{applicationName,tracked:false});
+  processes.add(writer.child);writer.child.once('close',()=>processes.delete(writer.child));
+  const event={label,applicationName,startedAt:new Date().toISOString(),mutatingCommandSent:false};
+  (report.rolloutWriters??=[]).push(event);
+  let identity;
+  const localGate=`current_database()='postgres' AND inet_server_addr() IS NULL
+    AND current_setting('app.s5_latency_profile',true)='local-only'
+    AND current_user=session_user AND session_user=${q(databaseUser)}
+    AND EXISTS(SELECT FROM pg_roles WHERE rolname=session_user AND rolsuper)`;
+  const ownPredicate=()=>`a.pid=${identity.pid} AND a.backend_start=${q(identity.backendStart)}::timestamptz
+    AND a.application_name=${q(applicationName)} AND a.datname='postgres'
+    AND a.usename=${q(databaseUser)} AND a.backend_type='client backend' AND a.pid<>pg_backend_pid()`;
+  async function settle(uncertain){
+    if(event.settled)return;
+    if(uncertain){event.uncertainResponse=true;writer.child.kill('SIGTERM');}
+    else if(!writer.closed)writer.child.stdin.end('\\q\n');
+    // Never infer settlement from the Docker client's exit or a visible old
+    // function definition. Terminate only this captured local backend identity.
+    const termination=await jsonAsync(`WITH gate AS MATERIALIZED(SELECT (${localGate}) AS allowed),
+      owned AS MATERIALIZED(SELECT a.pid FROM pg_stat_activity a CROSS JOIN gate
+        WHERE gate.allowed AND ${ownPredicate()})
+      SELECT jsonb_build_object('localAllowed',(SELECT allowed FROM gate),
+        'matchingBackends',(SELECT count(*) FROM owned),
+        'terminated',(SELECT bool_and(pg_terminate_backend(pid,5000)) FROM owned));`);
+    event.termination=termination;
+    assert.equal(termination.localAllowed,true);assert.ok(termination.matchingBackends<=1);
+    // It may exit after the CTE saw it but before the termination call. Only the
+    // fresh identity-absence check below establishes settlement.
+    const confirmation=await jsonAsync(`SELECT jsonb_build_object('localAllowed',(${localGate}),
+      'matchingBackends',(SELECT count(*) FROM pg_stat_activity a WHERE ${ownPredicate()}));`);
+    event.settlementConfirmation=confirmation;
+    assert.equal(confirmation.localAllowed,true);assert.equal(confirmation.matchingBackends,0,
+      'Own rollout writer is still present; no definition read or restoration is safe yet');
+    event.settled=true;event.settledAt=new Date().toISOString();pendingRolloutWriters.delete(event);
+  }
+  try{
+    return await executeOwnedRollout({
+      prepare:async()=>{
+        identity=JSON.parse(await writer.exec(`SELECT jsonb_build_object('pid',a.pid,'backendStart',a.backend_start,
+          'applicationName',a.application_name,'database',a.datname,'user',a.usename,
+          'backendType',a.backend_type,'localAllowed',(${localGate}))
+          FROM pg_stat_activity a WHERE a.pid=pg_backend_pid();`,5000));
+        assert.equal(identity.localAllowed,true);assert.equal(identity.applicationName,applicationName);
+        assert.equal(identity.database,'postgres');assert.equal(identity.user,databaseUser);
+        assert.equal(identity.backendType,'client backend');assert.ok(Number.isSafeInteger(identity.pid)&&identity.pid>0);
+        assert.equal(typeof identity.backendStart,'string');event.identity=identity;
+      },
+      execute:async()=>{
+        event.mutatingCommandSent=true;pendingRolloutWriters.add(event);
+        const result=await writer.exec(statement,15000);event.commandCompleted=true;return result;
+      },settle,
+    });
+  }catch(error){event.error=cleanError(error);throw error;}
+  finally{
+    // This dedicated client is not part of activeConnections: do not leave an
+    // unbounded close() await in outer cleanup after a killed Docker exec client.
+    writer.child.kill('SIGTERM');await Promise.race([writer.done,delay(1000)]);
+    if(!writer.closed)writer.child.kill('SIGKILL');
+    event.finishedAt=new Date().toISOString();
+  }
+}
 async function restoreRehearsal(){if(!rehearsalNeedsRestore)return;
+  assert.equal(pendingRolloutWriters.size,0,'Settle the owned rollout writer before reading helper definitions');
   const actual=await sqlAsync(`SELECT encode(sha256(convert_to(pg_get_functiondef(${q(LOST_LINK_SIGNATURE)}::regprocedure),'UTF8')),'hex');`);
   assert.ok([LOST_LINK_ORIGINAL_SHA256,expectedCandidateSha].includes(actual),'Rehearsal cleanup refuses unknown helper');
-  if(actual===expectedCandidateSha)await sqlAsync(rehearsalRollbackSql);
+  if(actual===expectedCandidateSha)await rolloutSql('cleanup-rollback',rehearsalRollbackSql);
   rehearsalNeedsRestore=false;
 }
 async function cgroupSample(phase){if(!cgroupPath)return;
@@ -424,7 +511,7 @@ try{
       applyFileSha256:hash(applySql),rollbackFileSha256:hash(rehearsalRollbackSql)};
     const parseCaptures=output=>output.split('\n').filter(line=>line.trim()).map(line=>JSON.parse(line));
     rehearsalNeedsRestore=true;
-    const apply=report.rolloutRehearsal.apply=parseCaptures(await sqlAsync(applySql));
+    const apply=report.rolloutRehearsal.apply=parseCaptures(await rolloutSql('apply',applySql));
     assert.equal(apply.length,2);assert.equal(apply[0].stage,'before_apply');assert.equal(apply[1].stage,'after_apply');
     assert.equal(apply[0].definitionSha256,LOST_LINK_ORIGINAL_SHA256);assert.equal(apply[1].definitionSha256,expectedCandidateSha);
     const appliedCatalog=await jsonAsync(catalogSql);
@@ -432,7 +519,7 @@ try{
     assert.equal(appliedCatalog.length,originalCatalog.length);assert.equal(changed.length,1);
     assert.equal(changed[0].name,'ink_product_engine.ink_s5_lost_link_candidates_v1');assert.equal(changed[0].sha256,expectedCandidateSha);
     report.rolloutRehearsal.changedFunctions=changed;
-    const rollback=report.rolloutRehearsal.rollback=parseCaptures(await sqlAsync(rehearsalRollbackSql));
+    const rollback=report.rolloutRehearsal.rollback=parseCaptures(await rolloutSql('rollback',rehearsalRollbackSql));
     assert.equal(rollback.length,2);assert.equal(rollback[0].stage,'before_rollback');assert.equal(rollback[1].stage,'after_rollback');
     assert.equal(rollback[1].definitionSha256,LOST_LINK_ORIGINAL_SHA256);
     for(const key of ['definition','definitionSha256','pgProc'])assert.deepEqual(rollback[1][key],apply[0][key],key);
@@ -497,6 +584,7 @@ try{
 finally{
   report.cleanup={startedAt:new Date().toISOString()};save();
   try{
+    assert.equal(pendingRolloutWriters.size,0,'Own rollout writer unsettled; refuse helper restoration until stack disposal');
     if(candidate)await candidate.restore();
     await restoreRehearsal();
     if(observer)await observer.cleanup();
