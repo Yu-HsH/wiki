@@ -1,5 +1,6 @@
 // Disposable CI diagnostic only. No endpoint, credentials, container or SQL override.
-// Two-by-two synthetic PGSS text-width / reader comparison; fixed DB512MiB, 2 CPUs, swap0.
+// Fixed PGSS comparisons: original two-by-two or large-history overlap/mixed pair.
+// Both use DB512MiB, 2 CPUs, swap0, and retain their distinct workload contracts.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -18,8 +19,13 @@ const cells = {
   'large-no-text': { large:false, memoryMiB:512, largeText:true, includeText:false }
 };
 const cellName = process.argv[3]?.replace(/^--cell=/, '');
-assert.deepEqual(process.argv.slice(2), ['--local-only', '--cell=' + cellName]);
+const mixedWorkload = process.argv[4] === '--mixed-workload';
+assert.deepEqual(process.argv.slice(2), ['--local-only', '--cell=' + cellName, ...(mixedWorkload ? ['--mixed-workload'] : [])]);
 assert.ok(Object.hasOwn(cells, cellName), 'One of the four fixed PGSS cells is required');
+if (mixedWorkload) assert.ok(['large-text', 'large-no-text'].includes(cellName), 'Mixed comparison fixes the large synthetic PGSS history');
+const workloadMs = mixedWorkload ? 900_000 : 195_000;
+const readerSlots = mixedWorkload ? 30 : 7;
+const wrapperBudgetMs = mixedWorkload ? 1_800_000 : 1_000_000;
 assert.equal(process.env.CI, 'true'); assert.equal(process.env.GITHUB_ACTIONS, 'true');
 assert.ok(process.env.RUNNER_TEMP, 'Fresh disposable Actions runner required');
 assert.equal(process.platform, 'linux');
@@ -31,9 +37,10 @@ for (const key of Object.keys(process.env)) {
 }
 
 const cell = cells[cellName], container = 'supabase_db_' + TARGET_PROJECT_ID;
-const artifactDirectory = 'test-results/s5-latency-profile-pgss-' + cellName;
+const artifactDirectory = 'test-results/s5-latency-profile-pgss-' + (mixedWorkload ? 'mixed-' : '') + cellName;
 const directory = path.join(repoRoot, artifactDirectory);
-const childDirectory = path.join(repoRoot, 'test-results/s5-latency-profile-realtime');
+const childArtifactName = mixedWorkload ? 'mixed' : 'realtime';
+const childDirectory = path.join(repoRoot, 'test-results/s5-latency-profile-' + childArtifactName);
 assert.ok(!fs.existsSync(path.join(directory, 'report.json')), 'Do not overwrite earlier resource evidence');
 assert.ok(!fs.existsSync(path.join(childDirectory, 'report.json')), 'Fresh child artifact directory required');
 fs.mkdirSync(directory, { recursive: true });
@@ -48,21 +55,21 @@ const clean = error => String(error?.message ?? error)
   .replace(/postgres(?:ql)?:\/\/[^\s"'<>]+/g, '[DATABASE_URL]').slice(-6000);
 const started = performance.now();
 const report = {
-  version: 1, mode: 'db77-pgss-four-cell', cell: cellName, status: 'running',
+  version: 1, mode: mixedWorkload ? 'db77-pgss-mixed-two-cell' : 'db77-pgss-four-cell', cell: cellName, status: 'running',
   startedAt: new Date().toISOString(), phase: 'guards', errors: [], collectorErrors: [], preparation: [], seedEvents: [], cgroupSamples: [],
-  requested: { memoryMiB: cell.memoryMiB, cpuCores: 2, swapBytes: 0, largeBackground: false, syntheticStatementCount:512, syntheticQueryBytes:cell.largeText?32768:128, includeText:cell.includeText },
+  requested: { memoryMiB: cell.memoryMiB, cpuCores: 2, swapBytes: 0, largeBackground: false, syntheticStatementCount:512, syntheticQueryBytes:cell.largeText?32768:128, includeText:cell.includeText, mixedWorkload, workloadMs, readerSlots },
   limitations: [
     'Synthetic statement text is 512x128 or 512x32768 bytes; production PGSS text size was not measured.',
     'The 30-second scraper cadence and 250ms phase offset are synthetic controls, not measured production cadence.',
     'Idle mechanism uses EXPLAIN; workload reader uses original aggregate SQL and psql Unix-socket timing. Neither is HTTP user latency.',
     'Only the reader source changes between text/no-text. False still materializes numeric statistic rows and may spill.',
-    'The inherited workload lasts195s with ordinary moves only; the operational8-minute item/Kion/cron incident is not fully reproduced.',
+    mixedWorkload ? 'The controlled overlap probe is a separate pre-epoch phase. The900s actual browser phase uses natural item supply, ordinary movement and Kion; item coverage is observed, never forced.' : 'The inherited workload lasts195s with ordinary moves only; the operational8-minute item/Kion/cron incident is not fully reproduced.',
     'The 2-CPU quota is an experimental control, not an inferred Nano or Micro CPU allocation.',
     'Only PostgreSQL is constrained. Auth, PostgREST, Realtime, Chromium and the runner retain separate resources.',
     'Background logical rows/timestamps are deterministic. Foreground UUIDs, accounts and selected candidate remain randomized by the existing builder; cardinality and construction rules are fixed.',
     'Synthetic relation/index bytes, widths and distributions are recorded separately. Equal row count does not imply production-equivalent data.',
     'Seed and one common CHECKPOINT precede the child; foreground ANALYZE precedes browser startup. OS page-cache warmth and later PostgreSQL work remain possible; this is not a physical cold-cache experiment.',
-    'Operational cron schedules remain absent. The inherited fixture registers phase1/2/3, not phase4/5.',
+    mixedWorkload ? 'The child temporarily schedules scoped maintenance with recorded cadence/principal, or explicitly reports a synthetic-driver fallback. Cron startup coverage requires actualpg_cron; production data distribution is not copied.' : 'Operational cron schedules remain absent. The inherited fixture registers phase1/2/3, not phase4/5.',
     'Timestamped cgroup samples bracket the child epoch. Brief pressure or waits may fall between samples.',
     'The standalone child does not seed background data or alter resources. This wrapper supplies those changes; its evidence qualifies the child standalone limitations.',
     'No hosted endpoint or external database credentials are accepted. The guarded local stack is removed after evidence collection, including on failure.'
@@ -76,9 +83,9 @@ let childReport, originalFingerprint, originalSources, restContainer, realtimeCo
 // superuser in the pinned Supabase image. Add the SUSET option only after discovery.
 let observerTrack = null;
 const budget = setTimeout(() => {
-  budgetExpired = true; report.errors.push('1000-second wrapper budget exhausted'); report.status = 'budget_exceeded'; save();
+  budgetExpired = true; report.errors.push((wrapperBudgetMs / 1000) + '-second wrapper budget exhausted'); report.status = 'budget_exceeded'; save();
   for (const child of children) terminate(child, 'SIGTERM');
-}, 1_000_000);
+}, wrapperBudgetMs);
 function terminate(child, signal) {
   try { if (child.profileProcessGroup) process.kill(-child.pid, signal); else child.kill(signal); } catch {}
 }
@@ -162,14 +169,15 @@ const fingerprintSql = [
 const sourceFiles = ['scripts/s5-pgss-profile-ci.mjs','scripts/s5-pgss-profile-seed.mjs','scripts/s5-realtime-profile-ci.mjs','scripts/s5-realtime-profile-observers.mjs',
   'components/group-items-jungle/ProductGroupItemsRoute.jsx','components/group-items-jungle/GroupItemsJungle.jsx',
   'components/group-items-jungle/S5WikiViewer.jsx','services/itemRaceRecovery.js','services/itemModeEntryService.js',
-  'services/groupItemsPollingPolicy.js','supabaseClient.js'];
+  'services/groupItemsPollingPolicy.js','supabaseClient.js',
+  ...(mixedWorkload ? ['scripts/s5-mixed-profile-ci.mjs','scripts/s5-mixed-gameplay.mjs','scripts/s5-pgss-overlap-probe.mjs','scripts/s5-mixed-maintenance.mjs'] : [])];
 const sourceHashes = () => Object.fromEntries(sourceFiles.map(name => [name, hash(fs.readFileSync(path.join(repoRoot, name)))]));
 async function cronEvidence() {
   const installed = await sql("SELECT to_regclass('cron.job') IS NOT NULL;");
   const jobs = installed === 't' ? await json("SELECT coalesce(jsonb_agg(jsonb_build_object('name',jobname,'schedule',schedule,'active',active) ORDER BY jobname),'[]'::jsonb) FROM cron.job;") : [];
   const enabled = await json("SELECT coalesce(jsonb_agg(job ORDER BY job),'[]'::jsonb) FROM ink_product.maintenance_jobs_v1 WHERE enabled;");
-  assert.deepEqual(jobs, [], 'No operational cron schedules allowed in this comparison');
-  assert.deepEqual(enabled, [], 'Maintenance jobs must remain disabled');
+  assert.deepEqual(jobs, [], 'No cron schedules allowed before setup or after child cleanup');
+  assert.deepEqual(enabled, [], 'Maintenance jobs must be disabled before setup and restored after child cleanup');
   return { cronTablePresent: installed === 't', jobs, enabledMaintenanceJobs: enabled };
 }
 function safeContainer(info) {
@@ -212,7 +220,7 @@ function phaseResourceEvidence(child) {
   if (!child?.workloadEpochMs) return null;
   const start = child.workloadEpochMs;
   const complete = Boolean(child.measurementEndedAt);
-  const end = complete ? Date.parse(child.measurementEndedAt) : Math.min(start + 195000, Date.parse(child.finishedAt) || Date.now());
+  const end = complete ? Date.parse(child.measurementEndedAt) : Math.min(start + workloadMs, Date.parse(child.finishedAt) || Date.now());
   const samples = report.cgroupSamples.filter(sample => start <= sample.atMs && sample.atMs < end);
   const baseline = report.cgroupSamples.filter(sample => sample.atMs <= start).at(-1);
   const final = report.cgroupSamples.filter(sample => sample.atMs < end).at(-1), deltas = {};
@@ -221,7 +229,7 @@ function phaseResourceEvidence(child) {
     deltas[file] = before && after ? Object.fromEntries(Object.keys(after).map(key => [key, after[key] - (before[key] ?? 0)])) : null;
   }
   return { startAtMs: start, endAtMs: end, completeObservationBoundary: complete,
-    endBoundarySource: complete ? 'child measurementEndedAt' : 'earlier of planned195s and child finish/report inspection; partial diagnostic',
+    endBoundarySource: complete ? 'child measurementEndedAt' : 'earlier of planned' + (workloadMs / 1000) + 's and child finish/report inspection; partial diagnostic',
     sampleCount: samples.length, sampleIntervalMs: 2000,
     baselineAtMs: baseline?.atMs ?? null, baselineAgeMs: baseline ? start - baseline.atMs : null,
     finalAtMs: final?.atMs ?? null, finalBeforeEndMs: final ? end - final.atMs : null,
@@ -242,7 +250,7 @@ function validateWorkloadResources() {
   const measurement = report.measurement;
   assert.ok(measurement?.baselineAgeMs >= 0 && measurement.baselineAgeMs <= 5000, 'Recent pre-workload cgroup baseline required');
   assert.ok(measurement.finalBeforeEndMs >= 0 && measurement.finalBeforeEndMs <= 5000, 'Recent final workload cgroup sample required');
-  assert.ok(measurement.sampleCount >= 90, 'Full workload requires expected cgroup observations');
+  assert.ok(measurement.sampleCount >= (mixedWorkload ? 420 : 90), 'Full workload requires expected cgroup observations');
   for (const sample of [measurement.baseline, measurement.final]) {
     for (const name of ['memory.current','memory.max','memory.swap.max','memory.events','memory.pressure','cpu.max','cpu.stat','cpu.pressure'])
       assert.equal(typeof sample?.[name], 'string', 'Required workload cgroup field unavailable: ' + name);
@@ -263,7 +271,27 @@ function validateWorkloadResources() {
 function validateChild(child, result) {
   assert.equal(result.code, 0, 'Preserve an unsuccessful child exit'); assert.equal(result.signal, null); assert.equal(result.timedOut, false);
   assert.equal(child.status, 'completed'); assert.deepEqual(child.errors, []); assert.deepEqual(child.collectorErrors, []);
-  assert.equal(child.publicCacheAnalyze?.completed, true); assert.equal(child.realRealtimeVerified, true); assert.equal(child.successfulUiMoves, 4);
+  assert.equal(child.publicCacheAnalyze?.completed, true); assert.equal(child.realRealtimeVerified, true);
+  if (mixedWorkload) {
+    assert.equal(child.mode, 'db77-real-client-mixed');
+    assert.equal(child.workload?.mixedSeconds, 900); assert.equal(child.workload?.naturalItemsOnly, true);
+    assert.equal(child.workload?.faultInjection, false);
+    assert.ok(child.observedWorkloadMs >= workloadMs, 'Full15-minute mixed epoch required');
+    assert.ok(child.successfulUiMoves >= 4, 'All actors must execute actual ordinary moves');
+    assert.ok(child.controlledOverlap, 'Controlled overlap evidence required');
+    assert.ok(child.mixedGameplay, 'Actual mixed browser evidence required');
+    assert.equal(child.coverageStatus, 'required_coverage_complete');
+    assert.deepEqual(child.requiredCoverageMissing, []);
+    assert.equal(child.controlledOverlap.status, 'completed');
+    assert.equal(child.controlledOverlap.cleanup?.completed, true);
+    assert.equal(child.maintenance?.status, 'stopped_and_restored');
+    assert.equal(child.maintenance?.coverage?.minuteExecutionObserved, true);
+    assert.equal(child.maintenance?.coverage?.dailyGateObserved, true);
+    if (child.maintenance.driver === 'pg_cron') assert.equal(child.maintenance.coverage.pgCronStartupObserved, true);
+    assert.deepEqual(child.maintenance.driverErrors, []); assert.deepEqual(child.maintenance.cleanupErrors, []);
+    report.mixedCoverage = child.mixedGameplay.coverage;
+    report.controlledOverlapStatus = child.controlledOverlap.status;
+  } else assert.equal(child.successfulUiMoves, 4);
   assert.equal(child.originalNavigationUnchanged, true); assert.equal(child.catalogUnchanged, true); assert.equal(child.schemaUnchanged, true);
   assert.equal(child.temporaryHttpProbe?.removed, true); assert.equal(child.collectorsStopped, true); assert.equal(child.childProcessesRemaining, 0);
   assert.equal(child.fixture.players, 4); assert.equal(child.fixture.linkCount, 870);
@@ -408,15 +436,15 @@ async function readChildForEpoch() {
 async function runScheduledStatisticsReader() {
   try {
     const epoch = await readChildForEpoch();
-    report.pgssWorkload = { epochAtMs: epoch, deadlineAtMs: epoch + 195_000, periodMs: 30_000,
+    report.pgssWorkload = { epochAtMs: epoch, deadlineAtMs: epoch + workloadMs, periodMs: 30_000,
       phaseOffsetMs: 250, maxAcceptedLatenessMs: 2000, samples: [], skipped: [],
-      cadenceScope: 'Seven synthetic single-flight slots; production scrape cadence is unknown. No catch-up requests.' };
+      cadenceScope: readerSlots + ' synthetic single-flight slots; production scrape cadence is unknown. No catch-up requests.' };
     report.pgssAtEpoch = await verifySeedEvidence('pgssAtEpoch'); save();
-    for (let index = 0; index < 7; index++) {
+    for (let index = 0; index < readerSlots; index++) {
       const scheduledAtMs = epoch + 250 + 30_000 * index;
       while (Date.now() < scheduledAtMs && !pgssChildDone && !pgssReaderStop && !budgetExpired)
         await delay(Math.min(200, scheduledAtMs - Date.now()));
-      if (pgssChildDone || pgssReaderStop || budgetExpired || Date.now() >= epoch + 195_000) {
+      if (pgssChildDone || pgssReaderStop || budgetExpired || Date.now() >= epoch + workloadMs) {
         report.pgssWorkload.skipped.push({ index, scheduledAtMs, atMs: Date.now(), reason: 'observation ended' }); continue;
       }
       if (Date.now() - scheduledAtMs > 2000) {
@@ -551,8 +579,10 @@ try {
   });
   await stage('idle-pgss-mechanism', runIdleMechanism);
   report.preChildCgroup = await readCgroup(); report.postmasterBeforeChild = await sql('SELECT pg_postmaster_start_time();');
-  report.phase = 'realtime-child'; report.childStartedAt = new Date().toISOString(); save();
-  const childPromise = command(process.execPath, ['scripts/s5-realtime-profile-ci.mjs', '--local-only', '--analyze-public-cache'], { timeoutMs: 620_000, allowFailure: true, detached: true })
+  report.phase = childArtifactName + '-child'; report.childStartedAt = new Date().toISOString(); save();
+  const childArgs = [mixedWorkload ? 'scripts/s5-mixed-profile-ci.mjs' : 'scripts/s5-realtime-profile-ci.mjs', '--local-only', '--analyze-public-cache'];
+  if (mixedWorkload) childArgs.push('--include-pgss-text=' + cell.includeText);
+  const childPromise = command(process.execPath, childArgs, { timeoutMs: mixedWorkload ? 1_500_000 : 620_000, allowFailure: true, detached: true })
     .finally(() => { pgssChildDone = true; });
   pgssReaderTask = runScheduledStatisticsReader();
   const result = await childPromise;
@@ -562,12 +592,19 @@ try {
     const bytes = fs.readFileSync(path.join(childDirectory, 'report.json'));
     report.childReportSha256 = hash(bytes); childReport = JSON.parse(bytes);
     report.childStatus = childReport.status; report.measurement = phaseResourceEvidence(childReport);
+    if (mixedWorkload) {
+      report.mixedCoverage = childReport.mixedCoverage ?? null;
+      report.coverageStatus = childReport.coverageStatus ?? 'not_reached';
+      report.requiredCoverageMissing = childReport.requiredCoverageMissing ?? null;
+      report.controlledOverlapStatus = childReport.controlledOverlap?.status ?? 'not_reached';
+      report.maintenanceDriver = childReport.maintenance?.driver ?? null;
+    }
   }
   assert.ok(childReport, 'Child report missing; retain process/seed/cgroup failure evidence');
   report.phase = 'post-child-evidence';
   report.pgssAfterChild = await verifySeedEvidence('pgssAfterChild');
   validateChild(childReport, result);
-  assert.equal(report.pgssWorkload?.samples.length,7,'All seven planned collector slots required for the completed comparison');
+  assert.equal(report.pgssWorkload?.samples.length,readerSlots,'All planned collector slots required for the completed comparison');
   assert.deepEqual(report.pgssWorkload.skipped,[]);
   assert.ok(report.pgssWorkload.samples.every(value=>value.status!=='collector_error'));
   validateWorkloadResources();
@@ -628,8 +665,8 @@ try {
     }
   }
   try {
-    if (fs.existsSync(childDirectory)) fs.cpSync(childDirectory, path.join(directory, 'realtime'), { recursive: true, errorOnExist: true, force: false });
-    report.childArtifactCopied = fs.existsSync(path.join(directory, 'realtime', 'report.json'));
+    if (fs.existsSync(childDirectory)) fs.cpSync(childDirectory, path.join(directory, childArtifactName), { recursive: true, errorOnExist: true, force: false });
+    report.childArtifactCopied = fs.existsSync(path.join(directory, childArtifactName, 'report.json'));
   } catch (error) { report.errors.push('Child artifact: ' + clean(error)); report.status = 'artifact_copy_failed'; process.exitCode = 1; }
   for (const child of children) terminate(child, 'SIGTERM');
   if (guarded) {
