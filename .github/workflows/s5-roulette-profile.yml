@@ -33,6 +33,8 @@ jobs:
           node --check scripts/s5-roulette-profile-ci.mjs
           node --check scripts/s5-roulette-profile-sql.mjs
           node --check scripts/s5-roulette-fixture-snapshot.mjs
+          node --check scripts/s5-roulette-profile-candidate.mjs
+          node --check scripts/s5-roulette-profile-equivalence.mjs
       - name: Start fresh disposable DB77
         run: npx --no-install supabase start --yes --exclude vector
       - name: Open admission for local synthetic accounts
@@ -40,7 +42,7 @@ jobs:
           docker exec -i --user postgres supabase_db_wiki-packet13-r2-clean158 \
             psql -Xw -U postgres -d postgres -v pr63_ci_database=postgres \
             < scripts/open-pr63-ci-admission.psql
-      - name: Profile original roulette functions and concurrent actions
+      - name: Compare roulette candidate outputs, functions and concurrent actions
         run: node scripts/s5-roulette-profile-ci.mjs --local-only
       - name: Upload function, contention and preservation evidence
         if: always()

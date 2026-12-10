@@ -16,6 +16,8 @@ import { itemRaceBrowserRuntime } from './item-race-review-runtime.mjs';
 import { createRouletteProfileObserver, functionStatsSnapshotSql, functionStatsDelta,
   functionStatsCanarySql, FUNCTION_STATISTICS_NOTES } from './s5-roulette-profile-sql.mjs';
 import { createFixtureSnapshot } from './s5-roulette-fixture-snapshot.mjs';
+import { createLostLinkCandidate } from './s5-roulette-profile-candidate.mjs';
+import { runLostLinkEquivalence } from './s5-roulette-profile-equivalence.mjs';
 
 assert.deepEqual(process.argv.slice(2), ['--local-only']);
 assert.equal(process.env.CI,'true'); assert.equal(process.env.GITHUB_ACTIONS,'true');
@@ -34,12 +36,12 @@ const activeConnections=new Set(),processes=new Set();
 const cleanError=error=>String(error?.message??error).replace(/\beyJ[\w-]*\.[\w-]+\.[\w-]+\b/g,'[JWT]')
   .replace(/\bBearer\s+\S+/gi,'Bearer [REDACTED]').replace(/(?:https?|postgres(?:ql)?):\/\/[^\s"'<>]+/g,'[URL]').slice(-2500);
 const git=args=>{const r=spawnSync('git',args,{cwd:repoRoot,encoding:'utf8',stdio:['ignore','pipe','pipe']});assert.equal(r.status,0);return r.stdout.trim();};
-const report={version:1,mode:'focused-roulette-original-db77',startedAt:new Date().toISOString(),status:'running',
+const report={version:2,mode:'focused-roulette-lost-link-ab-db77',startedAt:new Date().toISOString(),status:'running',
   sourceCommit:git(['rev-parse','HEAD']),sourceTree:git(['rev-parse','HEAD^{tree}']),dirtyPaths:git(['status','--short']),
   scope:'Declared synthetic fixture for cost attribution; not natural-play incidence or exact historical replay.',
-  design:{linkCount:870,actors:4,fixedParentProfileSamples:3,httpAttempts:12,httpMoveDelayMs:200,
-    HTTP:'First 12 real original public actions; do not reroll or discard failure/outcome cases. Alternate profile on/off.',
-    direct:'First 3 deterministic receipt candidates with original draw success and two automatic children; explicit internal apply_match_command entry.',
+  design:{linkCount:870,actors:4,fixedParentProfileSamples:3,httpAttempts:48,httpAttemptsPerVariant:24,httpMoveDelayMs:200,
+    HTTP:'First 48 real original public actions, 24 per variant in original/candidate/candidate/original order; no reroll or discarded outcomes. All collect function profiles.',
+    direct:'First 3 deterministic receipt candidates with original draw success and two automatic children; paired original/candidate at track_functions all and none, alternating order; explicit internal apply_match_command entry.',
     snapshot:'Restore complete isolated product data between cases; then real STATE calls renew presence. Real wall clock and supply/checkpoint semantics retained.'},
   limitations:[
     'No browser paint/Realtime/Wikipedia/Edge timing is measured in this focused HTTP/DB experiment. Prior actual browser evidence is separate.',
@@ -112,12 +114,13 @@ const catalogSql=`SELECT coalesce(jsonb_agg(jsonb_build_object('oid',p.oid::text
   'sha256',encode(sha256(convert_to(pg_get_functiondef(p.oid),'UTF8')),'hex')) ORDER BY n.nspname,p.proname,p.oid),'[]'::jsonb)
   FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE p.prokind='f' AND n.nspname IN('public','ink_product','ink_product_engine','ink_product_events')
   AND p.proname NOT LIKE 's5_ci_%';`;
-let fixtureState,observer,snapshot,snapshotConnection,directConnection,activityConnection,cgroupPath,profileApplied=false;
+let fixtureState,observer,snapshot,snapshotConnection,directConnection,activityConnection,equivalenceConnection,candidate,cgroupPath,profileApplied=false;
 let originalRoleSettings,originalSettings,originalCatalog,originalSystemOverrides;
 async function cgroupSample(phase){if(!cgroupPath)return;
+  const startedAtEpochMs=Date.now();
   const values={};for(const name of ['memory.current','memory.max','memory.events','memory.pressure','cpu.stat','cpu.pressure','io.stat','io.pressure'])
     values[name]=(await fs.promises.readFile(path.join(cgroupPath,name),'utf8')).trim();
-  const value={atEpochMs:Date.now(),phase,values};report.cgroupSamples.push(value);return value;}
+  const value={startedAtEpochMs,atEpochMs:Date.now(),phase,values};report.cgroupSamples.push(value);return value;}
 async function stage(name,fn){report.phase=name;save();console.log('roulette-phase '+name);const start=performance.now();await fn();
   report.phases.push({name,elapsedMs:performance.now()-start,completedAt:new Date().toISOString()});save();}
 
@@ -286,9 +289,12 @@ async function finishFixture(f){
 }
 async function restoredFrames(label){await snapshot.restore();const frames=await readStates(fixtureState,label);
   roulettePayload(frames[0]);return frames;}
-async function directTrial(receipt,profileEnabled,index){
+async function selectVariant(variant){assert.ok(['original','candidate'].includes(variant));
+  if(variant==='original')await candidate.restore();else if(!candidate.isInstalled())await candidate.install();}
+async function directTrial(receipt,profileEnabled,index,variant,pair){
+  await selectVariant(variant);
   const frames=await restoredFrames('direct-'+index);const f=fixtureState,payload=roulettePayload(frames[0]);
-  const sample={lane:'fixed-parent-original-internal-apply',index,receipt,profileEnabled,startedAt:new Date().toISOString(),
+  const sample={lane:'fixed-parent-original-internal-apply',index,receipt,profileEnabled,variant,pair,startedAt:new Date().toISOString(),
     payload,actorFrame:frames[0].self,serverObservedAt:frames[0].serverObservedAt};
   report.directSamples.push(sample);save();
   const c=directConnection;
@@ -316,9 +322,10 @@ async function directTrial(receipt,profileEnabled,index){
   }catch(e){sample.error=cleanError(e);if(!c.closed&&!c.pending)await c.exec('ROLLBACK;').catch(()=>{});throw e;}
   finally{sample.finishedAtLocal=new Date().toISOString();save();}
 }
-async function httpWave(index,profileEnabled){
+async function httpWave(index,profileEnabled,variant){
+  await selectVariant(variant);
   const f=fixtureState,frames=await restoredFrames('http-'+index);
-  const sample={index,profileEnabled,startedAt:new Date().toISOString(),frames:frames.map(body=>body.self),actions:[],activity:[]};
+  const sample={index,profileEnabled,variant,startedAt:new Date().toISOString(),frames:frames.map(body=>body.self),actions:[],activity:[]};
   report.httpSamples.push(sample);save();
   let collecting=true;
   const collector=(async()=>{while(collecting){const begin=performance.now();
@@ -414,10 +421,24 @@ try{
       SELECT jsonb_agg(to_jsonb(s) ORDER BY n) FROM(SELECT * FROM selected WHERE outcome<5000 AND children=2 ORDER BY n LIMIT 3)s;`);
     assert.equal(report.fixedParentSelection.length,3);
   });
+  await stage('candidate-guard-and-exact-helper-equivalence',async()=>{
+    report.candidate={};candidate=createLostLinkCandidate({sqlAsync,jsonAsync,databaseUser,fixture:fixtureState,report:report.candidate});
+    await candidate.install();await candidate.restore();
+    equivalenceConnection=new Connection('equivalence');report.equivalence={};
+    await runLostLinkEquivalence({connection:equivalenceConnection,fixture:fixtureState,
+      originalDefinition:report.candidate.original.definition,candidateDefinition:report.candidate.candidateDefinition,report:report.equivalence});
+    await equivalenceConnection.close();
+    await snapshot.restore();report.equivalence.completeFixtureRestorationVerified=true;
+  });
   await stage('fixed-parent-function-profile',async()=>{
     report.directSamples=[];
-    for(const [i,parent] of report.fixedParentSelection.entries())for(const enabled of(i%2?[false,true]:[true,false]))
-      await directTrial(parent.receipt,enabled,report.directSamples.length);
+    let pair=0;
+    for(const [i,parent] of report.fixedParentSelection.entries())for(const enabled of(i%2?[false,true]:[true,false])){
+      for(const variant of(pair%2?['candidate','original']:['original','candidate']))
+        await directTrial(parent.receipt,enabled,report.directSamples.length,variant,pair);
+      pair++;
+    }
+    await candidate.restore();
   });
   await stage('install-public-observer',async()=>{
     await sqlAsync("ALTER SYSTEM SET track_functions='all'; SELECT pg_reload_conf();");
@@ -435,16 +456,16 @@ try{
   });
   await stage('public-random-receipt-contention',async()=>{
     report.httpSamples=[];
-    // Both modes have track_functions=all; false measures snapshot/wrapper
-    // overhead only. Direct paired trials compare true tracking on/off.
-    report.design.httpInstrumentation='Global track_functions=all throughout; alternating p_profile compares wrapper snapshot overhead, not the tracking GUC. Direct lane has true all/none comparison.';
-    for(let i=0;i<report.design.httpAttempts;i++)await httpWave(i,i%2===0);
+    report.design.httpInstrumentation='Global track_functions=all and p_profile=true for every original/candidate HTTP observation. Outcome cohorts remain random and are reported separately. Direct lane has true all/none comparison.';
+    for(let i=0;i<report.design.httpAttempts;i++)await httpWave(i,true,[0,3].includes(i%4)?'original':'candidate');
+    await candidate.restore();
   });
   report.status=report.errors.length?'completed_with_request_errors':'completed';
 }catch(error){report.status='failed';report.errors.push({phase:report.phase,message:cleanError(error)});process.exitCode=1;}
 finally{
   report.cleanup={startedAt:new Date().toISOString()};save();
   try{
+    if(candidate)await candidate.restore();
     if(observer)await observer.cleanup();
     if(snapshot)await snapshot.cleanup();
     if(originalCatalog){report.finalCatalog=await jsonAsync(catalogSql);assert.deepEqual(report.finalCatalog,originalCatalog);report.cleanup.originalFunctionsPreserved=true;}

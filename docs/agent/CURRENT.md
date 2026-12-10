@@ -1,3 +1,16 @@
+# 현재 상태 — 룰렛 반복 문서 조회 병목 계측 완료·좁은 후보 비교 준비 (2026-12-10)
+
+집중 원본 실험 [run48483250773](https://github.com/Yu-HsH/wiki/actions/runs/48483250773)을 완료했다. source `954064ba715d94f2d2da6b2114b7de994dab648a`, tree `4119d9680454b5ae9f84a71cdf12eabfc8ce8d11`, 원본 ZIP SHA256 `d8405dd913b8ab1d1095d51366d44b391d54ce20bffeb81d2597ed3aeccaf3a1`이다. 아래 이전 준비·실패 기록은 당시 상태다.
+
+- **계측 검증:** rollback canary는 완료 호출3개를 실제 통계로 보존했다. 직접 원본 호출6회는 모두 강화 성공·자동 효과2개다. 계측3회의 `course_document`는20,940/20,928/14,843회, `lost_link_candidates`는24/24/17회 호출됐다. 독립 감사는 원본 before/after에서 함수 delta1,056개를 다시 계산해 불일치0을 확인했다.
+- **병목:** 직접 내부 처리1.910–2.562초에서 lost-link 후보 경로 total1.349–1.835초(약70–77%)가 걸렸다. `s5_room_pages_v1` 자체 시간은0.991–1.349초다. 부모 total과 자식 total을 더하지 않는다. 자동 효과에 lost_link가 선택되지 않아도 가능 후보 검사에서 같은 경로가 반복된다.
+- **실제 HTTP:** 재추첨 없는12회는 성공·효과2개4회와 실패8회였다. 성공 SQL2.417–2.773초, 실패6.927–12.327ms였다. 성공 파동의 이동8건 SQL2.232–2.613초, 다른 이동16건13.264–35.071ms이며 모두MOVED다. trace/PID/잠금 표본을 보존해 기존 시간상 추론보다 정확하게 연결할 수 있다. 이전 운영 전체8–10초 문제를 전부 설명하는 결론은 아니다.
+- **보존:** 원본 함수·역할·ALTER SYSTEM 파일 항목을 원복했다. restart-required 설정은 스택 제거 때 해소되며 reload만으로 원래 활성값이 되었다고 주장하지 않는다. snapshot19회 복원과 마지막 원본 catalog 일치, observer 제거, CI 스택 정리는 성공했다.
+- **다음 후보:** `ink_s5_lost_link_candidates_v1` 하나의 반복 `course_document`를 동일 room snapshot 집합의 MATERIALIZED JOIN으로 바꾼다. `course_exits`, goal/censor helper, DISTINCT·정렬과 함수 권한/속성을 유지한다. HTML 준비 여부 필터를 추가하지 않는다. pinned지만 HTML 없는 snapshot도 원본처럼 취급한다. 후보 원본 SHA `f804f02a…ed72`, 예상 후보 SHA `702548ac…5aa0`이며 아직 DB 적용·동등성·성능 결과를 주장하지 않는다.
+- **비교 설계:** 같은 fixture의 고정 부모3개×계측all/none×원본/후보12회와, 원본24/후보24의 실제 public HTTP를 ABBA 순서로 비교한다. 실제 성공/실패·효과 수를 나누고 모든 요청을 보존한다. helper 전체 배열의 고정 입력 동등성을 별도로 확인한다. main·운영 DB·Edge·요금제 변경0, 기존 migration 변경0이다.
+
+---
+
 # 현재 상태 — 강화 룰렛 함수별 계측 준비 (2026-12-10)
 
 사용자의 자동 진행 요청에 따라 `investigate/s5-roulette-profile-20261210`에서 집중 실험을 준비했다. 기준은 이전 결과 문서 커밋 `c0009246fda2b6b343948704b7e198eb5298aadf`다. 아래 5.48초 관측 결과를 이어받되 새 계측은 아직 실행 전이며 성능 개선을 주장하지 않는다.
