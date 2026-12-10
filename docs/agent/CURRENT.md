@@ -1,3 +1,17 @@
+# 현재 상태 — 운영 지연 관측 후 PGSS 비교 구현 (2026-12-10)
+
+갱신: **2026-12-10 KST**. 구현 시작 기준 `fe2ccab07aaad58fde624add6d860942f499fab8`, 진단 PR #90의 `investigate/s5-latency-db77-20261210` 브랜치다. 아래 이전 기록은 당시 상태이며, 운영 확인 기준은 `e16028f4fdf6ab328bd10c7b0c5484f618330054`다.
+
+- **자원 3조건 완료 [산출물]:** [run 48365827125](https://github.com/Yu-HsH/wiki/actions/runs/48365827125)의 작은캐시/1GiB·큰캐시/1GiB·큰캐시/512MiB가 모두 완료됐다. 각 실제4브라우저195초에서 오류·재연결·8초 요청·OOM0이었다. DB만2CPU·swap0 제한, 운영 cron/누적 PGSS/아이템 사용이 없는 조건이다. 이전 아래 ‘준비’ 표시는 이 완료 결과로 대체한다.
+- **운영 실제 관측 [산출물, 2026-12-10 09:46~10:09 KST]:** 네 사용자 POST2,100건에서 STATE최대10.468초·room8.791초·action8.977초·Kion7.551초. 동시간 프로젝트 statement timeout42건(STATE28/room12/action1/exporter1), cron 두 실행은 job startup timeout11.656/10.067초. 09:59~10:00에 이미 응답이 낮아졌으며, 10:01:54 폐창 보고 뒤 두 DB표본은 게임active/aborted0이었다. 폐창이 회복 원인이라는 인과는 주장하지 않는다.
+- **새 가설 [코드·관측]:** exporter의 pg_stat_statements view 집계가 IO/BuffileRead를 보였다. 공식 PostgreSQL17.6 구현의 query-text materialization 경로는 비용 후보지만 CPU·메모리·IO 중 최초 병목은 미확정이다. 운영 통계 파일 크기 조회는 connector 규칙으로 차단됐으며 미실행·우회없음이다.
+- **이번 비교 [코드, 실행 전]:** `scripts/s5-pgss-profile-ci.mjs`와 `scripts/s5-pgss-profile-seed.mjs`는 DB77·512MiB·2CPU·swap0·work_mem2184kB에서 512개 합성 통계의 전체 SQL본문128B/32768B와 view/false 조회를2×2로 비교한다. reset은 폐기 로컬DB에서 seed전에1회. 실제distinctqueryid·본문bytes를검증하고 측정세션 track=none으로 관측자 이력증가를제외한다.
+- **측정 계약 [코드]:** 초기 SQL8회는 EXPLAIN(ANALYZE,BUFFERS,TIMING OFF)로 첫target호출과후속7회분리. 기존195초4브라우저에는합성30초주기·단일비행7slot의원문/false집계를붙인다. row/text검증은setup,195초안에서는본문조회추가없음. 새하니스운영호스트/외부자격증명입력거부·원본함수/제품/스키마보존·실패증거/스택정리계약유지.
+- **판정 범위:** 운영 통계규모·실제scrape주기·8분이후아이템/Kion/cron장애와동일한재현은아니다. 임시I/O나측정timeout은관측결과로보존하며근본해결로표기하지않는다. CI 실행결과는 실제완료후기준SHA와run을추가한다.
+- **적용 상태:** 조사브랜치에서사용자가요청한격리비교만진행한다. main·운영DB·Edge·플랜변경은없고, 이브랜치Vercel자동배포는비활성이다.
+
+---
+
 # 현재 상태 — Realtime 재실행 완료와 캐시·메모리 비교 준비 (2026-12-10)
 
 갱신: **2026-12-10 KST**. 청정 Realtime 실행의 코드 기준은 진단 PR #90의 `f8531ef4cace1ebf4bbcd495f2cecead9eb242b1`, 운영 main 확인 기준은 `e16028f4fdf6ab328bd10c7b0c5484f618330054`다. 이 섹션 이후 과거 기록은 당시 상태다.

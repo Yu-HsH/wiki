@@ -1,0 +1,62 @@
+name: S5 isolated PGSS text and reader comparison
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/s5-pgss-latency-profile.yml'
+      - 'scripts/s5-pgss-profile-*.mjs'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pgss:
+    name: DB77 PGSS ${{ matrix.cell }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        cell: [small-text, small-no-text, large-text, large-no-text]
+    env:
+      CI: 'true'
+      SUPABASE_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install locked dependencies and isolated Chromium
+        run: |
+          npm ci
+          npx --no-install playwright install --with-deps chromium
+      - name: Check diagnostic syntax and seed construction
+        run: |
+          node --check scripts/s5-pgss-profile-ci.mjs
+          node --check scripts/s5-pgss-profile-seed.mjs
+          node scripts/s5-pgss-profile-seed.mjs --self-check
+      - name: Start fresh disposable DB77 with local Realtime
+        run: npx --no-install supabase start --yes --exclude vector
+      - name: Open admission for local synthetic accounts
+        run: |
+          docker exec -i --user postgres supabase_db_wiki-packet13-r2-clean158 \
+            psql -Xw -U postgres -d postgres -v pr63_ci_database=postgres \
+            < scripts/open-pr63-ci-admission.psql
+      - name: Run fixed PGSS history and reader condition
+        run: node scripts/s5-pgss-profile-ci.mjs --local-only --cell=${{ matrix.cell }}
+      - name: Upload PGSS, resource, and raw Realtime evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: s5-db77-pgss-${{ matrix.cell }}
+          path: |
+            test-results/s5-latency-profile-pgss-${{ matrix.cell }}/**
+            test-results/s5-latency-profile-realtime/**
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Ensure disposable stack removal
+        if: always()
+        run: npx --no-install supabase stop --no-backup || true
