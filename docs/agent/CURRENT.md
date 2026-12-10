@@ -1,3 +1,58 @@
+# 현재 상태 — 룰렛 V2 단일 helper 최적화 격리 검증 완료·운영 미적용 (2026-12-10)
+
+최종 측정은 [run48491110305](https://github.com/Yu-HsH/wiki/actions/runs/48491110305), source `6b3fa0dc2305672ec102c53790092a7bc191304b`, tree `2038e2cec5e53415c329c6469463e176ce2897ed`다. 원본 ZIP SHA256은 `25eb25f1724bb6f1f3ddb32b7a28636a3b3b32f4dc4e8c8db4e5f9e80766a7f0`이다. 이 결과 갱신은 CURRENT·rollout-notes만 바꾸며 측정 코드와 검증한 SQL은 그대로다. 아래 이전 준비·실패·V1 기록은 당시 이력이다.
+
+- **변경:** `ink_s5_lost_link_candidates_v1` 하나에서 방 목적지 관계와 유효 출구 조인을 각각 MATERIALIZED로 계산한 뒤 기존 goal/censor 검사를 수행한다. 원본 course_exits, self/destination/goal/censor 조건, 목적지 page/revision, 마지막 DISTINCT·정렬·빈 배열, owner/ACL/OID/실행 속성을 유지했다. 잠금·추첨·검증 횟수는 그대로다. 최종 전체 정의 SHA256은 `c30ea545041f47125b68e4a29487d3172caaf8bd17ffd1b0165c95546f28c6d4`다.
+- **짝 비교:** 계측을 끈 3쌍은2,362.242→523.467ms(77.84%),2,372.982→546.928ms(76.95%),2,424.417→659.766ms(72.79%)다. 전체12직접 호출과6쌍을 보존했고 선택 child item/target/code가 일치한다. 임의 UUID·전체 최종 게임 상태 동등성을 주장하지 않는다.
+- **실제 API:** 원본/후보각24회, 총48룰렛+96이동을 ABBA 순서로 기록했다. 성공·효과2개각6회 SQL중앙2,377.100→587.497ms, HTTP중앙2,390.312→596.088ms다. 동반 정상 이동(MOVED)각11건 SQL중앙2,211.521→430.595ms, HTTP중앙2,230.417→442.434ms다. 무작위 효과가 다른 비짝 결과다. 전체 이동은 원본46MOVED+TRAP_STOPPED1+STALE_DOCUMENT1, 후보47MOVED+TRAP_STOPPED1이고 transport/collector오류0이다.
+- **병목 연결:** 직접 계측3회 helper는각24회, auto_execute는각74회로 유지됐다. course_document20,930–20,940→50–60회, censor24,372–26,112→3,612–5,352회, helper누적1,762–1,833→약30ms다. 2효과파동의 이동각12건 모두 같은표본의 trace/PID 잠금연결을 확인했으며 원본258/후보38표본이다. 표본수를 정확한 대기ms로 환산하지 않는다.
+- **동등성·보존:** 전체 배열68/68과 명시적 예상배열27·포함2·제외2 통과. 62회 reset각83테이블/의존5/sequence1 확인. 정확한 적용·원복 SQL, writer2개 종료 확인, candidate16설치/16원복, 마지막285함수catalog일치, 임시객체제거·역할/설정파일복원·스택제거 통과. 독립 감사는156통계쌍의7,129delta를 재계산해 불일치0을 확인했다.
+- **자원·한계:** 전체 읽기구간이SQL안에 들어온286cgroup표본에서 메모리 최대336.9MiB/상한512MiB, throttle/OOM/메모리압력 증가0이다. 전체DB 내부표본구간CPU이고 룰렛 단독/전체구간 적분이 아니다. 빠른 실패23파동은CPU측정null이다. 운영 하드웨어·8–10초 STATE/room/Kion지연·브라우저/Realtime 전체 해결을 주장하지 않는다. 후보에도약0.5–0.66초와동시이동수백ms가 남고 trap후보·enablement검사가 다음 비용후보다.
+- **검토·운영 경계:** [rollout-notes](../../server-proposals/s5-roulette-profile-20261210/rollout-notes.md)에 정확한 apply/rollback해시와 검증결과를 갱신했다. 15:21KST 운영 READ ONLY에서 원본/의존함수6개·DB77·제약조건 일치를 확인했으며 적용 직전 재확인이 필요하다. main은`e16028f4fdf6ab328bd10c7b0c5484f618330054`, 이번 운영DB·main·Edge·요금제 변경0이다. AGENTS.md§1의 이 함수 운영 적용 건별 승인이 남아 있다.
+
+---
+
+# 현재 상태 — 룰렛 1차 후보 검증 완료·남은 반복 검열 계산 보정 (2026-12-10)
+
+[run48489393840](https://github.com/Yu-HsH/wiki/actions/runs/48489393840)은 source `3cc7d2d009319d17187ced224719fd0670162d89`, tree `a7ebb60313b723ff53a070e2178f3b7bf4496774`에서 완료했다. 원본 ZIP SHA256은 `97c7c9116154e1ed3d1a18f4fe2a363114441b8c903bb040dc2f3ddec5143370`이다. 아래 이전 준비·실패 표시는 당시 이력이다.
+
+- **완료 범위:** helper 전체 배열 동등성68/68, 내부 A/B12회(고정 부모3개×계측all/none×원본/후보), 실제 public HTTP48파동/144요청을 모두 보존했다. 오류·계측 오류0, 정확한 적용·원복 SQL과 각 writer backend 종료 확인, 원본 카탈로그/설정/fixture 복원·스택 제거가 통과했다. 전체 fixture reset은62회다.
+- **독립 검산:** 원본 before/after156쌍에서 함수 delta6,862개를 다시 계산했고 불일치0이다. 첫 원본 직접 계측은6.386초, 같은 부모 계측 해제는4.415초였지만 이후 원본은1.930–2.030초다. `s5_room_pages_v1` 호출도21,006→205/201로 바뀌었다. 이를 캐시 하나의 효과나 모든 상황의70% 개선으로 단정하지 않는다. 사전 지정한 첫 표본을 삭제하지 않는다.
+- **1차 후보 성능:** 계측을 끈 세 짝은4,414.637→1,809.935ms(59.00%),2,014.557→1,630.083ms(19.08%),1,964.729→1,641.918ms(16.43%)다. 실제 HTTP 성공·자동효과2개는양쪽4회, SQL 중앙값2,466.024→2,065.428ms다. 다른 참가자의 정상 이동(MOVED) 중앙값은2,324.962ms(8건)→1,949.146ms(6건)이며 무작위 다른 효과끼리의 비짝 비교다. 원본 STALE_DOCUMENT1건, 후보 CENSORED_LINK/TRAP_STOPPED각1건도 제외하지 않고 별도 보존한다.
+- **다음 보정 근거:** 전체 룰렛의 `course_document` 계측 호출은14,839–20,932→49–52회로 줄었다. 하지만 검열 함수 호출18,282–24,372회가 남고 1차 후보 lost-link helper 누적시간도472–665ms다. 같은 helper 안에서 유효한 출구/목적지 조인을 먼저 MATERIALIZED 관계로 만들고, 그 관계에 기존 goal/censor 조건을 그대로 적용하는2차 후보를 비교한다. 다른 함수·잠금·게임 규칙은 이 후보의 변경 대상이 아니다.
+- **운영 상태:** 원격main은`e16028f4fdf6ab328bd10c7b0c5484f618330054`로 유지됨을 다시 확인했다. 운영 DB·Edge·요금제 변경0이며, 운영 STATE/room/Kion 지연 전체가 해결되었다고 주장하지 않는다. 2차 후보 전체 정의 SHA256은 `c30ea545041f47125b68e4a29487d3172caaf8bd17ffd1b0165c95546f28c6d4`이며 아직 실행 전이다.
+
+---
+
+# 현재 상태 — 룰렛 반복 문서 조회 병목 계측 완료·좁은 후보 비교 준비 (2026-12-10)
+
+집중 원본 실험 [run48483250773](https://github.com/Yu-HsH/wiki/actions/runs/48483250773)을 완료했다. source `954064ba715d94f2d2da6b2114b7de994dab648a`, tree `4119d9680454b5ae9f84a71cdf12eabfc8ce8d11`, 원본 ZIP SHA256 `d8405dd913b8ab1d1095d51366d44b391d54ce20bffeb81d2597ed3aeccaf3a1`이다. 아래 이전 준비·실패 기록은 당시 상태다.
+
+- **계측 검증:** rollback canary는 완료 호출3개를 실제 통계로 보존했다. 직접 원본 호출6회는 모두 강화 성공·자동 효과2개다. 계측3회의 `course_document`는20,940/20,928/14,843회, `lost_link_candidates`는24/24/17회 호출됐다. 독립 감사는 원본 before/after에서 함수 delta1,056개를 다시 계산해 불일치0을 확인했다.
+- **병목:** 직접 내부 처리1.910–2.562초에서 lost-link 후보 경로 total1.349–1.835초(약70–77%)가 걸렸다. `s5_room_pages_v1` 자체 시간은0.991–1.349초다. 부모 total과 자식 total을 더하지 않는다. 자동 효과에 lost_link가 선택되지 않아도 가능 후보 검사에서 같은 경로가 반복된다.
+- **실제 HTTP:** 재추첨 없는12회는 성공·효과2개4회와 실패8회였다. 성공 SQL2.417–2.773초, 실패6.927–12.327ms였다. 성공 파동의 이동8건 SQL2.232–2.613초, 다른 이동16건13.264–35.071ms이며 모두MOVED다. trace/PID/잠금 표본을 보존해 기존 시간상 추론보다 정확하게 연결할 수 있다. 이전 운영 전체8–10초 문제를 전부 설명하는 결론은 아니다.
+- **보존:** 원본 함수·역할·ALTER SYSTEM 파일 항목을 원복했다. restart-required 설정은 스택 제거 때 해소되며 reload만으로 원래 활성값이 되었다고 주장하지 않는다. snapshot19회 복원과 마지막 원본 catalog 일치, observer 제거, CI 스택 정리는 성공했다.
+- **다음 후보:** `ink_s5_lost_link_candidates_v1` 하나의 반복 `course_document`를 동일 room snapshot 집합의 MATERIALIZED JOIN으로 바꾼다. `course_exits`, goal/censor helper, DISTINCT·정렬과 함수 권한/속성을 유지한다. HTML 준비 여부 필터를 추가하지 않는다. pinned지만 HTML 없는 snapshot도 원본처럼 취급한다. 후보 원본 SHA `f804f02a…ed72`, 예상 후보 SHA `702548ac…5aa0`이며 아직 DB 적용·동등성·성능 결과를 주장하지 않는다.
+- **비교 설계:** 같은 fixture의 고정 부모3개×계측all/none×원본/후보12회와, 원본24/후보24의 실제 public HTTP를 ABBA 순서로 비교한다. 실제 성공/실패·효과 수를 나누고 모든 요청을 보존한다. helper 전체 배열의 고정 입력 동등성을 별도로 확인한다. main·운영 DB·Edge·요금제 변경0, 기존 migration 변경0이다.
+- **후보 설치·복원/검증 도구 보정:** [run48486269777](https://github.com/Yu-HsH/wiki/actions/runs/48486269777), source `a09baa908c7daae94a9e36702db375ab66903e99`, tree `9f0452a6089aeb80bb4ae0415bf9f6fd00cb3274`에서 실제 후보 설치·정확한 원복은 성공했다. 임시 함수 두 개를 연결할 때 `pg_get_functiondef` 끝에 없는 세미콜론을 추가하지 않아 동등성 사례 실행 전에 구문 오류로 중단됐다. 이 실행은 성능 비교 표본0이다. 실행 문자열에만 구분자를 추가했다. 다음 실행에는 오프라인 `proposed-apply.sql`/`proposed-rollback.sql` 자체의 로컬 적용→원복도 리허설한다.
+- **현재 운영 읽기 대조:** 2026-12-10 15:21 KST에 명시적인 READ ONLY transaction으로 확인한 운영 DB는PostgreSQL17.6, migration77/최신20261201094219다. 대상+의존 함수6개의 전체 정의 SHA와 owner/ACL/속성이 기준과 일치한다. 관련 PK/UNIQUE5개·유효한 유일 인덱스·free_wiki NOT NULL도 확인했다. 운영 쓰기나 플랜 변경은 수행하지 않았다.
+- **정확한 적용·원복 파일 리허설:** [run48487728697](https://github.com/Yu-HsH/wiki/actions/runs/48487728697), source `210e40d78032fb557ef521ba6596762171fa32a7`, tree `13c9316e32bea4126394180a528bc5db9c5272f6`에서 두 검토 SQL 자체의 격리 적용→원복은 성공했다. 변경된 함수는 대상 하나이며 원본 전체 정의·pg_proc·카탈로그가 돌아왔다. 이후 임시 함수 헤더가 `pg_temp_N` 대신 `pg_temp`로 출력되어 이름 정규화 검사에서 멈췄다. 동등성 사례·성능 표본은0이며 개선 결과에 포함하지 않는다. 허용하는 정확한 임시 스키마 이름만 보정하고, SQL 본문 전체 바이트 비교는 유지한다. 실패한 명령의 응답이 불확실할 때 해당 로컬 writer backend 종료를 확인한 뒤 원복하는 처리도 다음 실행에서 보강한다. 스택 제거는 성공했다.
+
+---
+
+# 현재 상태 — 강화 룰렛 함수별 계측 준비 (2026-12-10)
+
+사용자의 자동 진행 요청에 따라 `investigate/s5-roulette-profile-20261210`에서 집중 실험을 준비했다. 기준은 이전 결과 문서 커밋 `c0009246fda2b6b343948704b7e198eb5298aadf`다. 아래 5.48초 관측 결과를 이어받되 새 계측은 아직 실행 전이며 성능 개선을 주장하지 않는다.
+
+- **실험:** DB77 원본·4인·문서당870링크·DB512MiB/2CPU. 실제 예약 시작/이동/문서 준비/자연 두 슬롯 보급을 거친 뒤, 기존 보유 grant 하나만 강화 룰렛으로 바꾸는 명시적 합성 fixture다. 전체 product 데이터의 행 지문을 확인하며 각 사례 전 복원하고, 실제 STATE로 presence를 갱신한다.
+- **내부 프로파일:** 원본 draw로 성공+자동효과2개인 고정 부모 receipt 첫3개를 선택한다. 원본 `apply_match_command_v1` 진입을 track_functions all/none로 비교하고 전부 rollback한다. public RPC 재현이나 과거 사건의 정확한 replay가 아니다. 임의 child/reward UUID와 실제 시계는 유지된다.
+- **실제 HTTP:** 원본 public action을 호출하는 제한된 임시 invoker observer로 룰렛12회와200ms 뒤 일반 이동2회를 기록한다. 모든 결과를 보존하고 재추첨하지 않는다. RPC trace/PID/함수 통계/실제 blocker를 연결한다. HTTP의 profile on/off는 두 모드 모두 track_functions=all이므로 snapshot 부가 비용 비교다.
+- **보존:** 함수 통계의 rollback 계수는 실제 DB canary로 확인한다. 원본 함수 SHA·owner·ACL·관계 메타데이터·완전한 행 지문·공개 의존 데이터·역할 설정을 확인한다. 임시 객체는 제거한다. 원본 제품 함수나 migration 변경은 없다.
+- **실행 범위:** 새 push 전용 CI는 이 진단 브랜치에만 연결한다. Vercel preview도 비활성화했다. main·운영 DB·Edge·요금제 변경은0이다. 첫 계측 후 가장 큰 반복 계산을 근거로 좁은 후보를 선택한다.
+- **첫 CI 준비 실패:** [run48482566416](https://github.com/Yu-HsH/wiki/actions/runs/48482566416), source `72483a23879c11cddffc7b6e51e585199157f61b`, tree `63ae2e19dd9cdb318a5c9493b841c63d9ad5fb50`는 새 DB에 `cron.job`이 없는데 직접 조회한 계측 guard 오류로 초기 단계에서 멈췄다. 함수 계측·HTTP 표본0이며 성능 표본에 포함하지 않는다. 기존 다른 진단과 같이 테이블 존재를 먼저 확인하도록 보정하고 실제 두 자동 효과 응답 검증을 추가했다. 항상 실행되는 스택 정리는 성공했다.
+
+---
+
 # 현재 상태 — 강화 룰렛 5.48초 지연·동시 행동 잠금 대기 관측 (2026-12-10)
 
 갱신: **2026-12-10 KST**. 측정 기준 커밋은 `0be51c02d513872e5d519745cef5263e1567a3c7`, 실제 CI checkout은 `47494dadd0bbda9a4bec8415d8103c030423618b`, 공통 tree는 `252d22ad3bbd1465bddcd9b254551cde5af95abe`다. [run 48466330353](https://github.com/Yu-HsH/wiki/actions/runs/48466330353)의 두 900초 실행과 독립 감사를 완료했다. 이 절 아래의 이전 ‘진행 중/미실행’은 당시 기록이다. 이 갱신은 결과 문서만 바꾸며 새로운 코드 검증 성공을 뜻하지 않는다.

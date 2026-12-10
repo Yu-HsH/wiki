@@ -13,7 +13,8 @@
             "codex/wiki-race-playtest-followup-20261129": false,
             "codex/wiki-race-postrelease-feedback-20261129": false,
             "codex/reward-discovery-identity-20261130": false,
-            "investigate/s5-latency-db77-20261210": false
+            "investigate/s5-latency-db77-20261210": false,
+            "investigate/s5-roulette-profile-20261210": false
         }
     }
 }
