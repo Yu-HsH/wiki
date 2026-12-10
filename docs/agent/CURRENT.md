@@ -1,3 +1,18 @@
+# 현재 상태 — PGSS 2×2 비교 완료 (2026-12-10)
+
+갱신: **2026-12-10 KST**. 측정 코드 기준 `08700518fb099d556a369aff2463bfb7958cb9ca`, CI checkout `a340cf8eaa13ea19661fd2da5a423c3a5e8200bc`, 공통 tree `95dbfc488a07d53f29d1728808bf9b420a022734`. 진단 PR #90의 조사 브랜치이며, 아래 이전 섹션은 당시 이력이다.
+
+- **완료 범위 [산출물]:** [run 48454883140](https://github.com/Yu-HsH/wiki/actions/runs/48454883140)의 4개 cell 모두 완료. DB77·512MiB·실험용 2 CPU·swap 0·work_mem 2184kB, 512개 SQL 본문 64KiB/16MiB × 기존 view/false의 2×2다. 실제 본문 길이·SHA·512 distinct query ID·calls/rows 1과 seed 이후 reset/eviction 부재를 독립 검산했다.
+- **조회 자체 비용 [산출물]:** idle EXPLAIN 후속 7회 중앙값 small view/false = 1.279/0.909ms, large view/false = 41.690/0.905ms. large view만 8회 모두 root temp read/write 각각 2,076블록, 나머지 0. root와 Function Scan은 합산하지 않았다. 첫 호출은 따로 기록하며 cold-cache 결과가 아니다. 게임 구간의 수집기 7회 socket 중앙값은 3.454/2.193/46.632/2.470ms다.
+- **게임 결과와 핵심 한계 [산출물]:** 조건별 195.001초, 합계 HTTP 1,907건·STATE 1,007건·일반 이동 16건. HTTP/network/명시적 app false/8초 이상/Realtime 재가입 0. STATE p95는 52.505/50.432/52.520/67.106ms. **통계 수집 28회 전부 관측 HTTP 진행 구간과 겹침 0**이므로 게임 동시 처리 간섭 완화나 운영 8~10초 지연 해결로 해석하지 않는다.
+- **자원 [산출물]:** 구간 표본 memory.current 최대 293.520/298.477/325.656/320.379MiB, OOM·memory max-event·reclaim·CPU throttle 증가 0. 임시 블록 사용은 물리 디스크 병목의 증명이 아니다. DB만 cap한 환경이며 운영 Nano 전체 자원·오래된 통계·아이템/Kion/cron 장기 부하와 다르다.
+- **실패 보존 [산출물]:** 첫 [run 48454227261](https://github.com/Yu-HsH/wiki/actions/runs/48454227261)은 postgres role discovery 전에 SUSET 옵션을 넣은 wrapper 오류로 4개 모두 측정 전 실패했다. 알려진 로컬 superuser를 선택한 뒤 설정하도록 최소 수정한 재실행이다. 실패를 성능 표본에서 제외했다. EXPLAIN 64-bit Query Identifier의 JS Number 반올림은 rawOutput의 정확한 정수로 검산했고 시간/블록 수치는 일치했다.
+- **수정 후보 [공식 소스·실측]:** 운영에서 관측한 163바이트 SQL은 Supabase의 과거 exporter 설정과 일치한다. 두 숫자 집계의 소스만 pg_stat_statements(false)로 바꾸면 본문 조회를 제외할 수 있다. 관리형 exporter 설정의 고객 수정 API는 확인하지 못했으며, 운영 설정은 변경하지 않았다. 현재 운영 주기·통계 파일 크기는 미확인이다.
+- **다음 비교 [미실행]:** 통계 집계와 게임 요청을 같은 시점에 발행하고 실제 겹침을 검증하는 비교가 우선이다. 이후 장애 주입 없는 15분 4인 일반 이동·자연 아이템·Kion·동일 maintenance/cron 비교, 필요시 동일 조건 512/1024MiB를 비교한다. 이번 결과만으로 플랜 변경 효과를 확정하지 않는다.
+- **적용/기록:** main·운영 DB·Edge·요금제 변경 없음. 제품 파일 SHA `c8baa2396355a20e2709cd96b54c7a4d395a96b9bd2fb1939c44b7204afbc1ba` 유지. 원본 스키마·함수/소스 보존과 모든 격리 스택 제거 확인. 이 갱신은 문서만 변경하며 측정 코드는 위 기준 SHA다. 문서 기록으로 동일 실험을 반복하지 않는다. 별도 기존 장시간 회귀 job의 상태는 해당 run에서 확인하며, sustained SKIPPED를 성공으로 계산하지 않는다.
+
+---
+
 # 현재 상태 — 운영 지연 관측 후 PGSS 비교 구현 (2026-12-10)
 
 갱신: **2026-12-10 KST**. 비교 첫 실행 기준 `17dfa1031a7bd0f5589c420253911c16611541f4`, 진단 PR #90의 `investigate/s5-latency-db77-20261210` 브랜치다. 아래 이전 기록은 당시 상태이며, 운영 확인 기준은 `e16028f4fdf6ab328bd10c7b0c5484f618330054`다.
