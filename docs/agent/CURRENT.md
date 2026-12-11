@@ -1,3 +1,7 @@
+# 상태 조회 실험 사전 점검 보정 (2026-12-11 KST)
+
+기준 커밋 `bace29fe7dfa6a8bfb91d40059d65ebd7ca058b3`의 [첫 L 실행](https://github.com/Yu-HsH/wiki/actions/runs/48714088995)에서 psql의 참값 표기 `t`를 JSON으로 읽어 동시성 검증 전에 멈췄다. SQL에서 JSON 논리값을 반환하도록 보정했다. 조건과 게임 코드는 유지하고 L만 다시 실행한다.
+
 # 문서 이동과 상태 조회의 시점 불일치 검증 (2026-12-11 KST)
 
 기준 커밋 `11f7f96d500046567aca5f7e1f505a4a5b775c88`에서 로컬 전용 동시성 검사를 추가한다. [4인](https://github.com/Yu-HsH/wiki/actions/runs/48710861618/job/149733507167)과 [두 방](https://github.com/Yu-HsH/wiki/actions/runs/48710861618/job/149733507170) 실험 `915f66f`에서 같은 진행 버전과 다른 문서가 차례로 관측됐다. 임시 함수에서 읽기 순서를 고정하고 공개 이동·문서 API로 검증한다. 원본 함수의 정의는 변경하지 않는다.

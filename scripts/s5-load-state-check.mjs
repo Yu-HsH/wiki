@@ -30,10 +30,10 @@ export async function checkFrames({f,Connection,hash,jsonAsync,callRpc,stateArgs
   assert.equal(process.env.LOAD_CELL,'L');
   assert.equal(f.users.length,8);
   const def=await jsonAsync(stateSql);
-  assert.equal(await jsonAsync(`SELECT inet_server_addr() IS NULL AND current_database()='postgres' AND
+  assert.equal(await jsonAsync(`SELECT to_jsonb(inet_server_addr() IS NULL AND current_database()='postgres' AND
     current_setting('app.s5_latency_profile')='local-only' AND
     (SELECT provolatile='s' FROM pg_proc WHERE oid='ink_product_engine.get_group_item_s4_state_v1(uuid,jsonb,bigint)'::regprocedure)
-    AND (SELECT count(*) FROM ink_product.rooms)=1;`),true);
+    AND (SELECT count(*) FROM ink_product.rooms)=1);`),true);
   report.functionSha=hash(def);
   report.conditions='Direct private reader clone with deliberate advisory wait immediately after initial snapshot. Authenticated public movement and document. Exact interleaving, not prevalence. Only first descriptor and version evaluated.';
   report.samples=[];
