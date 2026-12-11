@@ -17,7 +17,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {cell: "H", db: 78}
+          - {cell: "J", db: 78}
+          - {cell: "K", db: 78}
     env:
       CI: 'true'
       SUPABASE_TELEMETRY_DISABLED: '1'
@@ -31,12 +32,16 @@ jobs:
         with:
           node-version: '22'
           cache: npm
-      - name: Check reviewed input and stage exact main browser fixture
+      - name: Check reviewed input and stage selected browser fixture
         run: |
           node scripts/s5-roulette-db78-rehearsal.mjs --check-only
           for file in scripts/s5-load-*.mjs scripts/s5-mixed-*.mjs; do node --check "$file"; done
-          git apply scripts/s5-load-main.patch
-          test "$(git hash-object components/group-items-jungle/GroupItemsJungle.jsx)" = '55b5d6f6b6f9a19a1a29e44c65a2838d40332c3d'
+          if [[ "$LOAD_CELL" == K ]]; then
+            test "$(git hash-object components/group-items-jungle/GroupItemsJungle.jsx)" = '89725060d76e9d2bb0d27add1343a5086bf6eba6'
+          else
+            git apply scripts/s5-load-main.patch
+            test "$(git hash-object components/group-items-jungle/GroupItemsJungle.jsx)" = '55b5d6f6b6f9a19a1a29e44c65a2838d40332c3d'
+          fi
       - name: Install locked local dependencies
         run: |
           npm ci --no-audit --no-fund

@@ -76,7 +76,7 @@ assert.deepEqual(actual,profile);
 const proof={commit:run('git',['rev-parse','HEAD']),tree:run('git',['rev-parse','HEAD^{tree}']),
   frontend:run('git',['hash-object','components/group-items-jungle/GroupItemsJungle.jsx']),
   ...check(level),imageDigest:EXPECTED_IMAGE_ID,Memory,MemorySwap,NanoCpus,profile:actual};
-assert.equal(proof.frontend,'55b5d6f6b6f9a19a1a29e44c65a2838d40332c3d');
+assert.equal(proof.frontend,process.env.LOAD_CELL==='K'?'89725060d76e9d2bb0d27add1343a5086bf6eba6':'55b5d6f6b6f9a19a1a29e44c65a2838d40332c3d');
 fs.mkdirSync('test-results/s5-load-stack',{recursive:true});
 fs.writeFileSync('test-results/s5-load-stack/proof.json',JSON.stringify(proof,null,2));
 console.log(JSON.stringify(proof));

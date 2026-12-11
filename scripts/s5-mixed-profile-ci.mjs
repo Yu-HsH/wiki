@@ -22,7 +22,7 @@ import { itemRaceBrowserRuntime } from "./item-race-review-runtime.mjs";
 
 const args = process.argv.slice(2);
 assert.equal(args.length, 3);
-const cell = args[1]?.match(/^--load=([ABCDE])$/)?.[1];
+const cell = args[1]?.match(/^--load=([ABCDEJK])$/)?.[1];
 if(cell){
   assert.equal(args[0],'--local-only');
   assert.ok(['--db=77','--db=78'].includes(args[2]));
@@ -33,10 +33,10 @@ assert.deepEqual(args.slice(0, 2), ["--local-only", "--analyze-public-cache"]);
 assert.ok(["--include-pgss-text=true", "--include-pgss-text=false"].includes(args[2]));
 }
 const dbLevel = cell ? Number(args[2].slice(-2)) : 77;
-const players = ({A:4,B:6,C:8,D:8,E:4})[cell] ?? 4;
+const players = ({A:4,B:6,C:8,D:8,E:4,J:8,K:8})[cell] ?? 4;
 const roomCount = cell==='E'?2:1;
 const clientCount = roomCount*players;
-const durationMs = cell==='C'?1200000:MIXED_DURATION_MS;
+const durationMs = cell==='C'?1200000:['J','K'].includes(cell)?300000:MIXED_DURATION_MS;
 const includePgssText = args[2] === "--include-pgss-text=true";
 const analyzePublicCache = true;
 assert.equal(process.env.CI, "true");
@@ -80,10 +80,10 @@ const report = {
 };
 if(cell){
   report.mode='isolated-browser-load';
-  report.workload={cell,dbLevel,players,rooms:roomCount,clients:clientCount,durationMs,heavy:cell==='D',
-    naturalItemsOnly:true,frontend:'e16028f4fdf6ab328bd10c7b0c5484f618330054'};
+  report.workload={cell,dbLevel,players,rooms:roomCount,clients:clientCount,durationMs,heavy:['D','J','K'].includes(cell),
+    naturalItemsOnly:true,frontend:cell==='K'?'PR90-link-memo-8972506':'e16028f4fdf6ab328bd10c7b0c5484f618330054'};
   report.limitations=[report.limitations[1],report.limitations[3],...report.limitations.slice(6),
-    'Only the main frontend difference is applied as a checked build fixture. Vite uses local review flags and local endpoints.',
+    'K uses the PR90 link memoization. All other cases use the exact main frontend fixture. Vite uses local review flags and local endpoints.',
     'Synthetic accounts, 870 links per document, actual UI after lobby setup, natural items. No synthetic exporter or overlap phase. Browser contexts share one runner.',
     'The timed observation starts once all players can act. An actual 20-minute session can expire during the last seconds of C.'];
 }
@@ -524,6 +524,13 @@ async function setupBrowserActor(f,index) {
   const context=await browser.newContext({viewport:{width:index===0?390:1280,height:844},serviceWorkers:'block',reducedMotion:'reduce'});
   contexts.push(context);
   await context.addInitScript(session=>{if(location.hostname==='127.0.0.1')localStorage.setItem('sb-127-auth-token',JSON.stringify(session));},f.users[index].session);
+  if(['J','K'].includes(cell))await context.addInitScript(()=>{
+    window.__s5ClickTimes=[];
+    document.addEventListener('click',e=>{
+      if(e.target.closest?.('.gip-document article.article-content a[data-wiki-title]'))
+        window.__s5ClickTimes.push(Date.now());
+    },true);
+  });
   await context.addInitScript(()=>{
     window.__s5RealtimeLongTasks=[];
     try {new PerformanceObserver(list=>{for(const item of list.getEntries())if(window.__s5RealtimeLongTasks.length<1000)
@@ -644,7 +651,7 @@ async function runLoad(fixtures,actors){
   workloadEpochMs=report.workloadEpochMs=Date.now();
   setPhase('mixed');captureObservers();save();
   console.log('Mixed observation started',JSON.stringify(report.workload));
-  const config={players,durationMs,heavy:cell==='D'};
+  const config={players,durationMs,heavy:['D','J','K'].includes(cell)};
   await Promise.all(fixtures.map(f=>{
     const r=report.rooms[f.group];
     r.offsetFromStartMs=workloadEpochMs-Date.parse(r.startup.startedAt);
@@ -652,6 +659,7 @@ async function runLoad(fixtures,actors){
       domSample,config,save:()=>{}});
   }));
   setPhase('observation-ended');
+  if(['J','K'].includes(cell))report.clickClocks=await Promise.all(actors.map(a=>a.page.evaluate(()=>window.__s5ClickTimes)));
   await maintenance.stop();report.maintenance=maintenance.evidence;
   await Promise.all(observers.map(o=>o.drain()));captureObservers();
   report.requiredCoverageMissing=[];

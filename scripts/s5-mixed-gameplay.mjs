@@ -162,7 +162,7 @@ async function closeTools(page) {
 
 export async function runMixedGameplay({ actors, fixture, epochMs, report, actions, domSample, save, config }) {
   const { players = 4, durationMs = MIXED_DURATION_MS, heavy = false } = config ?? {};
-  assert.ok([4, 6, 8].includes(players) && [MIXED_DURATION_MS, 1200000].includes(durationMs));
+  assert.ok([4, 6, 8].includes(players) && [MIXED_DURATION_MS, 1200000, 300000].includes(durationMs));
   assert.equal(typeof heavy, 'boolean');
   assert.equal(actors.length, players); assert.equal(fixture.loops.length, 2);
   assert.equal(new Set(actors.map(actor => actor.context)).size, players, 'Independent browser contexts per room');
@@ -254,6 +254,8 @@ export async function runMixedGameplay({ actors, fixture, epochMs, report, actio
         target.title, { timeout: 15000 });
       record.uiElapsedMs = Date.now() - record.atMs;
       record.rpcElapsedMs = response.elapsedMs ?? null;
+      record.rpcSentAtMs = response.atEpochMs;
+      record.rpcEndedAtMs = response.endEpochMs;
       record.after = await domSample(actor); record.success = record.after.title === target.title;
       assert.equal(record.success, true);
       const control = controls[index]; control.normalMoves++;
