@@ -17,8 +17,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {cell: "J", db: 78}
-          - {cell: "K", db: 78}
+          - {cell: "L", db: 78}
     env:
       CI: 'true'
       SUPABASE_TELEMETRY_DISABLED: '1'
@@ -45,7 +44,7 @@ jobs:
       - name: Install locked local dependencies
         run: |
           npm ci --no-audit --no-fund
-          if [[ "$LOAD_CELL" != F && "$LOAD_CELL" != H ]]; then npx --no-install playwright install --with-deps chromium; fi
+          if [[ "$LOAD_CELL" != F && "$LOAD_CELL" != H && "$LOAD_CELL" != L ]]; then npx --no-install playwright install --with-deps chromium; fi
       - name: Start disposable DB77
         run: npx --no-install supabase start --yes --exclude vector
       - name: Open admission on local socket and verify selected DB and limits
@@ -59,6 +58,7 @@ jobs:
             F) node scripts/s5-load-burst.mjs --local-only --db="$LOAD_DB" ;;
             H) node scripts/s5-load-trap-review.mjs --self-check
                node scripts/s5-load-burst.mjs --local-only --db="$LOAD_DB" --trap-review ;;
+            L) node scripts/s5-load-burst.mjs --local-only --db="$LOAD_DB" --state-check ;;
             G) node scripts/s5-load-lifecycle.mjs --local-only ;;
             *) node scripts/s5-mixed-profile-ci.mjs --local-only --load="$LOAD_CELL" --db="$LOAD_DB" ;;
           esac

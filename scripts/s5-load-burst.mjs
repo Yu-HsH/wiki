@@ -19,9 +19,10 @@ import { LOST_LINK_SIGNATURE, LOST_LINK_ORIGINAL_SHA256, LOST_LINK_CANDIDATE_SHA
 
 const db = Number(process.argv[3]?.split('=')[1]);
 assert.ok([77,78].includes(db));
+const stateCheck = process.argv[4]==='--state-check';
 const review = process.argv[4]==='--trap-review';
-assert.deepEqual(process.argv.slice(2), ['--local-only','--db='+db,...(review?['--trap-review']:[])]);
-if(review)assert.equal(db,78);
+assert.deepEqual(process.argv.slice(2), ['--local-only','--db='+db,...(review?['--trap-review']:stateCheck?['--state-check']:[])]);
+if(review||stateCheck)assert.equal(db,78);
 assert.equal(process.env.CI,'true'); assert.equal(process.env.GITHUB_ACTIONS,'true');
 assert.ok(process.env.RUNNER_TEMP);
 assert.ok(!process.env.DOCKER_HOST || process.env.DOCKER_HOST==='unix:///var/run/docker.sock');
@@ -67,6 +68,11 @@ if(review){
   report.mode='DB78-trap-review';
   report.review={};
   report.design.review='5 fixed parent IDs, instrumented and uninstrumented. 48 public waves, 24 per arm in ABBA order. Real independent draws and real clocks.';
+}
+if(stateCheck){
+  report.mode='DB78-read-move-interleaving';
+  report.design={actors:8,interleaveAfter:'product member snapshot, before heartbeat',clonesOnly:true};
+  report.frames={};
 }
 const save=()=>fs.writeFileSync(path.join(directory,'report.json'),JSON.stringify(report,null,2)+'\n');
 save();
@@ -435,11 +441,19 @@ try{
   });
   await stage('synthetic-fixture',async()=>{
     f=await createFixture();await finishFixture(f);
+    if(stateCheck)return;
     snapshot=createFixtureSnapshot({connection:new Connection('snapshot'),fixture:f,databaseUser,
       report:report.snapshot,expectedActors:8});
     await snapshot.capture();
     activity=new Connection('burst-activity');
   });
+  if(stateCheck){
+    await stage('state-read-during-move',async()=>{
+      const {checkFrames}=await import('./s5-load-state-check.mjs');
+      await checkFrames({f,Connection,hash,jsonAsync,callRpc,stateArgs,setupMove,report:report.frames,save});
+    });
+    report.status='completed';
+  }else{
   if(review)await stage('fixed-8-player-trap-comparison',async()=>{
     const connection=new Connection('fixed');
     try{await experiment.fixed({f,connection,snapshot,readStates});}
@@ -475,6 +489,7 @@ try{
   report.status=report.errors.length?'completed_with_errors':
     report.coverage.one&&report.coverage.two&&report.coverage.drawMiss&&report.coverage.twoTargets?'completed':'completed_with_coverage_gaps';
   if(report.errors.length)process.exitCode=1;
+  }
 }catch(error){
   report.errors.push({phase:report.phase,error:cleanError(error),source:error.stack?.match(/s5-load-[a-z-]+\.mjs:\d+:\d+/)?.[0]});
   console.error('local diagnostic',report.errors.at(-1).source,cleanError(error).slice(-600));
