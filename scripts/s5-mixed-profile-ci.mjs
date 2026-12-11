@@ -383,7 +383,13 @@ async function populateRoom(f){
 async function verifyLostLinkClosure(f) {
   // Read-only hypothetical member frames cover every reachable prepared page.
   // They do not move a member, choose a random destination, or alter a grant.
-  const witness = await jsonAsync(`BEGIN READ ONLY;
+  // The 8-player DB77 witness evaluates 56 synthetic member/page frames in
+  // one read-only query. Bound only this preflight, before the measured epoch.
+  const preflight=cell==='C'&&dbLevel===77;
+  const readWitness=preflight?async statement=>JSON.parse(await command('docker',psqlArgs(),
+    {input:statement,timeout:50000})):jsonAsync;
+  const witness = await readWitness(`BEGIN READ ONLY;
+    ${preflight?"SET LOCAL statement_timeout='40s';":''}
     WITH observed AS MATERIALIZED (SELECT clock_timestamp() AS at),
       room AS (SELECT * FROM ink_product.rooms WHERE id=${q(f.room)}),
       safe AS (SELECT s.* FROM room r CROSS JOIN LATERAL ink_product.s5_room_pages_v1(r.id) p
