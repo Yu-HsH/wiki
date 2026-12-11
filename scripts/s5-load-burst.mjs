@@ -19,7 +19,9 @@ import { LOST_LINK_SIGNATURE, LOST_LINK_ORIGINAL_SHA256, LOST_LINK_CANDIDATE_SHA
 
 const db = Number(process.argv[3]?.split('=')[1]);
 assert.ok([77,78].includes(db));
-assert.deepEqual(process.argv.slice(2), ['--local-only','--db='+db]);
+const review = process.argv[4]==='--trap-review';
+assert.deepEqual(process.argv.slice(2), ['--local-only','--db='+db,...(review?['--trap-review']:[])]);
+if(review)assert.equal(db,78);
 assert.equal(process.env.CI,'true'); assert.equal(process.env.GITHUB_ACTIONS,'true');
 assert.ok(process.env.RUNNER_TEMP);
 assert.ok(!process.env.DOCKER_HOST || process.env.DOCKER_HOST==='unix:///var/run/docker.sock');
@@ -35,7 +37,7 @@ const activeConnections=new Set(),processes=new Set();
 const cleanError=error=>String(error?.message??error).replace(/\beyJ[\w-]*\.[\w-]+\.[\w-]+\b/g,'[JWT]')
   .replace(/\bBearer\s+\S+/gi,'Bearer [REDACTED]').replace(/(?:https?|postgres(?:ql)?):\/\/[^\s"'<>]+/g,'[URL]').slice(-2500);
 const git=args=>{const r=spawnSync('git',args,{cwd:repoRoot,encoding:'utf8',stdio:['ignore','pipe','pipe']});assert.equal(r.status,0);return r.stdout.trim();};
-const plan = Array.from({length: 4}, () =>
+const plan = review ? Array.from({length:48},(_,i)=>i%8<4?'roulette':'mixed') : Array.from({length: 4}, () =>
   ['moves','roulette','mixed','ink','mixed','roulette','singles','roulette','mixed']).flat();
 const report = {
   version:1, mode:'8-player-authenticated-rpc-bursts',db,
@@ -61,6 +63,11 @@ const report = {
   ],
   setupCalls:[],phases:[],errors:[],waves:[],snapshot:{},
 };
+if(review){
+  report.mode='DB78-trap-review';
+  report.review={};
+  report.design.review='5 fixed parent IDs, instrumented and uninstrumented. 48 public waves, 24 per arm in ABBA order. Real independent draws and real clocks.';
+}
 const save=()=>fs.writeFileSync(path.join(directory,'report.json'),JSON.stringify(report,null,2)+'\n');
 save();
 const watchdog=setTimeout(()=>{report.status='budget_exceeded';report.errors.push('420-second burst script budget');save();
@@ -316,13 +323,13 @@ const activitySql=`SELECT jsonb_build_object('at',clock_timestamp(),'activity',
     AND a.backend_type='client backend' AND a.state='active'
     AND a.query ILIKE '%act_group_items_product_v1%';`;
 const helperSql=`SELECT encode(sha256(convert_to(pg_get_functiondef(${q(LOST_LINK_SIGNATURE)}::regprocedure),'UTF8')),'hex');`;
-let f,snapshot,activity;
+let f,snapshot,activity,experiment;
 async function wave(index,lane) {
   const restore=await snapshot.restore();
   const frames=await readStates(f,'wave-'+index);
   verifyInventory(f,frames);
   const rows=requests(f,frames,lane);
-  const sample={index,lane,restoreIndex:restore.index,actions:rows,activity:[],startedAt:new Date().toISOString()};
+  const sample={index,lane,...(review?{candidate:[1,2].includes(index%4)}:{}),restoreIndex:restore.index,actions:rows,activity:[],startedAt:new Date().toISOString()};
   report.waves.push(sample);
   let running=true;
   const collector=(async()=>{
@@ -420,6 +427,12 @@ try{
     report.roleSettings=await jsonAsync(`SELECT jsonb_object_agg(rolname,rolconfig) FROM pg_roles
       WHERE rolname IN ('authenticator','authenticated');`);
   });
+  if(review)await stage('isolated-review-regression',async()=>{
+    const {reviewHarness}=await import('./s5-load-trap-run.mjs');
+    experiment=await reviewHarness({db,databaseUser,sqlAsync,jsonAsync,hash,report:report.review,save});
+    await experiment.suite();
+    if(!report.review.pgTAP.passed)report.errors.push({phase:'local-regression',error:'pgTAP'});
+  });
   await stage('synthetic-fixture',async()=>{
     f=await createFixture();await finishFixture(f);
     snapshot=createFixtureSnapshot({connection:new Connection('snapshot'),fixture:f,databaseUser,
@@ -427,12 +440,20 @@ try{
     await snapshot.capture();
     activity=new Connection('burst-activity');
   });
+  if(review)await stage('fixed-8-player-trap-comparison',async()=>{
+    const connection=new Connection('fixed');
+    try{await experiment.fixed({f,connection,snapshot,readStates});}
+    finally{await connection.close();}
+  });
   await stage('public-http',async()=>{
-    for(const [index,lane] of plan.entries())await wave(index,lane);
+    for(const [index,lane] of plan.entries()){
+      if(review)await experiment.select([1,2].includes(index%4));
+      await wave(index,lane);
+    }
     report.helperAfter=await sqlAsync(helperSql);
     assert.equal(report.helperAfter,report.helper);
     assert.equal(report.waves.length,plan.length);
-    assert.equal(report.snapshot.restores.length,plan.length);
+    assert.equal(report.snapshot.restores.length,plan.length+(review?20:0));
     const actions=report.waves.flatMap(w=>w.actions);
     const draws=actions.filter(row=>row.operation==='roulette'&&row.result?.ok);
     const attacks=actions.filter(row=>row.operation==='attack'&&row.result?.ok);
@@ -455,9 +476,12 @@ try{
     report.coverage.one&&report.coverage.two&&report.coverage.drawMiss&&report.coverage.twoTargets?'completed':'completed_with_coverage_gaps';
   if(report.errors.length)process.exitCode=1;
 }catch(error){
-  report.errors.push({phase:report.phase,error:cleanError(error)});
+  report.errors.push({phase:report.phase,error:cleanError(error),source:error.stack?.match(/s5-load-[a-z-]+\.mjs:\d+:\d+/)?.[0]});
+  console.error('local diagnostic',report.errors.at(-1).source,cleanError(error).slice(-600));
   report.status='failed';process.exitCode=1;
 }finally{
+  try{if(experiment)await experiment.close();}
+  catch(error){report.errors.push({restore:cleanError(error)});report.status='restore_failed';process.exitCode=1;}
   try{if(snapshot)await snapshot.cleanup();}
   catch(error){report.errors.push({cleanup:cleanError(error)});report.status='cleanup_failed';process.exitCode=1;}
   await Promise.allSettled([...activeConnections].map(c=>c.close()));
