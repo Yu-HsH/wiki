@@ -46,7 +46,7 @@ jobs:
           docker exec -i --user postgres supabase_db_wiki-packet13-r2-clean158 \
             psql -Xw -U postgres -d postgres -v pr63_ci_database=postgres < scripts/open-pr63-ci-admission.psql
           node scripts/s5-load-stack.mjs --local-only 78
-      - name: Navigate with four synthetic players for 180 seconds
+      - name: Navigate with four synthetic players for 300 seconds
         run: |
           if [ "$QA_MODE" = normal ]; then
             node scripts/qa-pair-normal.mjs --local-only

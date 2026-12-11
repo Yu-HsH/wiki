@@ -38,10 +38,10 @@ requireThat(createHash('sha256').update(history).digest('hex')==='949489aefd53b9
 const dir=path.join(repoRoot,'test-results/qa-pair');
 fs.mkdirSync(dir,{recursive:true});
 const out=path.join(dir,'normal.json');
-const duration=180000, report={
+const duration=300000, report={
  mode:'normal', status:'running',sourceCommit:local('git',['rev-parse','HEAD']),dbLevel:78,
  workloadEpochMs:null,sessionStartedAt:null,actions:[],observers:[],errors:[],observedWorkloadMs:0,
- plannedWorkloadMs:duration,plannedClicks:[23,23,22,22],linksPerDocument:870
+ plannedWorkloadMs:duration,plannedClicks:[38,38,37,37],linksPerDocument:870
 };
 requireThat(report.sourceCommit===E.GITHUB_SHA,'Unexpected source');
 const save=()=>{fs.writeFileSync(out+'.tmp',JSON.stringify(report));fs.renameSync(out+'.tmp',out);};

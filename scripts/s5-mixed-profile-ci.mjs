@@ -43,7 +43,7 @@ const dbLevel = cell ? Number(args[2].slice(-2)) : 77;
 const players = ({A:4,B:6,C:8,D:8,E:4})[cell] ?? 4;
 const roomCount = cell==='E'?2:1;
 const clientCount = roomCount*players;
-const durationMs = pair?180000:cell==='C'?1200000:MIXED_DURATION_MS;
+const durationMs = pair?300000:cell==='C'?1200000:MIXED_DURATION_MS;
 const includePgssText = args[2] === "--include-pgss-text=true";
 const analyzePublicCache = true;
 assert.equal(process.env.CI, "true");
@@ -666,7 +666,7 @@ async function runLoad(fixtures,actors){
     r.autoChildren=events.filter(e=>e.automaticChild).length;
     r.checks=pair?{
       allPlayersMoved:g.coverage.allActorsMoved, everyMinute:g.coverage.allActorsMovedEachMinute,
-      clicks:g.coverage.totalNormalMoves===90, noExtraActions:!g.kionAttempts&&!g.coverage.totalItemAttempts
+      clicks:g.coverage.totalNormalMoves===150, noExtraActions:!g.kionAttempts&&!g.coverage.totalItemAttempts
     }:{
       allPlayersMoved:g.coverage.allActorsMoved, everyMinute:g.coverage.allActorsMovedEachMinute,
       naturalItemsEveryMinute:r.naturalByMinute.every(ids=>ids.length),
@@ -684,6 +684,7 @@ async function runLoad(fixtures,actors){
   if(report.maintenance.measurementErrors.length)report.errors.push('Maintenance execution failed');
   if(!report.maintenance.coverage?.minuteExecutionObserved||!report.maintenance.coverage?.dailyGateObserved)
     report.requiredCoverageMissing.push('maintenance');
+  if(pair) report.pairMaintenance={minute:report.maintenance.coverage?.minuteExecutionObserved===true,dailyGate:report.maintenance.coverage?.dailyGateObserved===true};
   if(mixedObservers.some(o=>o.stats.invalidScopes||o.stats.unreadableResponses||o.stats.kionSystemErrors||o.stats.droppedRows))
     report.errors.push('Mixed observer coverage or channel errors');
   if(observers.some(o=>!o.counts.signalJoinAcks||!o.counts.signalFrames||o.counts.signalSystemErrors||o.counts.droppedHttpRows||o.counts.droppedWebSocketRows))

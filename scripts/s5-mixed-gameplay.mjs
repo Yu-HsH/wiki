@@ -164,7 +164,7 @@ export async function runMixedGameplay({ actors, fixture, epochMs, report, actio
   const { players = 4, durationMs = MIXED_DURATION_MS, heavy = false } = config ?? {};
   const pair = config?.pair === true;
   if (pair) {
-    assert.equal(players,4); assert.equal(durationMs,180000); assert.equal(heavy,false);
+    assert.equal(players,4); assert.equal(durationMs,300000); assert.equal(heavy,false);
   } else assert.ok([4, 6, 8].includes(players) && [MIXED_DURATION_MS, 1200000].includes(durationMs));
   assert.equal(typeof heavy, 'boolean');
   assert.equal(actors.length, players); assert.equal(fixture.loops.length, 2);
@@ -582,7 +582,7 @@ export async function runMixedGameplay({ actors, fixture, epochMs, report, actio
   });
   if (!report.coverage.allActorsMovedEachMinute) report.coverageGaps.push('At least one actor/minute did not contain a successful ordinary move; inspect natural effects and UI skips.');
   if(pair) {
-    report.policy={players,normalMoveIntervalMs,scheduledMoves:90,manualItemCommands:false,kion:false};
+    report.policy={players,normalMoveIntervalMs,scheduledMoves:150,manualItemCommands:false,kion:false};
     report.coverage.plannedKionSends=0;
     report.coverage.plannedKionRecipientDeliveries=0;
     save(); return report;

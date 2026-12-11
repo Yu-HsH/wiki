@@ -31,17 +31,17 @@ function bucket(from,to){
   reopen:s.filter(x=>x.reopen).length,close:s.filter(x=>x.event==='socket_close').length,
   socketErrors:s.filter(x=>x.event==='socket_error').length};
 }
-const windows=[0,60000,120000].map(t=>bucket(t,t+60000));
-const all=bucket(0,180000);
-const report={mode,sha:r.sourceCommit,db:mode==='items'?r.workload?.dbLevel:r.dbLevel,status:r.status,
+const windows=[0,60000,120000,180000,240000].map(t=>bucket(t,t+60000));
+const all=bucket(0,300000);
+const report={mode,maintenance:r.pairMaintenance??null,sha:r.sourceCommit,db:mode==='items'?r.workload?.dbLevel:r.dbLevel,status:r.status,
  durationMs:room.gameplay?.observedMs??r.observedWorkloadMs,errors:r.errors?.length??0,collectorErrors:r.collectorErrors?.length??0,
  startupOffsetMs:room.offsetFromStartMs??(r.sessionStartedAt?epoch-Date.parse(r.sessionStartedAt):null),
  gaps:(r.requiredCoverageMissing??[]).filter(x=>/^[a-zA-Z0-9_-]+$/.test(x)),
  observedPlayers:obs.length,serverMoveCounts:r.serverMoveCounts??null,all,windows,actions,rpc,sockets};
-report.pass=report.db===78 && report.status==='completed' && report.durationMs>=180000 &&
+report.pass=report.db===78 && report.status==='completed' && report.durationMs>=300000 &&
  !report.errors&&!report.collectorErrors&&!report.gaps.length&&report.observedPlayers===4 &&
  obs.every(o=>o.webSockets.some(x=>x.event==='socket_open')) &&
- all.perPlayer.join(',')==='23,23,22,22'&&all.UI.n===90&&all.HTTP.n===90&&
+ all.perPlayer.join(',')==='38,38,37,37'&&all.UI.n===150&&all.HTTP.n===150&&
  !all.rejected&&!all.httpErrors&&!all.reopen&&!all.close&&!all.socketErrors&&
  windows.every(w=>w.perPlayer.every(n=>n>0));
 fs.mkdirSync('test-results/paired-summary',{recursive:true});
