@@ -1,6 +1,6 @@
-// Diagnostic only: exact DB77 in a fresh, pinned, disposable GitHub Actions stack.
+// Diagnostic only: exact DB77/78 in a fresh, pinned, disposable GitHub Actions stack.
 // No hosted endpoint, DB/container/workdir override or migration.
-// Real product routes and unproxied local Realtime; original DB77; no production endpoints.
+// Real product routes and unproxied local Realtime; pinned migration history; no production endpoints.
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
@@ -22,8 +22,21 @@ import { itemRaceBrowserRuntime } from "./item-race-review-runtime.mjs";
 
 const args = process.argv.slice(2);
 assert.equal(args.length, 3);
+const cell = args[1]?.match(/^--load=([ABCDE])$/)?.[1];
+if(cell){
+  assert.equal(args[0],'--local-only');
+  assert.ok(['--db=77','--db=78'].includes(args[2]));
+  assert.equal(process.env.GITHUB_REF,'refs/heads/investigate/s5-db78-load-20261211');
+  assert.equal(process.env.GITHUB_REPOSITORY,'Yu-HsH/wiki');
+}else{
 assert.deepEqual(args.slice(0, 2), ["--local-only", "--analyze-public-cache"]);
 assert.ok(["--include-pgss-text=true", "--include-pgss-text=false"].includes(args[2]));
+}
+const dbLevel = cell ? Number(args[2].slice(-2)) : 77;
+const players = ({A:4,B:6,C:8,D:8,E:4})[cell] ?? 4;
+const roomCount = cell==='E'?2:1;
+const clientCount = roomCount*players;
+const durationMs = cell==='C'?1200000:MIXED_DURATION_MS;
 const includePgssText = args[2] === "--include-pgss-text=true";
 const analyzePublicCache = true;
 assert.equal(process.env.CI, "true");
@@ -35,7 +48,7 @@ const runtime = itemRaceBrowserRuntime(false);
 const container = "supabase_db_wiki-packet13-r2-clean158";
 assert.equal(runtime.container, container);
 assert.equal(runtime.env.API_URL, "http://127.0.0.1:54321");
-const artifactDirectory = "test-results/s5-latency-profile-mixed";
+const artifactDirectory = cell ? "test-results/s5-load-browser" : "test-results/s5-latency-profile-mixed";
 const directory = path.join(repoRoot, artifactDirectory);
 fs.mkdirSync(directory, { recursive: true });
 const q = value => "'" + String(value).replaceAll("'", "''") + "'";
@@ -65,7 +78,16 @@ const report = {
   ], setupCalls: [], httpSettingsProbes: [], wikiFixtures: [], actions: [], browserSamples: [],
   databaseSamples: [], containerSamples: [], errors: [], collectorErrors: []
 };
-const save = () => fs.writeFileSync(path.join(directory, "report.json"), JSON.stringify(report, null, 2) + "\n");
+if(cell){
+  report.mode='isolated-browser-load';
+  report.workload={cell,dbLevel,players,rooms:roomCount,clients:clientCount,durationMs,heavy:cell==='D',
+    naturalItemsOnly:true,frontend:'e16028f4fdf6ab328bd10c7b0c5484f618330054'};
+  report.limitations=[report.limitations[1],report.limitations[3],...report.limitations.slice(6),
+    'Only the main frontend difference is applied as a checked build fixture. Vite uses local review flags and local endpoints.',
+    'Synthetic accounts, 870 links per document, actual UI after lobby setup, natural items. No synthetic exporter or overlap phase. Browser contexts share one runner.',
+    'The timed observation starts once all players can act. An actual 20-minute session can expire during the last seconds of C.'];
+}
+const save = () => fs.writeFileSync(path.join(directory, "report.json"), JSON.stringify(report, null, cell?0:2) + "\n");
 const cleanError = error => String(error?.message ?? error).replace(/\beyJ[\w-]*\.[\w-]+\.[\w-]+\b/g, "[JWT]").replace(/https?:\/\/[^\s"'<>]+/g, "[URL]").replace(/\bBearer\s+\S+/gi,"Bearer [REDACTED]").slice(-2500);
 const activeConnections = new Set();
 const watchdog = setTimeout(() => {
@@ -105,8 +127,8 @@ sql(`DO $guard$ BEGIN
 END $guard$;`);
 assert.equal(sql("SELECT count(*) FROM ink_product.rooms;"), "0", "Fresh dedicated DB required");
 report.migrations = json("SELECT jsonb_agg(version ORDER BY version) FROM supabase_migrations.schema_migrations;");
-assert.equal(report.migrations.length, 77);
-assert.equal(report.migrations.at(-1), "20261201094219");
+assert.equal(report.migrations.length, dbLevel);
+assert.equal(report.migrations.at(-1), dbLevel===77?"20261201094219":"20261210160548");
 assert.equal(sql("SELECT to_regprocedure('ink_product.touch_match_presence_v1(uuid,uuid,bigint)') IS NOT NULL;"), "t");
 report.settings = json(`SELECT jsonb_object_agg(name,jsonb_build_object('setting',setting,'unit',unit,'source',source))
   FROM pg_settings WHERE name IN ('server_version','shared_buffers','effective_cache_size','work_mem','jit','max_connections',
@@ -243,7 +265,7 @@ function createHttpProbe() {
   DO $guard$ BEGIN
     ASSERT current_setting('app.s5_latency_profile',true)='local-only';
     ASSERT current_database()='postgres' AND session_user=${q(databaseUser)} AND inet_server_addr() IS NULL;
-    ASSERT (SELECT count(*) FROM supabase_migrations.schema_migrations)=77;
+    ASSERT (SELECT count(*) FROM supabase_migrations.schema_migrations)=${dbLevel};
   END $guard$;
   CREATE FUNCTION public.${probeName}() RETURNS jsonb LANGUAGE sql STABLE SECURITY INVOKER SET search_path='' AS $probe$
     SELECT jsonb_build_object('pid',pg_backend_pid(),'sessionUser',session_user,'currentUser',current_user,
@@ -283,7 +305,7 @@ async function createFixture() {
     rulesVersion:'ink-s5-test-v1',catalogVersion:'ink-s5-test-v1',modePolicyVersion:'wikipedia-s5-test-v1',policyDigest:hash(token) } };
   const targets = Array.from({length:871}, (_,i) => ({ publicId:randomUUID(), page:String(98610000+i), revision:String(8100+i),
     title:i<2 ? `Realtime loop ${i} ${token}` : `Realtime target ${i} ${token}` }));
-  f.candidates = Array.from({length:4}, (_,i) => ({ publicId:randomUUID(), page:String(98600000+i),revision:String(7100+i),title:`Realtime candidate ${i} ${token}` }));
+  f.candidates = Array.from({length:clientCount}, (_,i) => ({ publicId:randomUUID(), page:String(98600000+i),revision:String(7100+i),title:`Realtime candidate ${i} ${token}` }));
   f.loops = targets.slice(0,2); f.cached = targets.slice(0,6); f.documents = [...f.candidates,...f.cached];
   for (const document of f.documents) {
     document.links = targets.filter(target => target.page!==document.page).slice(0,f.linkCount);
@@ -294,7 +316,7 @@ async function createFixture() {
     const sections = readLinkSections(parsed.documentHtml,parse);
     document.sections = Object.fromEntries(document.links.map(link=>[link.page,sections[link.title]??'본문']));
   }
-  for (let i=0;i<4;i++) {
+  for (let i=0;i<clientCount;i++) {
     const username=`rt_${token}_${i}`,email=username+'@local.test',password='Local-'+randomUUID()+'!';
     const created=await admin.auth.admin.createUser({email,password,email_confirm:true,user_metadata:{username,nickname:'Realtime '+i}});
     assert.equal(created.error,null);
@@ -328,23 +350,35 @@ async function createFixture() {
     INSERT INTO ink_product.entry_policy_v1 VALUES('review',${b}::jsonb,true,1,'group-3-8-20m-third-120s-v1')
       ON CONFLICT(channel) DO UPDATE SET binding=excluded.binding,admission_enabled=true;
     COMMIT;`);
+  const rooms=[];
+  for(let group=0;group<roomCount;group++){
+    const offset=group*players;
+    const room={...f,group,users:f.users.slice(offset,offset+players),
+      nicknames:Array.from({length:players},(_,i)=>'Realtime '+(offset+i)),
+      candidates:f.candidates.slice(offset,offset+players)};
+    await populateRoom(room);
+    rooms.push(room);
+  }
+  return rooms;
+}
+async function populateRoom(f){
   async function roomAction(index,operation,payload={}) {
     const expected=['create','join'].includes(operation)?null:sql(`SELECT version::text FROM ink_product.rooms WHERE id=${q(f.room)};`);
     const response=await callRpc(f.users[index].client,'act_group_items_product_room_v1',{p_operation:operation,
       p_room:['create','join'].includes(operation)?null:f.room,p_request:randomUUID(),p_expected_version:expected,p_binding:f.binding,p_payload:payload});
-    report.setupCalls.push({actor:index,operation,elapsedMs:response.elapsedMs,error:response.error,ok:response.data?.ok,code:response.data?.code});
+    report.setupCalls.push({group:f.group,actor:index,operation,elapsedMs:response.elapsedMs,error:response.error,ok:response.data?.ok,code:response.data?.code});
     assert.equal(response.error,null);assert.equal(response.data?.ok,true,'Setup public room action: '+operation);return response.data;
   }
   f.room=(await roomAction(0,'create',{freeWiki:true})).roomId;
   const code=sql(`SELECT code FROM ink_product.rooms WHERE id=${q(f.room)};`);
-  for(let i=0;i<4;i++) {if(i)await roomAction(i,'join',{roomCode:code});await roomAction(i,'candidate',{snapshotId:f.candidates[i].publicId});await roomAction(i,'ready');}
-  report.fixture={room:f.room,players:4,linkCount:f.linkCount,candidates:4,
+  for(let i=0;i<players;i++) {if(i)await roomAction(i,'join',{roomCode:code});await roomAction(i,'candidate',{snapshotId:f.candidates[i].publicId});await roomAction(i,'ready');}
+  f.evidence={room:f.room,players,linkCount:f.linkCount,candidates:players,
     policies:{phases:[1,2,3,4,5],channel:'review',lifecycle:'group-3-8-20m-third-120s-v1',
       source:'scripts/item-mode-launch.psql: production launch requires all five phase policies',
       scope:'fixture rows only; existing functions and schema are unchanged'},
     documents:f.documents.map(p=>({page:p.page,publicSnapshot:p.publicId,htmlBytes:Buffer.byteLength(p.html),textNodes:p.nodes.length,links:p.links.length,sha256:hash(p.html)})),
     publicCache:json("SELECT jsonb_build_object('pages',(SELECT count(*) FROM public.wiki_pages),'snapshots',(SELECT count(*) FROM public.wiki_page_snapshots),'links',(SELECT count(*) FROM public.wiki_snapshot_links));")};
-  return f;
+  if(!f.group)report.fixture=f.evidence;
 }
 async function verifyLostLinkClosure(f) {
   // Read-only hypothetical member frames cover every reachable prepared page.
@@ -387,7 +421,7 @@ async function verifyLostLinkClosure(f) {
            (n.nspname='ink_product' AND p.proname IN('course_document','course_exits','course_is_goal','s5_room_pages_v1','s5_cache_adjacent_wiki_v1')))))
       FROM room r;
     ROLLBACK;`);
-  report.fixture.movementClosure = witness;
+  f.evidence.movementClosure = witness;
   save();
   assert.equal(witness.readOnly,'on');
   assert.equal(witness.session,f.session);
@@ -397,17 +431,19 @@ async function verifyLostLinkClosure(f) {
   assert.deepEqual(witness.publicSnapshots.map(value=>value.id).sort(),f.documents.map(value=>value.publicId).sort());
   assert.ok(witness.cachedEdges.length>0 && witness.cachedEdges.every(value=>
     f.safeNavigationPages.includes(value.source)&&f.safeNavigationPages.includes(value.target)));
-  assert.equal(witness.frames.length,4*f.safeNavigationPages.length);
-  assert.deepEqual([...new Set(witness.frames.map(value=>value.actor))].sort(),[0,1,2,3]);
+  assert.equal(witness.frames.length,players*f.safeNavigationPages.length);
+  assert.deepEqual([...new Set(witness.frames.map(value=>value.actor))].sort(),f.users.map((_,i)=>i));
   assert.ok(witness.frames.every(value=>value.candidates.length>0&&value.candidates.every(page=>f.safeNavigationPages.includes(page))));
   assert.equal(witness.sources.length,10);
   const unchangedSources={
-    'ink_s5_lost_link_candidates_v1':'7d58a61ac6407e09b78ee7bb903cc8bb',
+    ...(dbLevel===77?{'ink_s5_lost_link_candidates_v1':'7d58a61ac6407e09b78ee7bb903cc8bb'}:{}),
     'ink_s5_lost_link_plan_v2':'08751a97c45e8e8a7f3b406cb5984a45',
     'ink_s5_phase1_auto_candidates_v1':'90884c8fb42e2340697bfe47fe796e13',
     'ink_s5_phase1_auto_execute_v1':'cb35b4951e0bdecec272f0d7eba8353a',
     'ink_s5_phase1_roulette_v1':'895d8bd9b322a0605541930402d6d1e2',
   };
+  if(dbLevel===78) assert.equal(witness.sources.find(v=>v.name==='ink_product_engine.ink_s5_lost_link_candidates_v1')?.sha256,
+    'c30ea545041f47125b68e4a29487d3172caaf8bd17ffd1b0165c95546f28c6d4');
   for(const [name,md5] of Object.entries(unchangedSources))
     assert.equal(witness.sources.find(value=>value.name==='ink_product_engine.'+name)?.md5,md5,name+' original definition');
   assert.ok(witness.sources.filter(value=>value.name.includes('ink_s5_lost_link_')).every(value=>value.volatility==='s'));
@@ -504,7 +540,7 @@ async function setupBrowserActor(f,index) {
     let body;try{body=route.request().postDataJSON();}catch{return route.fulfill({status:400,json:{code:'INVALID_FIXTURE_INPUT'}});}
     const page=f.documents.find(p=>p.page===String(body.pageId)&&p.revision===String(body.revisionId));
     if(!page)return route.fulfill({status:409,json:{code:'UNKNOWN_LOCAL_FIXTURE'}});
-    const record={actor:index,atMs:Date.now(),phase:currentPhase,page:page.page,includeDocument:Boolean(body.includeDocument),prepared:false};
+    const record={group:f.group,actor:index,atMs:Date.now(),phase:currentPhase,page:page.page,includeDocument:Boolean(body.includeDocument),prepared:false};
     report.wikiFixtures.push(record);
     if(body.includeDocument&&body.s5RoomId){
       if(body.s5RoomId!==f.room)return route.fulfill({status:409,json:{code:'WRONG_LOCAL_ROOM'}});
@@ -522,7 +558,7 @@ async function setupBrowserActor(f,index) {
   const mixedObserver=attachMixedObserver({page,actorIndex:index,actorId:f.users[index].id,apiUrl:runtime.env.API_URL,roomId:f.room,phase:()=>currentPhase});
   mixedObservers.push(mixedObserver);
   page.on('pageerror',error=>report.errors.push('Actor '+index+' page error: '+cleanError(error)));
-  return {page,context,observer,mixedObserver,index};
+  return {page,context,observer,mixedObserver,index,group:f.group,room:f.room};
 }
 async function domSample(actor) {
   return actor.page.evaluate(()=>{
@@ -545,7 +581,7 @@ async function startCollectors(f,actors) {
   await databaseObserver.exec("SET application_name='s5-mixed-profile-observer'; SET default_transaction_read_only=on;");
   const loop=async(name,interval,collect)=>{
     while(!collectorsStopped){const begin=Date.now();try{await collect();}catch(error){report.collectorErrors.push({name,atMs:Date.now(),error:cleanError(error)});}
-      await delay(Math.max(50,interval-(Date.now()-begin)));}
+      const next=Math.max(Date.now()+50,begin+interval);while(!collectorsStopped&&Date.now()<next)await delay(Math.min(1000,next-Date.now()));}
   };
   collectorTasks=[
     loop('database',1000,async()=>{
@@ -567,12 +603,90 @@ async function startCollectors(f,actors) {
       report.containerSamples.push({atMs:Date.now(),phase:currentPhase,containers:output.split('\n').filter(Boolean).map(line=>JSON.parse(line))});
     }),
     loop('browser',1000,async()=>{
-      const values=await Promise.all(actors.map(async actor=>({actor:actor.index,...await domSample(actor)})));
+      const values=await Promise.all(actors.map(async actor=>({group:actor.group,actor:actor.index,...await domSample(actor)})));
       report.browserSamples.push({atMs:Date.now(),phase:currentPhase,actors:values});
     }),
-    loop('artifact',5000,async()=>{captureObservers();save();})
+    loop('artifact',cell?60000:5000,async()=>{
+      captureObservers();save();
+      if(cell)console.log(JSON.stringify({cell,dbLevel,phase:currentPhase,seconds:Math.round((Date.now()-workloadEpochMs)/1000),
+        requests:report.observers.map(o=>o.http.length),moves:report.rooms?.map(r=>r.actions.filter(a=>a.success).length),
+        failures:report.observers.map(o=>o.counts.requestFailures)}));
+    })
   ];
 }
+async function runLoad(fixtures,actors){
+  report.rooms=fixtures.map(f=>({group:f.group,fixture:f.evidence,actions:[],gameplay:{}}));
+  report.observerOrder=actors.map(a=>({group:a.group,actor:a.index,room:a.room}));
+  const groups=fixtures.map(f=>actors.filter(a=>a.group===f.group));
+  for(const f of fixtures){
+    const r=report.rooms[f.group];
+    const initial=r.startup=await jsonAsync(gameWitnessSql(f));
+    assert.equal(initial.phase,'playing');assert.equal(initial.freeWiki,true);
+    assert.equal(initial.members.length,players);
+    assert.ok(initial.members.every(m=>Number(m.progressVersion)===0));
+    f.session=initial.session;
+    f.safeNavigationPages=[...new Set([...f.cached.map(doc=>doc.page),...initial.members.map(m=>String(m.page))])];
+    assert.ok(f.safeNavigationPages.every(id=>f.documents.some(doc=>doc.page===id)));
+    f.evidence.workloadSafeNavigationPages=f.safeNavigationPages;
+    await verifyLostLinkClosure(f);
+  }
+  assert.equal(new Set(fixtures.map(f=>f.session)).size,roomCount);
+  setPhase('maintenance-setup');report.maintenance={};
+  maintenance=await prepareMixedMaintenance({fixture:fixtures[0],fixtures,dbLevel,sqlAsync,report:report.maintenance,save});
+  await maintenance.start();
+  await until(()=>actors.every(a=>a.mixedObserver.latest?.sessionId===fixtures[a.group].session),'Initial scoped inventory frames');
+  workloadEpochMs=report.workloadEpochMs=Date.now();
+  setPhase('mixed');captureObservers();save();
+  console.log('Mixed observation started',JSON.stringify(report.workload));
+  const config={players,durationMs,heavy:cell==='D'};
+  await Promise.all(fixtures.map(f=>{
+    const r=report.rooms[f.group];
+    r.offsetFromStartMs=workloadEpochMs-Date.parse(r.startup.startedAt);
+    return runMixedGameplay({actors:groups[f.group],fixture:f,epochMs:workloadEpochMs,report:r.gameplay,actions:r.actions,
+      domSample,config,save:()=>{}});
+  }));
+  setPhase('observation-ended');
+  await maintenance.stop();report.maintenance=maintenance.evidence;
+  await Promise.all(observers.map(o=>o.drain()));captureObservers();
+  report.requiredCoverageMissing=[];
+  for(const f of fixtures){
+    const r=report.rooms[f.group],g=r.gameplay;
+    r.final=await jsonAsync(gameWitnessSql(f));
+    assert.equal(r.final.session,f.session);
+    assert.ok(g.observedMs>=durationMs&&g.observedMs<durationMs+5000,'Full timed observation');
+    const events=r.final.consumedGrantEvents.filter(e=>Date.parse(e.consumedAt)>=workloadEpochMs&&Date.parse(e.consumedAt)<workloadEpochMs+durationMs);
+    r.naturalByMinute=Array.from({length:durationMs/60000},(_,m)=>events.filter(e=>!e.automaticChild&&Math.floor((Date.parse(e.consumedAt)-workloadEpochMs)/60000)===m).map(e=>e.itemId));
+    r.autoChildren=events.filter(e=>e.automaticChild).length;
+    r.checks={
+      allPlayersMoved:g.coverage.allActorsMoved, everyMinute:g.coverage.allActorsMovedEachMinute,
+      naturalItemsEveryMinute:r.naturalByMinute.every(ids=>ids.length),
+      allPlayersUsedItems:g.coverage.itemActors.length===players,
+      kion:g.coverage.allKionAcceptedAndDelivered&&g.kionAttempts===g.coverage.plannedKionSends
+    };
+    for(const [key,ok] of Object.entries(r.checks))if(!ok)report.requiredCoverageMissing.push(f.group+'-'+key);
+    if(!g.coverage.allActorsMoved || !g.coverage.totalAcceptedItemCommands || !r.naturalByMinute.flat().length)
+      report.errors.push('No mixed activity or incomplete actor coverage in room '+f.group);
+    if(g.errors.length)report.errors.push('UI exceptions in room '+f.group+': '+g.errors.length);
+    if(r.final.phase!=='playing'&&!(cell==='C'&&Date.parse(r.final.observedAt)-Date.parse(r.startup.startedAt)>=1200000))
+      report.errors.push('Unexpected room end in '+f.group);
+  }
+  if(report.maintenance.measurementErrors.length)report.errors.push('Maintenance execution failed');
+  if(!report.maintenance.coverage?.minuteExecutionObserved||!report.maintenance.coverage?.dailyGateObserved)
+    report.requiredCoverageMissing.push('maintenance');
+  if(mixedObservers.some(o=>o.stats.invalidScopes||o.stats.unreadableResponses||o.stats.kionSystemErrors||o.stats.droppedRows))
+    report.errors.push('Mixed observer coverage or channel errors');
+  if(observers.some(o=>!o.counts.signalJoinAcks||!o.counts.signalFrames||o.counts.signalSystemErrors||o.counts.droppedHttpRows||o.counts.droppedWebSocketRows))
+    report.errors.push('Realtime or observer loss');
+  report.requestFailures=observers.reduce((sum,o)=>sum+o.counts.requestFailures,0);
+  await settingsProbes(fixtures[0],'after-observation');
+  await Promise.all(actors.map(a=>a.page.screenshot({path:path.join(directory,'room-'+a.group+'-player-'+a.index+'.png'),animations:'disabled'})));
+  report.status=report.errors.length||report.collectorErrors.length||report.requestFailures?'completed_with_measurement_errors':
+    report.requiredCoverageMissing.length?'completed_with_coverage_gaps':'completed';
+  console.log(JSON.stringify({status:report.status,missing:report.requiredCoverageMissing,
+    rooms:report.rooms.map(r=>({phase:r.final.phase,coverage:r.gameplay.coverage,uiErrors:r.gameplay.errors.length}))}));
+  if(report.status==='completed_with_measurement_errors')process.exitCode=1;
+}
+
 async function stopCollectors() {
   collectorsStopped=true;
   await Promise.allSettled(collectorTasks);
@@ -591,7 +705,8 @@ async function stopProcess(child) {
 }
 
 try {
-  fixtureState=await createFixture();
+  const fixtures=await createFixture();
+  fixtureState=fixtures[0];
   if (analyzePublicCache) {
     const analysisStarted=performance.now();
     report.publicCacheAnalyze={startedAt:new Date().toISOString(),tables:['public.wiki_pages','public.wiki_page_snapshots','public.wiki_snapshot_links'],completed:false};
@@ -608,11 +723,11 @@ try {
   createHttpProbe();await settingsProbes(fixtureState,'before-browser');
   await buildFrontend();browser=await chromium.launch();
   const actors=[];
-  for(let i=0;i<4;i++)actors.push(await setupBrowserActor(fixtureState,i));
+  for(const f of fixtures)for(let i=0;i<players;i++)actors.push(await setupBrowserActor(f,i));
   setPhase('route-setup');
-  await Promise.all(actors.map(actor=>actor.page.goto(previewUrl+'/multiplayer/group-items/'+fixtureState.room,{waitUntil:'domcontentloaded',timeout:45_000})));
+  await Promise.all(actors.map(actor=>actor.page.goto(previewUrl+'/multiplayer/group-items/'+actor.room,{waitUntil:'domcontentloaded',timeout:45_000})));
   await Promise.all(actors.map(actor=>actor.page.locator('[data-product-group-phase="waiting"]').waitFor({state:'visible',timeout:30_000})));
-  await until(()=>observers.every(observer=>observer.counts.signalJoinAcks>0&&observer.counts.activeSignalSubscriptions>0),'Four real recipient-scoped signals subscriptions',30_000);
+  await until(()=>observers.every(observer=>observer.counts.signalJoinAcks>0&&observer.counts.activeSignalSubscriptions>0),'All real recipient-scoped signals subscriptions',30_000);
   report.preStartObservers=observers.map(observer=>observer.snapshot(Date.now()));
   assert.ok(observers.every(observer=>observer.counts.stateRequests===0),'No STATE warmup before actual UI start');
   report.preStartWitness=await jsonAsync(gameWitnessSql(fixtureState));
@@ -620,11 +735,14 @@ try {
   report.collectorsStartedAt=new Date().toISOString();
   await startCollectors(fixtureState,actors);
   setPhase('startup');report.startClickedAt=new Date().toISOString();
-  await actors[0].page.getByRole('button',{name:'경기 시작',exact:true}).click({timeout:15_000});
+  await Promise.all(actors.filter(a=>a.index===0).map(a=>a.page.getByRole('button',{name:'경기 시작',exact:true}).click({timeout:15_000})));
   await until(async()=>{
     const values=await Promise.all(actors.map(domSample));
     return values.every(value=>value.phase==='playing'&&value.articlePresent&&!value.readOnly&&!value.statusBanner);
-  },'Four actual clients ready with rendered documents',55_000);
+  },'All clients ready with rendered documents',55_000);
+  if(cell) {
+    await runLoad(fixtures,actors);
+  }else{
   report.startupWitness=await jsonAsync(gameWitnessSql(fixtureState));
   assert.equal(report.startupWitness.phase,'playing');assert.equal(report.startupWitness.freeWiki,true);
   assert.ok(report.startupWitness.members.every(member=>Number(member.progressVersion)===0));
@@ -729,8 +847,9 @@ try {
   report.status=report.errors.length||report.collectorErrors.length||report.requestFailures?'completed_with_measurement_errors':
     report.coverageStatus==='coverage_gaps'?'completed_with_coverage_gaps':'completed';
   if(report.status!=='completed')process.exitCode=1;
+  }
 }catch(error){
-  report.status='diagnostic_failed';report.errors.push(cleanError(error));process.exitCode=1;
+  report.status='diagnostic_failed';report.errors.push(cleanError(error));console.error(cleanError(error.stack));process.exitCode=1;
 }finally{
   setPhase('cleanup');
   if(maintenance){try{await maintenance.stop();report.maintenance=maintenance.evidence;}catch(error){report.errors.push('Maintenance cleanup: '+cleanError(error));report.status='cleanup_failed';process.exitCode=1;}}

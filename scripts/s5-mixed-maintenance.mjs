@@ -1,4 +1,4 @@
-// Diagnostic only. The caller must already have pinned the disposable local DB77
+// Diagnostic only. The caller must already have pinned the disposable local DB77/78
 // container. This module has no connection string, endpoint, shell or environment
 // override. It uses only the caller's guarded SQL callback.
 import assert from "node:assert/strict";
@@ -29,11 +29,16 @@ const jobsSql = "SELECT coalesce(jsonb_agg(to_jsonb(j) ORDER BY job),'[]'::jsonb
  * Pass the caller's report.maintenance object as report. Returned evidence is
  * that same object, so intermediate progress and the final shape stay identical.
  */
-export async function prepareMixedMaintenance({ fixture, sqlAsync, report, save = () => {} }) {
+export async function prepareMixedMaintenance({ fixture, sqlAsync, report, save = () => {}, fixtures = [fixture], dbLevel = 77 }) {
   assert.equal(typeof sqlAsync, "function");
   assert.ok(report && typeof report === "object");
   assert.match(fixture?.room ?? "", /^[0-9a-f-]{36}$/i);
   const json = async statement => scalar(await sqlAsync(statement));
+  assert.ok([77,78].includes(dbLevel));
+  assert.ok([1,2].includes(fixtures.length) && fixtures[0]===fixture);
+  for(const f of fixtures) for(const id of [f.room,f.session]) assert.match(id,/^[a-f0-9-]{36}$/);
+  const matches = fixtures.map(f=>'(id='+q(f.room)+'::uuid AND session_id='+q(f.session)+'::uuid)').join(' OR ');
+  const sessions = fixtures.map(f=>q(f.session)+'::uuid').join(',');
   const namespace = "s5_mixed_maint_" + randomUUID().replaceAll("-", "").slice(0, 16);
   const ns = ident(namespace);
   const evidence = Object.assign(report, {
@@ -50,7 +55,7 @@ export async function prepareMixedMaintenance({ fixture, sqlAsync, report, save 
     },
     exactMatches: ["Unmodified DB77 run_maintenance_v1 and its existing callees", "postgres execution role", "limit 50", "UTC minute / five-minute cron expressions"],
     approximations: [
-      "Only the synthetic four-player room/session exists. No production backlog, old terminal rooms, hosted storage, or external scheduler is copied.",
+      "Only the allowlisted synthetic rooms and sessions exist. No production backlog, old terminal rooms, hosted storage, or external scheduler is copied.",
       "Calls add a read-only fixture-scope guard and one local diagnostic result insert. An 8-second statement timeout, work_mem 2184kB and jit off match this local experiment's bounded SQL settings; hosted cron effective GUCs were not observed.",
       "The daily gate starts at next UTC midnight, matching the observed incident's already-completed daily job. This does not force or claim coverage of a 30-day retention backlog.",
       "Minute due time starts at the next minute boundary. Absolute production dates, existing due lag and prior maintenance errors are not replayed."
@@ -78,12 +83,12 @@ export async function prepareMixedMaintenance({ fixture, sqlAsync, report, save 
     'targetRoomCount',(SELECT count(*) FROM ink_product.rooms WHERE id=${q(fixture.room)}::uuid),
     'session',(SELECT session_id FROM ink_product.rooms WHERE id=${q(fixture.room)}::uuid),
     'sessionCount',(SELECT count(*) FROM ink_product_engine.ink_sessions_v1),
-    'otherRooms',(SELECT count(*) FROM ink_product.rooms WHERE id<>${q(fixture.room)}::uuid),
+    'otherRooms',(SELECT count(*) FROM ink_product.rooms WHERE NOT (${matches})),
     'v4Rooms',(SELECT count(*) FROM duel_v4.rooms));`;
   const assertScope = scope => {
-    assert.equal(scope.roomCount, 1, "Maintenance requires exactly its fixture room");
+    assert.equal(scope.roomCount, fixtures.length, "Maintenance requires exactly its fixture rooms");
     assert.equal(scope.targetRoomCount, 1);
-    assert.equal(scope.sessionCount, 1, "Maintenance requires exactly its fixture session");
+    assert.equal(scope.sessionCount, fixtures.length, "Maintenance requires exactly its fixture sessions");
     assert.equal(scope.otherRooms, 0);
     assert.equal(scope.v4Rooms, 0, "No v4 room may be affected by daily retention");
     assert.match(scope.session ?? "", /^[0-9a-f-]{36}$/i);
@@ -264,9 +269,9 @@ COMMIT;`;
       IF current_setting('app.s5_latency_profile',true) IS DISTINCT FROM 'local-only'
         OR current_database()<>'postgres' OR inet_server_addr() IS NOT NULL
         OR NOT EXISTS(SELECT FROM pg_roles WHERE rolname=current_user AND rolsuper)
-        OR (SELECT count(*) FROM supabase_migrations.schema_migrations)<>77
-        OR (SELECT max(version) FROM supabase_migrations.schema_migrations)<>'20261201094219'
-      THEN RAISE EXCEPTION 'LOCAL_MIXED_MAINTENANCE_DB77_GUARD'; END IF;
+        OR (SELECT count(*) FROM supabase_migrations.schema_migrations)<>${dbLevel}
+        OR (SELECT max(version) FROM supabase_migrations.schema_migrations)<>${q(dbLevel===77?'20261201094219':'20261210160548')}
+      THEN RAISE EXCEPTION 'LOCAL_MIXED_MAINTENANCE_DB_GUARD'; END IF;
     END $guard$;`);
     evidence.scopeBefore = await json(scopeSql); assertScope(evidence.scopeBefore);
     before = {
@@ -318,10 +323,11 @@ COMMIT;`;
       BEGIN
         IF current_database()<>'postgres'
           OR NOT EXISTS(SELECT FROM ink_product.rooms WHERE id=${q(fixture.room)}::uuid AND session_id=${q(session)}::uuid)
-          OR EXISTS(SELECT FROM ink_product.rooms WHERE id<>${q(fixture.room)}::uuid)
-          OR EXISTS(SELECT FROM ink_product_engine.ink_sessions_v1 WHERE session_id<>${q(session)}::uuid)
+          OR (SELECT count(*) FROM ink_product.rooms WHERE ${matches})<>${fixtures.length}
+          OR EXISTS(SELECT FROM ink_product.rooms WHERE NOT coalesce((${matches}),false))
+          OR EXISTS(SELECT FROM ink_product_engine.ink_sessions_v1 WHERE session_id NOT IN (${sessions}))
           OR EXISTS(SELECT FROM duel_v4.rooms)
-          OR EXISTS(SELECT FROM ink_product.group_lifecycle_v1 WHERE room_id=${q(fixture.room)}::uuid AND closed_at<=clock_timestamp()-interval '30 days')
+          OR EXISTS(SELECT FROM ink_product.group_lifecycle_v1 WHERE closed_at<=clock_timestamp()-interval '30 days')
         THEN RAISE EXCEPTION 'MIXED_MAINTENANCE_FIXTURE_SCOPE_CHANGED'; END IF;
       END $scope$;
       REVOKE ALL ON FUNCTION ${ns}.assert_fixture_v1() FROM PUBLIC;

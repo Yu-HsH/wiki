@@ -27,7 +27,7 @@ export function naturalItemDecision(slot, grant, safety = {}) {
   return { use: true, operation: ITEM_OPERATIONS[slot.itemId] ?? slot.itemId };
 }
 
-// Attach before route navigation so that the four actual clients' subscriptions
+// Attach before route navigation so that the actual clients' subscriptions
 // and initial inventory are observed. State body is retained only in memory as
 // a narrow inventory/supply subset; raw payloads, headers and tokens are absent.
 export function attachMixedObserver({ page, actorIndex, actorId, apiUrl, roomId, phase }) {
@@ -90,8 +90,15 @@ export function attachMixedObserver({ page, actorIndex, actorId, apiUrl, roomId,
         readOnly: body.readOnly, status: body.self?.status, progressVersion: body.self?.progressVersion,
         currentPageId: body.self?.currentPageId,
         lastClosedRound: body.supply?.lastClosedRound,
+        // Keep only the time bounds of effects eligible for correction. Server
+        // checks the actual frame, eligibility, protection and receipt ordering.
+        correctionWindows: [...(body.effects ?? []), ...(body.itemEffects ?? [])]
+          .filter(effect => ['ink', 'censor', 'stun', 'thunder_seal'].includes(effect.kind))
+          .map(effect => ({ starts: Date.parse(effect.kind === 'thunder_seal' ? effect.payload?.sealStartsAt : effect.startsAt),
+            expires: Date.parse(effect.expiresAt) })),
+        protected: Boolean(body.protection),
         inventory: (Array.isArray(body.inventory) ? body.inventory : []).map(grant => ({
-          itemId: grant.itemId, effectiveTier: grant.effectiveTier, grantId: grant.grantId,
+          itemId: grant.itemId, slotIndex: grant.slotIndex, effectiveTier: grant.effectiveTier, grantId: grant.grantId,
         })) };
       if (latest.status === 'playing' && latest.currentPageId != null) observedPageIds.add(String(latest.currentPageId));
       stats.successfulStates++;
@@ -153,14 +160,24 @@ async function closeTools(page) {
   }
 }
 
-export async function runMixedGameplay({ actors, fixture, epochMs, report, actions, domSample, save }) {
-  assert.equal(actors.length, 4); assert.equal(fixture.loops.length, 2);
-  assert.equal(new Set(actors.map(actor => actor.context)).size, 4, 'Four independent actual browser contexts');
+export async function runMixedGameplay({ actors, fixture, epochMs, report, actions, domSample, save, config }) {
+  const { players = 4, durationMs = MIXED_DURATION_MS, heavy = false } = config ?? {};
+  assert.ok([4, 6, 8].includes(players) && [MIXED_DURATION_MS, 1200000].includes(durationMs));
+  assert.equal(typeof heavy, 'boolean');
+  assert.equal(actors.length, players); assert.equal(fixture.loops.length, 2);
+  assert.equal(new Set(actors.map(actor => actor.context)).size, players, 'Independent browser contexts per room');
+  assert.ok(actors.every((actor, index) => actor.index === index));
+  const nicknames = fixture.nicknames ?? actors.map((_, i) => 'Realtime ' + i);
+  assert.equal(nicknames.length, players); assert.equal(new Set(nicknames).size, players);
   assert.ok(actors.every(actor => actor.mixedObserver && actor.mixedObserver.latest?.sessionId === fixture.session));
-  const endEpochMs = epochMs + MIXED_DURATION_MS;
-  Object.assign(report, { startedAtEpochMs: epochMs, plannedDurationMs: MIXED_DURATION_MS, scheduledEndEpochMs: endEpochMs,
-    policy: { normalMoveIntervalMs: 8000, itemAttemptIntervalMs: 14000, kionIntervalMs: 30000,
-      kionSenders: 'one rotating sender each 30 seconds', naturalItemsOnly: true, faultInjection: false,
+  const endEpochMs = epochMs + durationMs, minutes = durationMs / 60000;
+  const normalMoveIntervalMs = heavy ? 3000 : 8000, itemAttemptIntervalMs = heavy ? 2000 : config ? 5000 : 14000;
+  const kionIntervalMs = heavy ? 5000 : 30000, plannedKionSends = durationMs / kionIntervalMs;
+  const nameFor = index => nicknames[index];
+  Object.assign(report, { startedAtEpochMs: epochMs, plannedDurationMs: durationMs, scheduledEndEpochMs: endEpochMs,
+    policy: { players, heavy, normalMoveIntervalMs, itemAttemptIntervalMs, kionIntervalMs,
+      kionSenders: 'one rotating sender per room each ' + kionIntervalMs / 1000 + ' seconds', naturalItemsOnly: true, faultInjection: false,
+      ...(config ? { defense: 'Prioritize a real warning or a currently observed correctable effect. Coordinate ink (up to two targets), censor and thunder toward synthetic players holding defenses. Other targets rotate.' } : {}),
       retainedItems: [
         ...(!fixture.lostLinkClosureVerified ? RETAINED_MOVEMENT_ITEMS : []),
         ...(!fixture.enhancedRouletteClosureVerified ? ['enhanced roulette'] : []),
@@ -169,13 +186,21 @@ export async function runMixedGameplay({ actors, fixture, epochMs, report, actio
       lostLink: 'Allowed only after the parent fixture proves the original engine candidate closure stays in prepared non-goal fixture documents',
       enhancedRoulette: 'Requires verified movement closure, fresh actual safe player frames and observed page history wholly inside the prepared non-goal fixture set after an ordinary move',
       undo: 'UI enabled after an observed ordinary move; DB validates prior normal-link frame',
-      cannon: 'Only while all four observed current frames are actual start or loop fixtures; target must differ',
+      cannon: 'Only while all observed current frames are prepared non-goal fixtures; target must differ',
       trap: 'First offered loop if available, otherwise first offered known non-goal fixture link; no rerolls' },
     actors: [], kion: [], errors: [], coverageGaps: [] });
   const controls = actors.map((actor, index) => ({ actor: index, normalMoves: 0, moveMinutes: [], itemAttempts: 0,
     acceptedItemCommands: 0, settledItemCommands: 0, itemOutcomes: {}, skips: {}, inventorySamples: [],
-    documentSamples: [], nextItemSlot: 0, nextMoveAt: epochMs + 1000 + index * 1500, nextItemAt: epochMs + 4000 + index * 2100,
-    nextKionAt: epochMs + 10000 + index * 30000, lastInventoryAt: 0, warnings: new Set() }));
+    documentSamples: [], nextItemSlot: 0, nextMoveAt: epochMs + 1000 + index * (config ? Math.floor(normalMoveIntervalMs / players) : 1500),
+    nextItemAt: epochMs + (heavy ? 1500 : 4000) + index * (config ? Math.floor(itemAttemptIntervalMs / players) : 2100),
+    nextKionAt: epochMs + (heavy ? 2000 : 10000) + index * kionIntervalMs, lastInventoryAt: 0, warnings: new Set() }));
+  const correctionAfter = actors.map(() => 0);
+  const correctionReady = index => {
+    const state = actors[index].mixedObserver.latest;
+    if (!config || !state || state.protected || !state.inventory.some(g => g.itemId === 'correction')) return false;
+    const now = Date.parse(state.serverObservedAt) + Date.now() - state.atEpochMs;
+    return state.correctionWindows.some(({ starts, expires }) => starts <= now && now < expires);
+  };
   const snapshot = () => { report.actors = controls.map(({ nextMoveAt, nextItemAt, nextKionAt, lastInventoryAt, warnings, ...control }) => ({ ...control })); };
   const skip = (index, reason, item = '') => {
     const key = reason + (item ? ':' + item : ''); controls[index].skips[key] = (controls[index].skips[key] ?? 0) + 1;
@@ -220,13 +245,15 @@ export async function runMixedGameplay({ actors, fixture, epochMs, report, actio
     if (!await anchor.isVisible() || await anchor.getAttribute('aria-disabled') === 'true') {
       skip(index, 'no-enabled-nongoal-link'); return;
     }
-    const record = { actor: index, phase: 'mixed', atMs: Date.now(), operation: 'normal_link', targetPage: target.page, before };
+    const record = { actor: index, room: fixture.room, phase: 'mixed', atMs: Date.now(), operation: 'normal_link', targetPage: target.page, before };
     actions.push(record);
     const response = await command(index, 'normal_link', () => anchor.click({ timeout: 3000 }));
     Object.assign(record, { status: response?.status ?? null, code: response?.code ?? null, ok: response?.ok ?? null });
     if (response?.code === 'MOVED') {
       await page.waitForFunction(title => document.querySelector('#wr-article-title')?.textContent?.trim() === title,
         target.title, { timeout: 15000 });
+      record.uiElapsedMs = Date.now() - record.atMs;
+      record.rpcElapsedMs = response.elapsedMs ?? null;
       record.after = await domSample(actor); record.success = record.after.title === target.title;
       assert.equal(record.success, true);
       const control = controls[index]; control.normalMoves++;
@@ -242,7 +269,7 @@ export async function runMixedGameplay({ actors, fixture, epochMs, report, actio
     if (await reward.isVisible() && await reward.isEnabled())
       await command(index, 'reward_claim', () => reward.click({ timeout: 2000 }));
   }
-  async function item(index) {
+  async function item(index, correcting = false) {
     const actor = actors[index], { page } = actor, control = controls[index], latest = actor.mixedObserver.latest;
     if (!latest || latest.sessionId !== fixture.session || latest.readOnly || latest.status !== 'playing') {
       skip(index, 'item-state-unavailable'); return;
@@ -275,7 +302,12 @@ export async function runMixedGameplay({ actors, fixture, epochMs, report, actio
     let selected, grant;
     const orderedSlots = slots.map((_, offset) => slots[(control.nextItemSlot + offset) % slots.length]);
     for (const slot of orderedSlots) {
-      const candidate = latest.inventory[slot.slotIndex]?.itemId === slot.itemId ? latest.inventory[slot.slotIndex]
+      if (correcting && slot.itemId !== 'correction') continue;
+      if (config && slot.itemId === 'correction' && !correctionReady(index)) {
+        skip(index, 'no-current-correctable-effect', slot.itemId); continue;
+      }
+      const candidate = config ? latest.inventory.find(value => value.slotIndex === slot.slotIndex && value.itemId === slot.itemId)
+        : latest.inventory[slot.slotIndex]?.itemId === slot.itemId ? latest.inventory[slot.slotIndex]
         : latest.inventory.find(value => value.itemId === slot.itemId);
       const decision = naturalItemDecision(slot, candidate, safety);
       if (decision.use) {
@@ -285,21 +317,40 @@ export async function runMixedGameplay({ actors, fixture, epochMs, report, actio
       }
       if (slot.itemId) skip(index, decision.reason, slot.itemId);
     }
-    if (!selected) { await claimReward(index); return; }
+    if (!selected) { if (!correcting) await claimReward(index); return; }
     await closeTools(page);
     const itemId = selected.itemId;
-    await page.locator('.item-race-slot').nth(selected.slotIndex).click({ timeout: 2500 });
+    const slotButton = page.locator('.item-race-slot').nth(selected.slotIndex);
+    const sameGrant = () => actor.mixedObserver.latest?.inventory.some(value => value.slotIndex === selected.slotIndex &&
+      value.grantId === grant.grantId && value.effectiveTier === grant.effectiveTier);
+    if (config && (!sameGrant() || await slotButton.getAttribute('data-item-id', { timeout: 1500 }) !== itemId)) {
+      skip(index, 'inventory-changed-before-open', itemId); return;
+    }
+    await slotButton.click({ timeout: 2500 });
     const panel = page.locator('.gip-panel').filter({ visible: true });
     const targetGroup = panel.getByRole('group', { name: '사용할 대상', exact: true });
+    const selectedTargets = [];
     if (await targetGroup.count()) {
-      let chosen = false;
-      for (let n = 1; n < actors.length; n++) {
-        const target = (index + n) % actors.length;
-        if (itemId === 'cannon' && String(actors[target].mixedObserver.latest?.currentPageId) === String(latest.currentPageId)) continue;
-        const checkbox = targetGroup.getByRole('checkbox', { name: 'Realtime ' + target, exact: true });
-        if (await checkbox.count() && await checkbox.isEnabled()) { await checkbox.check({ timeout: 2000 }); chosen = true; break; }
+      const rotation = config ? control.itemAttempts % (players - 1) : 0;
+      const targets = Array.from({ length: players - 1 }, (_, n) => (index + 1 + (n + rotation) % (players - 1)) % players);
+      if (config && ['ink', 'censor', 'thunder'].includes(itemId)) {
+        const score = target => {
+          const state = actors[target].mixedObserver.latest;
+          return (state?.inventory.filter(value => ['parry', 'correction'].includes(value.itemId)).length ?? 0)
+            + (state?.protected ? 0.5 : 0);
+        };
+        targets.sort((a, b) => score(b) - score(a));
       }
-      if (!chosen) { skip(index, 'no-eligible-ui-target', itemId); await closeTools(page); return; }
+      for (const target of targets) {
+        if (itemId === 'cannon' && String(actors[target].mixedObserver.latest?.currentPageId) === String(latest.currentPageId)) continue;
+        const checkbox = targetGroup.getByRole('checkbox', { name: nameFor(target), exact: true });
+        if (await checkbox.count() && await checkbox.isEnabled({ timeout: 1500 })) {
+          await checkbox.check({ timeout: 2000 });
+          selectedTargets.push(target);
+          if (!config || itemId !== 'ink' || selectedTargets.length >= 2) break;
+        }
+      }
+      if (!selectedTargets.length) { skip(index, 'no-eligible-ui-target', itemId); await closeTools(page); return; }
     }
     if (itemId === 'enhancement') {
       const options = panel.getByRole('group', { name: '강화할 아이템', exact: true }).getByRole('checkbox');
@@ -309,7 +360,10 @@ export async function runMixedGameplay({ actors, fixture, epochMs, report, actio
     // Current product labels vary: search/trap/bookmark/link_index do not say
     // "사용하기". The existing component's single action button is authoritative.
     const use = panel.locator('button.gip-use');
-    if (!await use.isEnabled()) { skip(index, 'use-disabled-by-current-contract', itemId); await closeTools(page); return; }
+    if (config && (!sameGrant() || !await use.isVisible())) {
+      skip(index, 'inventory-or-panel-changed-before-use', itemId); await closeTools(page); return;
+    }
+    if (!await use.isEnabled({ timeout: 1500 })) { skip(index, 'use-disabled-by-current-contract', itemId); await closeTools(page); return; }
     const guardedMovement = ['cannon', 'lost_link'].includes(itemId) || itemId === 'roulette' && grant.effectiveTier === 'enhanced';
     if (guardedMovement) {
       const safeAtClick = actors.every(value => {
@@ -325,7 +379,8 @@ export async function runMixedGameplay({ actors, fixture, epochMs, report, actio
     }
     control.itemAttempts++;
     const operation = ITEM_OPERATIONS[itemId] ?? itemId;
-    const record = { actor: index, phase: 'mixed', atMs: Date.now(), operation, itemId, tier: grant.effectiveTier, source: 'naturally-drawn-inventory-ui',
+    const record = { actor: index, room: fixture.room, phase: 'mixed', atMs: Date.now(), operation, itemId, selectedTargets,
+      tier: grant.effectiveTier, source: 'naturally-drawn-inventory-ui',
       ...(['undo', 'cannon', 'lost_link'].includes(itemId) || itemId === 'roulette' && grant.effectiveTier === 'enhanced' ? { movementSafety: { ...safety,
         observedFrames: actors.map(value => ({ actor: value.index, page: value.mixedObserver.latest?.currentPageId, status: value.mixedObserver.latest?.status,
           observedAtEpochMs: value.mixedObserver.latest?.atEpochMs })),
@@ -373,11 +428,11 @@ export async function runMixedGameplay({ actors, fixture, epochMs, report, actio
     const page = actors[index].page, control = controls[index];
     const warning = page.locator('.gip-attack-warning:has(button.gip-parry:not(:disabled))').first();
     if (!await warning.isVisible()) return false;
-    const id = await warning.getAttribute('data-child-id');
+    const id = await warning.evaluateAll(nodes => nodes[0]?.dataset.childId);
     if (!id || control.warnings.has(id)) return false;
     control.warnings.add(id);
-    const button = warning.locator('button.gip-parry');
-    if (!await button.isEnabled()) return false;
+    const button = page.locator('.gip-attack-warning[data-child-id=' + JSON.stringify(id) + '] button.gip-parry');
+    if (!await button.evaluateAll(nodes => nodes.length === 1 && !nodes[0].disabled)) return false;
     control.itemAttempts++;
     try { await command(index, 'parry', () => button.click({ timeout: 1200 })); }
     catch (error) {
@@ -430,9 +485,10 @@ export async function runMixedGameplay({ actors, fixture, epochMs, report, actio
         delivery.websocket = true; delivery.frameAtEpochMs = frame.atEpochMs;
         delivery.deliveryElapsedMs = frame.atEpochMs - record.atEpochMs;
         await other.page.locator('.s5-kion-floating .s5-kion-reaction')
-          .filter({ has: other.page.locator('.s5-kion-reaction__sender', { hasText: 'Realtime ' + index }) })
+          .filter({ has: other.page.locator('.s5-kion-reaction__sender[title=' + JSON.stringify(nameFor(index)) + ']') })
           .first().waitFor({ state: 'visible', timeout: 4000 });
         delivery.rendered = true;
+        delivery.visibleElapsedMs = Date.now() - record.atEpochMs;
       } catch (error) { delivery.error = cleanError(error); }
     }));
     record.delivered = record.recipients.every(value => value.websocket && value.rendered);
@@ -443,14 +499,18 @@ export async function runMixedGameplay({ actors, fixture, epochMs, report, actio
     while (Date.now() < endEpochMs - 2500) {
       let step = 'incoming-warning';
       try {
-        if (Date.now() >= control.nextKionAt) {
-          step = 'kion'; const scheduled = control.nextKionAt; control.nextKionAt += 120000;
+        if (config && await react(index)) { /* The warning deadline is shorter than all other actions. */ }
+        else if (Date.now() >= correctionAfter[index] && correctionReady(index)) {
+          step = 'correction'; correctionAfter[index] = Date.now() + 1500;
+          await item(index, true);
+        } else if (Date.now() >= control.nextKionAt) {
+          step = 'kion'; const scheduled = control.nextKionAt; control.nextKionAt += players * kionIntervalMs;
           await kion(index, scheduled);
-        } else if (await react(index)) { /* A real incoming warning takes priority over ordinary actions. */ }
+        } else if (!config && await react(index)) { /* Keep the legacy scheduling order. */ }
         else if (Date.now() >= control.nextMoveAt) {
-          step = 'normal-link'; control.nextMoveAt = Date.now() + 8000; await move(index);
+          step = 'normal-link'; control.nextMoveAt = Date.now() + normalMoveIntervalMs; await move(index);
         } else if (Date.now() >= control.nextItemAt) {
-          step = 'natural-item'; control.nextItemAt = Date.now() + 14000; await item(index);
+          step = 'natural-item'; control.nextItemAt = Date.now() + itemAttemptIntervalMs; await item(index);
         }
       } catch (error) {
         report.errors.push({ actor: index, atEpochMs: Date.now(), step, error: cleanError(error) });
@@ -459,7 +519,7 @@ export async function runMixedGameplay({ actors, fixture, epochMs, report, actio
       snapshot(); await delay(250);
     }
   }
-  // A selector contract problem must fail before the fifteen-minute run,
+  // A selector contract problem must fail before the observation window,
   // while a real disabled/connection state remains observed without bypassing it.
   report.kionTriggerPreflight = [];
   for (const actor of actors) {
@@ -477,7 +537,10 @@ export async function runMixedGameplay({ actors, fixture, epochMs, report, actio
   const workers = actors.map((_, index) => worker(index));
   while (Date.now() < endEpochMs) await delay(Math.min(500, endEpochMs - Date.now()));
   report.windowEndedAtEpochMs = Date.now();
-  await Promise.allSettled(workers);
+  const results = await Promise.allSettled(workers);
+  results.forEach((result, actor) => {
+    if (result.status === 'rejected') report.errors.push({ actor, atEpochMs: Date.now(), step: 'worker', error: cleanError(result.reason) });
+  });
   await Promise.all(actors.map(actor => actor.mixedObserver.drain()));
   snapshot(); report.endedAtEpochMs = Date.now(); report.observedMs = report.windowEndedAtEpochMs - epochMs;
   report.passiveObservers = actors.map(actor => actor.mixedObserver.snapshot());
@@ -486,15 +549,18 @@ export async function runMixedGameplay({ actors, fixture, epochMs, report, actio
   report.kionDelivered = report.kion.filter(value => value.delivered).length;
   report.coverage = {
     allActorsMoved: controls.every(value => value.normalMoves > 0),
-    allActorsMovedEachMinute: controls.every(value => Array.from({ length: 15 }, (_, minute) => minute).every(minute => value.moveMinutes.includes(minute))),
+    allActorsMovedEachMinute: controls.every(value => Array.from({ length: minutes }, (_, minute) => minute).every(minute => value.moveMinutes.includes(minute))),
     totalNormalMoves: controls.reduce((sum, value) => sum + value.normalMoves, 0),
     totalItemAttempts: controls.reduce((sum, value) => sum + value.itemAttempts, 0),
     totalAcceptedItemCommands: controls.reduce((sum, value) => sum + value.acceptedItemCommands, 0),
     itemActors: controls.filter(value => value.acceptedItemCommands > 0).map(value => value.actor),
     allKionAcceptedAndDelivered: report.kionAttempts > 0 && report.kionAttempts === report.kionAccepted && report.kionAccepted === report.kionDelivered,
-    plannedKionSends: 30, achievedKionSends: report.kionAccepted,
+    plannedKionSends, achievedKionSends: report.kionAccepted,
+    plannedKionRecipientDeliveries: plannedKionSends * (players - 1),
+    receivedKionFrames: report.kion.flatMap(event => event.recipients).filter(entry => entry.websocket).length,
+    visibleKionReactions: report.kion.flatMap(event => event.recipients).filter(entry => entry.rendered).length,
   };
-  report.itemCommandsByMinute = Array.from({ length: 15 }, (_, minute) => {
+  report.itemCommandsByMinute = Array.from({ length: minutes }, (_, minute) => {
     const rows = actors.flatMap(actor => actor.mixedObserver.records).filter(row => row.phase === 'mixed' &&
       row.kind === 'action' && row.operation !== 'normal_link' && Math.floor((row.atEpochMs - epochMs) / 60000) === minute);
     return { minute, attempted: rows.length, accepted: rows.filter(row => row.ok === true).length,
@@ -503,7 +569,7 @@ export async function runMixedGameplay({ actors, fixture, epochMs, report, actio
   if (!report.coverage.allActorsMovedEachMinute) report.coverageGaps.push('At least one actor/minute did not contain a successful ordinary move; inspect natural effects and UI skips.');
   for (const control of controls) if (!control.acceptedItemCommands)
     report.coverageGaps.push('Actor ' + control.actor + ': no accepted natural item command. Retained/reactive/full inventory is not rerolled.');
-  if (!report.coverage.allKionAcceptedAndDelivered || report.kionAttempts !== 30)
+  if (!report.coverage.allKionAcceptedAndDelivered || report.kionAttempts !== plannedKionSends)
     report.coverageGaps.push('Some planned Kion sends lacked UI dispatch, server acknowledgment, real recipient frame, or visible reaction; inspect each record.');
   save(); return report;
 }

@@ -1,0 +1,26 @@
+diff --git a/components/group-items-jungle/GroupItemsJungle.jsx b/components/group-items-jungle/GroupItemsJungle.jsx
+index 8972506..55b5d6f 100644
+--- a/components/group-items-jungle/GroupItemsJungle.jsx
++++ b/components/group-items-jungle/GroupItemsJungle.jsx
+@@ -1,4 +1,4 @@
+-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
++import React, { useCallback, useEffect, useRef, useState } from "react";
+ import WikiViewer from "./S5WikiViewer.jsx";
+ import { normalizeTitle } from "../../services/wikiService.js";
+ import { createItemRaceReader, itemRaceFailure, itemRaceFailureMessage } from "../../services/itemRaceRecovery.js";
+@@ -423,12 +423,11 @@ function PlayingGroup({ scope, transport, journal, makeRequestId, loadDocument,
+       </li>)}
+     </ul>
+   </section>;
+-  const censoredPageKey = JSON.stringify(view?.censoredPages ?? []);
+-  const censoredPages = useMemo(() => new Set(JSON.parse(censoredPageKey)), [censoredPageKey]);
++  const censoredPages = new Set(view?.censoredPages ?? []);
+   const verifiedSearchQuery = search?.expiresAt > view?.now && search.lastResult?.count > 0 && article
+     ? search.lastResult.query : null;
+-  const censoredTitles = useMemo(() => (article?.links ?? []).filter(link=>censoredPages.has(link.pageId))
+-    .map(link=>link.canonicalTitle ?? link.title), [article?.links, censoredPages]);
++  const censoredTitles = (article?.links ?? []).filter(link=>censoredPages.has(link.pageId))
++    .map(link=>link.canonicalTitle ?? link.title);
+   const onLinkClick = async title => {
+     if (s5 && (waitingForPlay || readOnly)) return;
+     const matches = article?.links.filter(row=>normalizeTitle(row.canonicalTitle ?? row.title) === normalizeTitle(title));

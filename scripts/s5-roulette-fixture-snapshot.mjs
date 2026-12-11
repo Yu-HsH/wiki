@@ -1,4 +1,4 @@
-// Disposable local DB77 data reset for the focused roulette experiment.
+// Disposable local DB77/DB78 data reset for the focused roulette experiment.
 // This module creates only temporary tables on the supplied persistent admin
 // connection. Product function definitions are audited by the caller separately:
 // a reviewed original/candidate function switch must remain possible.
@@ -57,13 +57,14 @@ function parseOne(raw) {
   return JSON.parse(lines[0]);
 }
 
-export function createFixtureSnapshot({ connection, fixture, databaseUser, report }) {
+export function createFixtureSnapshot({ connection, fixture, databaseUser, report, expectedActors = 4 }) {
   assert.ok(connection && typeof connection.exec === 'function');
   assert.ok(fixture && UUID.test(fixture.room) && UUID.test(fixture.session));
   assert.ok(['postgres', 'supabase_admin'].includes(databaseUser));
-  assert.ok(Array.isArray(fixture.users) && fixture.users.length === 4);
+  assert.ok([4, 8].includes(expectedActors));
+  assert.ok(Array.isArray(fixture.users) && fixture.users.length === expectedActors);
   const actorIds = fixture.users.map(user => user.id).sort();
-  assert.ok(actorIds.every(id => UUID.test(id)) && new Set(actorIds).size === 4);
+  assert.ok(actorIds.every(id => UUID.test(id)) && new Set(actorIds).size === expectedActors);
   assert.ok(report && typeof report === 'object');
   const token = 's5rf_' + randomUUID().replaceAll('-', '').slice(0, 16);
   const meta = ident(token + '_tables');
