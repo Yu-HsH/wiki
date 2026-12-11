@@ -17,6 +17,19 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          - {cell: "C", db: 78}
+          - {cell: "C", db: 77}
+          - {cell: "D", db: 78}
+          - {cell: "A", db: 78}
+          - {cell: "B", db: 78}
+          - {cell: "E", db: 78}
+          - {cell: "A", db: 77}
+          - {cell: "F", db: 78}
+          - {cell: "F", db: 77}
+          - {cell: "G", db: 78}
+          - {cell: "H", db: 78}
+          - {cell: "J", db: 78}
+          - {cell: "K", db: 78}
           - {cell: "L", db: 78}
     env:
       CI: 'true'
