@@ -23,10 +23,17 @@ import { itemRaceBrowserRuntime } from "./item-race-review-runtime.mjs";
 const args = process.argv.slice(2);
 assert.equal(args.length, 3);
 const cell = args[1]?.match(/^--load=([ABCDE])$/)?.[1];
+const pair = process.env.GITHUB_REF==='refs/heads/investigate/qa-pair-20261211';
+if (pair) assert.equal(cell,'A');
 if(cell){
   assert.equal(args[0],'--local-only');
   assert.ok(['--db=77','--db=78'].includes(args[2]));
-  assert.equal(process.env.GITHUB_REF,'refs/heads/investigate/s5-db78-load-20261211');
+
+  if (pair) {
+    assert.equal(process.env.GITHUB_EVENT_NAME,'push');
+    assert.equal(process.env.GITHUB_WORKFLOW,'Wiki Race paired navigation QA');
+    assert.deepEqual(args,['--local-only','--load=A','--db=78']);
+  } else assert.equal(process.env.GITHUB_REF,'refs/heads/investigate/s5-db78-load-20261211');
   assert.equal(process.env.GITHUB_REPOSITORY,'Yu-HsH/wiki');
 }else{
 assert.deepEqual(args.slice(0, 2), ["--local-only", "--analyze-public-cache"]);
@@ -36,7 +43,7 @@ const dbLevel = cell ? Number(args[2].slice(-2)) : 77;
 const players = ({A:4,B:6,C:8,D:8,E:4})[cell] ?? 4;
 const roomCount = cell==='E'?2:1;
 const clientCount = roomCount*players;
-const durationMs = cell==='C'?1200000:MIXED_DURATION_MS;
+const durationMs = pair?180000:cell==='C'?1200000:MIXED_DURATION_MS;
 const includePgssText = args[2] === "--include-pgss-text=true";
 const analyzePublicCache = true;
 assert.equal(process.env.CI, "true");
@@ -79,7 +86,7 @@ const report = {
   databaseSamples: [], containerSamples: [], errors: [], collectorErrors: []
 };
 if(cell){
-  report.mode='isolated-browser-load';
+  report.mode=pair?'pair-navigation-items':'isolated-browser-load';
   report.workload={cell,dbLevel,players,rooms:roomCount,clients:clientCount,durationMs,heavy:cell==='D',
     naturalItemsOnly:true,frontend:'e16028f4fdf6ab328bd10c7b0c5484f618330054'};
   report.limitations=[report.limitations[1],report.limitations[3],...report.limitations.slice(6),
@@ -638,7 +645,7 @@ async function runLoad(fixtures,actors){
   workloadEpochMs=report.workloadEpochMs=Date.now();
   setPhase('mixed');captureObservers();save();
   console.log('Mixed observation started',JSON.stringify(report.workload));
-  const config={players,durationMs,heavy:cell==='D'};
+  const config={players,durationMs,pair,heavy:cell==='D'};
   await Promise.all(fixtures.map(f=>{
     const r=report.rooms[f.group];
     r.offsetFromStartMs=workloadEpochMs-Date.parse(r.startup.startedAt);
@@ -657,14 +664,18 @@ async function runLoad(fixtures,actors){
     const events=r.final.consumedGrantEvents.filter(e=>Date.parse(e.consumedAt)>=workloadEpochMs&&Date.parse(e.consumedAt)<workloadEpochMs+durationMs);
     r.naturalByMinute=Array.from({length:durationMs/60000},(_,m)=>events.filter(e=>!e.automaticChild&&Math.floor((Date.parse(e.consumedAt)-workloadEpochMs)/60000)===m).map(e=>e.itemId));
     r.autoChildren=events.filter(e=>e.automaticChild).length;
-    r.checks={
+    r.checks=pair?{
+      allPlayersMoved:g.coverage.allActorsMoved, everyMinute:g.coverage.allActorsMovedEachMinute,
+      clicks:g.coverage.totalNormalMoves===90, noExtraActions:!g.kionAttempts&&!g.coverage.totalItemAttempts
+    }:{
       allPlayersMoved:g.coverage.allActorsMoved, everyMinute:g.coverage.allActorsMovedEachMinute,
       naturalItemsEveryMinute:r.naturalByMinute.every(ids=>ids.length),
       allPlayersUsedItems:g.coverage.itemActors.length===players,
       kion:g.coverage.allKionAcceptedAndDelivered&&g.kionAttempts===g.coverage.plannedKionSends
     };
     for(const [key,ok] of Object.entries(r.checks))if(!ok)report.requiredCoverageMissing.push(f.group+'-'+key);
-    if(!g.coverage.allActorsMoved || !g.coverage.totalAcceptedItemCommands || !r.naturalByMinute.flat().length)
+    if(pair && !Object.values(r.checks).every(Boolean))report.errors.push('Paired navigation coverage was incomplete');
+    if(!pair && (!g.coverage.allActorsMoved || !g.coverage.totalAcceptedItemCommands || !r.naturalByMinute.flat().length))
       report.errors.push('No mixed activity or incomplete actor coverage in room '+f.group);
     if(g.errors.length)report.errors.push('UI exceptions in room '+f.group+': '+g.errors.length);
     if(r.final.phase!=='playing'&&!(cell==='C'&&Date.parse(r.final.observedAt)-Date.parse(r.startup.startedAt)>=1200000))

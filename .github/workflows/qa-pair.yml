@@ -1,0 +1,69 @@
+name: Wiki Race paired navigation QA
+on:
+  push:
+    branches: [investigate/qa-pair-20261211]
+    paths:
+      - '.github/workflows/qa-pair.yml'
+      - 'scripts/qa-pair-*.mjs'
+      - 'scripts/s5-mixed-*.mjs'
+      - 'scripts/s5-load-stack.mjs'
+permissions:
+  contents: read
+jobs:
+  navigate:
+    name: Four players / ${{ matrix.mode }} / isolated DB78
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [normal, items]
+    env:
+      CI: 'true'
+      SUPABASE_TELEMETRY_DISABLED: '1'
+      QA_MODE: ${{ matrix.mode }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Verify pinned sources and stage the main browser fixture only on the runner
+        run: |
+          node scripts/s5-roulette-db78-rehearsal.mjs --check-only
+          for file in scripts/qa-pair-*.mjs scripts/s5-load-stack.mjs scripts/s5-mixed-*.mjs; do node --check "$file"; done
+          git apply scripts/s5-load-main.patch
+          test "$(git hash-object components/group-items-jungle/GroupItemsJungle.jsx)" = '55b5d6f6b6f9a19a1a29e44c65a2838d40332c3d'
+      - name: Install pinned dependencies and browser
+        run: |
+          npm ci --no-audit --no-fund
+          npx --no-install playwright install --with-deps chromium
+      - name: Create a disposable local stack
+        run: |
+          npx --no-install supabase start --yes --exclude vector
+          docker exec -i --user postgres supabase_db_wiki-packet13-r2-clean158 \
+            psql -Xw -U postgres -d postgres -v pr63_ci_database=postgres < scripts/open-pr63-ci-admission.psql
+          node scripts/s5-load-stack.mjs --local-only 78
+      - name: Navigate with four synthetic players for 180 seconds
+        run: |
+          if [ "$QA_MODE" = normal ]; then
+            node scripts/qa-pair-normal.mjs --local-only
+          else
+            node scripts/s5-mixed-profile-ci.mjs --local-only --load=A --db=78
+          fi
+      - name: Check coverage and summarize sanitized measurements
+        if: always()
+        run: node scripts/qa-pair-summary.mjs "$QA_MODE"
+      - name: Retain numeric evidence only
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: paired-${{ matrix.mode }}
+          path: test-results/paired-summary/*.json
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Remove disposable local stack
+        if: always()
+        run: npx --no-install supabase stop --no-backup

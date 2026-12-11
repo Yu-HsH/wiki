@@ -11,7 +11,12 @@ const level = Number(process.argv[3]);
 assert.deepEqual(process.argv.slice(2), ['--local-only',String(level)]);
 assert.ok([77,78].includes(level));
 assert.equal(process.env.GITHUB_REPOSITORY,'Yu-HsH/wiki');
-assert.equal(process.env.GITHUB_REF,'refs/heads/investigate/s5-db78-load-20261211');
+const pair = process.env.GITHUB_REF==='refs/heads/investigate/qa-pair-20261211';
+  if (pair) {
+    assert.equal(process.env.GITHUB_EVENT_NAME,'push');
+    assert.equal(process.env.GITHUB_WORKFLOW,'Wiki Race paired navigation QA');
+    assert.equal(level,78);
+  } else assert.equal(process.env.GITHUB_REF,'refs/heads/investigate/s5-db78-load-20261211');
 assert.equal(process.env.GITHUB_EVENT_NAME,'push');
 for(const env of ['SUPABASE_ACCESS_TOKEN','SUPABASE_DB_PASSWORD','DATABASE_URL','PGHOST','DOCKER_HOST','DOCKER_CONTEXT'])
   assert.ok(!process.env[env],env);

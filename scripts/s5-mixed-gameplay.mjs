@@ -162,7 +162,10 @@ async function closeTools(page) {
 
 export async function runMixedGameplay({ actors, fixture, epochMs, report, actions, domSample, save, config }) {
   const { players = 4, durationMs = MIXED_DURATION_MS, heavy = false } = config ?? {};
-  assert.ok([4, 6, 8].includes(players) && [MIXED_DURATION_MS, 1200000].includes(durationMs));
+  const pair = config?.pair === true;
+  if (pair) {
+    assert.equal(players,4); assert.equal(durationMs,180000); assert.equal(heavy,false);
+  } else assert.ok([4, 6, 8].includes(players) && [MIXED_DURATION_MS, 1200000].includes(durationMs));
   assert.equal(typeof heavy, 'boolean');
   assert.equal(actors.length, players); assert.equal(fixture.loops.length, 2);
   assert.equal(new Set(actors.map(actor => actor.context)).size, players, 'Independent browser contexts per room');
@@ -496,6 +499,17 @@ export async function runMixedGameplay({ actors, fixture, epochMs, report, actio
   }
   async function worker(index) {
     const control = controls[index];
+    if (pair) {
+      // One link per actor every 8s. Use absolute slots, never a catch-up burst.
+      for(let due=control.nextMoveAt; due<endEpochMs; due+=normalMoveIntervalMs){
+        await delay(Math.max(0,due-Date.now()));
+        if (Date.now()-due>1500) { skip(index,'missed-navigation-slot'); continue; }
+        try { await move(index); }
+        catch (error) { report.errors.push({actor:index,atEpochMs:Date.now(),step:'normal-link',error:cleanError(error)}); }
+        snapshot();
+      }
+      return;
+    }
     while (Date.now() < endEpochMs - 2500) {
       let step = 'incoming-warning';
       try {
@@ -522,7 +536,7 @@ export async function runMixedGameplay({ actors, fixture, epochMs, report, actio
   // A selector contract problem must fail before the observation window,
   // while a real disabled/connection state remains observed without bypassing it.
   report.kionTriggerPreflight = [];
-  for (const actor of actors) {
+  if(!pair) for (const actor of actors) {
     const trigger = actor.page.locator('.s5-kion-floating .wr-kion-picker__trigger');
     const count = await trigger.count();
     const evidence = { actor: actor.index, count,
@@ -567,6 +581,12 @@ export async function runMixedGameplay({ actors, fixture, epochMs, report, actio
       operations: [...new Set(rows.map(row => row.operation))] };
   });
   if (!report.coverage.allActorsMovedEachMinute) report.coverageGaps.push('At least one actor/minute did not contain a successful ordinary move; inspect natural effects and UI skips.');
+  if(pair) {
+    report.policy={players,normalMoveIntervalMs,scheduledMoves:90,manualItemCommands:false,kion:false};
+    report.coverage.plannedKionSends=0;
+    report.coverage.plannedKionRecipientDeliveries=0;
+    save(); return report;
+  }
   for (const control of controls) if (!control.acceptedItemCommands)
     report.coverageGaps.push('Actor ' + control.actor + ': no accepted natural item command. Retained/reactive/full inventory is not rerolled.');
   if (!report.coverage.allKionAcceptedAndDelivered || report.kionAttempts !== plannedKionSends)
