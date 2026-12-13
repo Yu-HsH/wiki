@@ -10,6 +10,8 @@ const KION = '/rest/v1/rpc/send_group_items_kion_v1';
 const RETAINED_MOVEMENT_ITEMS = new Set(['lost_link']);
 const ITEM_OPERATIONS = { ink: 'attack', shield: 'protect', bookmark: 'bookmark_install', trap: 'trap_options' };
 const safeCode = value => typeof value === 'string' && /^[A-Z0-9_]{1,80}$/.test(value) ? value : null;
+const matchOutcomes = new Set(['PRODUCT_MATCH_READ_ONLY', 'PRODUCT_MATCH_UNAVAILABLE',
+  'PRODUCT_MATCH_ENGINE_UNAVAILABLE', 'PRODUCT_MATCH_STARTING', 'SESSION_TERMINAL', 'MATCH_FINISHED']);
 const cleanError = value => String(value?.message ?? value).replace(/\beyJ[\w-]*\.[\w-]+\.[\w-]+\b/g, '[JWT]')
   .replace(/https?:\/\/[^\s"'<>]+/g, '[URL]').replace(/\bBearer\s+\S+/gi, 'Bearer [REDACTED]').slice(-1800);
 
@@ -37,6 +39,20 @@ export function attachMixedObserver({ page, actorIndex, actorId, apiUrl, roomId,
   const observedPageIds = new Set();
   const stats = { successfulStates: 0, invalidScopes: 0, unreadableResponses: 0, kionJoinAcks: 0,
     kionFrames: 0, kionSystemErrors: 0, droppedRows: 0 };
+  const integrated = process.env.S5_INTEGRATED === '1';
+  const outcomes = [];
+  if (integrated) Object.assign(stats, { terminalResponses: 0, outcomeCounts: {}, omittedOutcomes: 0 });
+  function observeOutcome(row, outcome, responseAtEpochMs) {
+    if (!matchOutcomes.has(outcome)) return;
+    row.outcome = outcome;
+    row.responseAtEpochMs = responseAtEpochMs;
+    stats.outcomeCounts[outcome] = (stats.outcomeCounts[outcome] ?? 0) + 1;
+    if (outcome === 'SESSION_TERMINAL' || outcome === 'MATCH_FINISHED') stats.terminalResponses++;
+    // Keep state responses out of the action queue and retain only timestamps,
+    // scoped request metadata and an exact allowlisted value. No response text.
+    if (outcomes.length < 256) outcomes.push(row);
+    else stats.omittedOutcomes++;
+  }
   const topic = 'mode-kion:race:' + roomId + ':' + actorId;
   let sequence = 0, latest = null, stopped = false;
   const push = (rows, row) => { if (rows.length < 20000) rows.push(row); else stats.droppedRows++; };
@@ -66,9 +82,13 @@ export function attachMixedObserver({ page, actorIndex, actorId, apiUrl, roomId,
     const row = pending.get(response.request());
     if (!row) return;
     row.status = response.status();
+    const responseAtEpochMs = integrated ? Date.now() : undefined;
     const task = (async () => {
       let envelope;
       try { envelope = await response.json(); } catch { stats.unreadableResponses++; row.failure = 'unreadable-response'; return; }
+      if (integrated && (row.status === 400 || row.status === 403)) {
+        observeOutcome(row, [envelope?.message, envelope?.name, envelope?.code].find(value => matchOutcomes.has(value)), responseAtEpochMs);
+      }
       if (row.kind === 'kion') {
         row.code = safeCode(envelope?.code); row.ok = envelope?.accepted === true;
         const event = envelope?.event;
@@ -83,6 +103,7 @@ export function attachMixedObserver({ page, actorIndex, actorId, apiUrl, roomId,
       }
       const body = envelope.body;
       row.code = safeCode(body?.code); row.ok = body?.ok === true;
+      if (integrated) observeOutcome(row, row.code, responseAtEpochMs);
       if (row.kind !== 'state' || body?.code !== 'STATE') return;
       const serverObservedAt = body.serverObservedAt;
       if (latest && Date.parse(latest.serverObservedAt) > Date.parse(serverObservedAt)) return;
@@ -143,7 +164,10 @@ export function attachMixedObserver({ page, actorIndex, actorId, apiUrl, roomId,
     after: (after, operation, kind = 'action') => records.find(row => row.sequence > after && row.kind === kind &&
       (kind !== 'action' || row.operation === operation)),
     async drain() { await Promise.allSettled([...tasks]); },
-    snapshot() { return { actor: actorIndex, stats: { ...stats }, observedPageIds: [...observedPageIds], records: records.map(row => ({ ...row })),
+    snapshot() { return { actor: actorIndex, stats: { ...stats, ...(integrated ? { outcomeCounts: { ...stats.outcomeCounts } } : {}) },
+      ...(integrated ? { outcomes: outcomes.map(({sequence,kind,phase,atEpochMs,responseAtEpochMs,endEpochMs,status,outcome}) =>
+        ({sequence,kind,phase,atEpochMs,responseAtEpochMs,endEpochMs,status,outcome})) } : {}),
+      observedPageIds: [...observedPageIds], records: records.map(row => ({ ...row })),
       frames: frames.map(row => ({ ...row })), latest: latest ? { ...latest, inventory: latest.inventory.map(({ itemId, effectiveTier }) => ({ itemId, effectiveTier })) } : null }; },
     stop() {
       stopped = true; page.off('request', request); page.off('requestfinished', finished); page.off('requestfailed', failed);

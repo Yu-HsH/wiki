@@ -19,25 +19,17 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {cell: "L", db: 78}
-          - {cell: "M", db: 78}
-          - {cell: "P", db: 78}
-          - {cell: "C", db: 78}
-          - {cell: "N", db: 78}
-          - {cell: "A", db: 78}
-          - {cell: "B", db: 78}
-          - {cell: "D", db: 78}
-          - {cell: "E", db: 78}
-          - {cell: "F", db: 78}
-          - {cell: "G", db: 78}
-          - {cell: "H", db: 78}
-          - {cell: "J", db: 78}
-          - {cell: "K", db: 78}
+          - {cell: "Q", db: 78, pool: "10"}
+          - {cell: "R", db: 78, pool: "6"}
+          - {cell: "S", db: 78, pool: "4"}
+          - {cell: "T", db: 78, pool: "10"}
+          - {cell: "U", db: 78, pool: "4"}
     env:
       CI: 'true'
       S5_INTEGRATED: '1'
       SUPABASE_TELEMETRY_DISABLED: '1'
-      LOAD_CELL: ${{ matrix.cell == 'N' && 'C' || matrix.cell }}
+      LOAD_CELL: ${{ (matrix.pool || matrix.cell == 'N') && 'C' || matrix.cell }}
+      S5_REST_POOL: ${{ matrix.pool || '' }}
       S5_BUFFER_TRIAL: ${{ matrix.cell == 'N' && '128' || '224' }}
       LOAD_DB: ${{ matrix.db }}
     steps:

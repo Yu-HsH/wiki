@@ -237,6 +237,13 @@ report.runtime.restPoolConfig = safeConfig(restInfo.Config.Env,new Set([
   'PGRST_DB_POOL','PGRST_DB_POOL_ACQUISITION_TIMEOUT','PGRST_DB_POOL_MAX_IDLETIME','PGRST_DB_POOL_MAX_LIFETIME',
   'PGRST_DB_POOL_AUTOMATIC_RECOVERY','PGRST_DB_CONFIG','PGRST_DB_SCHEMAS','PGRST_LOG_LEVEL'
 ]));
+const restAddress=Object.values(restInfo.NetworkSettings.Networks)[0]?.IPAddress;
+const poolTrial=integrated && cell==='C' && !!process.env.S5_REST_POOL;
+if(poolTrial){
+  assert.ok(/^([0-9]{1,3}\.){3}[0-9]{1,3}$/.test(restAddress));
+  assert.ok(report.runtime.restPoolConfig.includes('PGRST_DB_POOL='+process.env.S5_REST_POOL));
+  report.runtime.pool=Number(process.env.S5_REST_POOL);
+}
 report.runtime.realtimePoolConfig = safeConfig(realtimeInfo.Config.Env,new Set([
   'DB_POOL_SIZE','DB_QUEUE_TARGET','DB_QUEUE_INTERVAL','DB_TIMEOUT','MAX_CONNECTIONS'
 ]));
@@ -605,6 +612,14 @@ async function startCollectors(f,actors) {
     report.memorySamples=[await measure()];
     report.observerRestarts=[];
   }
+  let processSnapshot, nextCheck=0;
+  if(poolTrial){
+    processSnapshot=await (await import('./s5-load-backends.mjs')).openBackendReader(container,command);
+    const first=await processSnapshot();
+    assert.ok(first.processes.length>=5,'Expected multiple DB processes');
+    report.backendSamples=[];
+    console.log('Ready to attribute DB memory',report.runtime.pool,first.processes.length);
+  }
   const loop=async(name,interval,collect)=>{
     while(!collectorsStopped){const begin=Date.now();try{await collect();}catch(error){report.collectorErrors.push({name,atMs:Date.now(),error:cleanError(error)});}
       const next=Math.max(Date.now()+50,begin+interval);while(!collectorsStopped&&Date.now()<next)await delay(Math.min(1000,next-Date.now()));}
@@ -617,7 +632,20 @@ async function startCollectors(f,actors) {
         report.collectorErrors.push({name:'database',atMs:Date.now(),error:'Read-only observer connection lost'});
         await openDbObserver();
       }
-      const value=JSON.parse(await databaseObserver.exec(`SELECT jsonb_build_object('at',clock_timestamp(),
+      const collectBackends=poolTrial && Date.now()>=nextCheck;
+      const sessions=collectBackends?`'backendRows',(SELECT coalesce(jsonb_agg(jsonb_build_object(
+        'pid',pid,'since',backend_start,'state',state,
+        'source',CASE WHEN pid=pg_backend_pid() THEN 'observer'
+          WHEN client_addr=${q(restAddress)}::inet AND usename='authenticator' THEN
+            CASE WHEN query ~* '^[[:space:]]*LISTEN[[:space:]]' THEN 'listener' ELSE 'rest' END
+          WHEN client_addr=${q(restAddress)}::inet THEN 'rest-other'
+          WHEN backend_type<>'client backend' THEN 'internal'
+          WHEN application_name ILIKE '%realtime%' THEN 'realtime'
+          WHEN usename='authenticator' THEN 'other-authenticator'
+          WHEN usename='supabase_auth_admin' THEN 'auth'
+          WHEN usename='supabase_storage_admin' THEN 'storage'
+          ELSE 'other' END)), '[]'::jsonb) FROM pg_stat_activity),`:'';
+      const value=JSON.parse(await databaseObserver.exec(`SELECT jsonb_build_object('at',clock_timestamp(),${sessions}
         'postmasterStart',pg_postmaster_start_time(),'statsReset',(SELECT stats_reset FROM pg_stat_database WHERE datname=current_database()),
         'activity',(SELECT coalesce(jsonb_agg(jsonb_build_object('pid',pid,'role',usename,'state',state,'waitType',wait_event_type,'waitEvent',wait_event,
           'blockers',pg_blocking_pids(pid),'kind',CASE WHEN query ILIKE '%get_group_items_product_state%' THEN 'state'
@@ -629,7 +657,13 @@ async function startCollectors(f,actors) {
         'walBytes',pg_wal_lsn_diff(pg_current_wal_lsn(),'0/0')::text,
         'signals',(SELECT coalesce(jsonb_agg(jsonb_build_object('actor',CASE recipient_id ${f.users.map((u,i)=>`WHEN ${q(u.id)}::uuid THEN ${i}`).join(' ')} ELSE -1 END,'version',version,'changedAt',changed_at)),'[]'::jsonb)
           FROM ink_product_events.signals_v1 WHERE room_id=${q(f.room)}));`));
-      report.databaseSamples.push({atMs:Date.now(),phase:currentPhase,...value});
+      const {backendRows,...summary}=value;
+      report.databaseSamples.push({atMs:Date.now(),phase:currentPhase,...summary});
+      if(collectBackends){
+        nextCheck=Date.now()+4500;
+        const snapshot=await processSnapshot();
+        report.backendSamples.push({...snapshot,dbAt:value.at,backendRows});
+      }
     }),
     loop('containers',2000,async()=>{
       const output=await command('docker',['stats','--no-stream','--format','{{json .}}',container,restContainer,realtimeContainer],{timeout:10_000});

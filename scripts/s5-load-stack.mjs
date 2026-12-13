@@ -72,6 +72,9 @@ async function restart(name){
   throw Error('Local restart failed: '+name);
 }
 await restart(db);
+const restPool=process.env.S5_REST_POOL
+  ? await (await import('./s5-load-rest-pool.mjs')).configureRestPool({docker,inspect,db,pool:Number(process.env.S5_REST_POOL)})
+  : null;
 for(const service of services)await restart(service);
 docker('update','--cpus','2','--memory','536870912','--memory-swap','536870912',db);
 const {Memory,MemorySwap,NanoCpus}=inspect(db).HostConfig;
@@ -79,7 +82,7 @@ assert.deepEqual([Memory,MemorySwap,NanoCpus],[536870912,536870912,2000000000]);
 const actual=JSON.parse(sql("SELECT jsonb_object_agg(name,current_setting(name)) FROM pg_settings WHERE name IN ("+
   Object.keys(profile).map(k=>"'"+k+"'").join(',')+");"));
 assert.deepEqual(actual,profile);
-const proof={commit:run('git',['rev-parse','HEAD']),tree:run('git',['rev-parse','HEAD^{tree}']),
+const proof={restPool,commit:run('git',['rev-parse','HEAD']),tree:run('git',['rev-parse','HEAD^{tree}']),
   frontend:run('git',['hash-object','components/group-items-jungle/GroupItemsJungle.jsx']),
   ...check(level),imageDigest:EXPECTED_IMAGE_ID,Memory,MemorySwap,NanoCpus,profile:actual};
 assert.equal(proof.frontend,(process.env.LOAD_CELL==='K'||(process.env.S5_INTEGRATED==='1'&&process.env.LOAD_CELL!=='J'))?'89725060d76e9d2bb0d27add1343a5086bf6eba6':'55b5d6f6b6f9a19a1a29e44c65a2838d40332c3d');
