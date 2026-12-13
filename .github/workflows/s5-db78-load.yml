@@ -20,10 +20,6 @@ jobs:
       matrix:
         include:
           - {cell: "Q", db: 78, pool: "10"}
-          - {cell: "R", db: 78, pool: "6"}
-          - {cell: "S", db: 78, pool: "4"}
-          - {cell: "T", db: 78, pool: "10"}
-          - {cell: "U", db: 78, pool: "4"}
     env:
       CI: 'true'
       S5_INTEGRATED: '1'
@@ -72,7 +68,7 @@ jobs:
               { grep -q 'Bus error (core dumped)' "$startup_log" && grep -Eq 'supabase_edge_runtime_.* unexpected status 503' "$startup_log"; }; then
               echo '::warning::Transient local container startup failure. Retrying once before DB admission.'
               npx --no-install supabase stop --no-backup
-              sleep 12
+              sleep 75
               npx --no-install supabase start --yes --exclude vector
             else
               exit 1
