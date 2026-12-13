@@ -51,7 +51,7 @@ async function contextTrial({f,Connection,report,save}){
 
 // Only the two playing checks and the aligned frame lookup signal a changed
 // frame. All other errors propagate unchanged, including unrelated P0002.
-function candidate(read,wrap){
+export function candidate(read,wrap){
   const room="SELECT * INTO STRICT r FROM ink_product.rooms WHERE id=p_room AND phase='playing';";
   const member="SELECT * INTO STRICT m FROM ink_product.members WHERE room_id=r.id AND actor_id=p_actor AND status='playing';";
   const changed=`RETURN '{"code":"S5_RECHECK_TERMINAL"}'::jsonb;`;

@@ -40,6 +40,8 @@ export function attachMixedObserver({ page, actorIndex, actorId, apiUrl, roomId,
   const stats = { successfulStates: 0, invalidScopes: 0, unreadableResponses: 0, kionJoinAcks: 0,
     kionFrames: 0, kionSystemErrors: 0, droppedRows: 0 };
   const integrated = process.env.S5_INTEGRATED === '1';
+  const audit=process.env.S5_TOPOLOGY ? (stats.scopeAudit={signals:0,emotes:0,badRoom:0,badRecipient:0,absent:0,
+    decodeErrors:0,badRequest:0,sessions:[]}) : null;
   const outcomes = [];
   if (integrated) Object.assign(stats, { terminalResponses: 0, outcomeCounts: {}, omittedOutcomes: 0 });
   function observeOutcome(row, outcome, responseAtEpochMs) {
@@ -61,7 +63,7 @@ export function attachMixedObserver({ page, actorIndex, actorId, apiUrl, roomId,
     const url = new URL(request.url());
     if (url.origin !== api.origin || request.method() !== 'POST' || ![STATE, ACTION, KION].includes(url.pathname)) return;
     let input; try { input = request.postDataJSON(); } catch { return; }
-    if (input?.p_room !== roomId) return;
+    if (input?.p_room !== roomId) { if(audit)audit.badRequest++; return; }
     const kind = url.pathname === STATE ? 'state' : url.pathname === ACTION ? 'action' : 'kion';
     const row = { sequence: ++sequence, actor: actorIndex, phase: phase(), kind,
       operation: kind === 'action' ? String(input.p_operation).slice(0, 40) : null,
@@ -101,6 +103,12 @@ export function attachMixedObserver({ page, actorIndex, actorId, apiUrl, roomId,
       if (envelope?.scope?.actorId !== actorId || !envelope?.scope?.sessionId) {
         stats.invalidScopes++; row.failure = 'invalid-scope'; return;
       }
+      if(audit){
+        const id=envelope.scope.sessionId;
+        let entry=audit.sessions.find(x=>x.id===id);
+        if(!entry){entry={id,state:0,action:0};audit.sessions.push(entry);}
+        entry[row.kind]++;
+      }
       const body = envelope.body;
       row.code = safeCode(body?.code); row.ok = body?.ok === true;
       if (integrated) observeOutcome(row, row.code, responseAtEpochMs);
@@ -136,6 +144,19 @@ export function attachMixedObserver({ page, actorIndex, actorId, apiUrl, roomId,
         if (!raw || raw.length > 1000000) return;
         const decoded = JSON.parse(raw), message = Array.isArray(decoded)
           ? { ref: decoded[1], topic: decoded[2], event: decoded[3], payload: decoded[4] } : decoded;
+        // Observe both tables before topic, room and recipient filtering. Counters only.
+        if(audit && direction==='received' && message?.event==='postgres_changes'){
+          const packet=message.payload?.data??message.payload;
+          if(packet?.schema==='ink_product_events' && ['signals_v1','emotes_v1'].includes(packet?.table)){
+            const rec=packet.record??packet.new;
+            if(!rec?.room_id||!rec?.recipient_id)audit.absent++;
+            else {
+              audit[packet.table==='signals_v1'?'signals':'emotes']++;
+              if(rec.room_id!==roomId)audit.badRoom++;
+              if(rec.recipient_id!==actorId)audit.badRecipient++;
+            }
+          }
+        }
         if (![topic, 'realtime:' + topic].includes(message?.topic)) return;
         const payload = message.payload;
         if (direction === 'sent' && message.event === 'phx_join') joins.add(String(message.ref));
@@ -150,7 +171,7 @@ export function attachMixedObserver({ page, actorIndex, actorId, apiUrl, roomId,
         stats.kionFrames++;
         push(frames, { atEpochMs: Date.now(), phase: phase(), actor: actorIndex,
           senderParticipantId: row.sender_participant_id, emoteId: row.emote_id, sentAt: row.sent_at });
-      } catch { /* No body or raw WebSocket message is retained. */ }
+      } catch { if(audit && direction==='received')audit.decodeErrors++; }
     }
     const sent = value => frame('sent', value), received = value => frame('received', value);
     socket.on('framesent', sent); socket.on('framereceived', received);

@@ -73,6 +73,33 @@ function verify(before,level){
   }
   return {count:Object.keys(after).length,changed,extra,identical:level===0};
 }
+// Apply only the byte-for-byte HTTP candidate from 3bab286. Do not install
+// the advisory barriers or fault injections used in the short interleavings.
+const roomTrial=!!process.env.S5_TOPOLOGY;
+const restorePath=path.join(process.env.RUNNER_TEMP,'s5-multi-before.json');
+async function switchTerminal(install){
+  guard();
+  assert.ok(cell==='C' && full && ['8x1','4x2','8x2','4x4'].includes(process.env.S5_TOPOLOGY));
+  const {candidate}=await import('./s5-load-end-http.mjs');
+  const refs=['ink_product.read_match_state_v1_grant(uuid,uuid)','public.get_group_items_product_state_before_followup(uuid,uuid,jsonb)'];
+  const definitions=()=>refs.map(ref=>JSON.parse(sql("SELECT to_jsonb(pg_get_functiondef('"+ref+"'::regprocedure));")));
+  const beforeDefs=install?definitions():JSON.parse(fs.readFileSync(restorePath,'utf8'));
+  const afterDefs=candidate(...beforeDefs);
+  assert.deepEqual(beforeDefs.map(digest),['d06bbc460ca67af5b692f33af6a2ebecbd254defa6765bad52890c8e3bff2b8c','5373eefe337d7e62e2728aed339f921e4e1b71213553cff02d8766d3d5c911fa']);
+  assert.deepEqual(afterDefs.map(digest),['8abbd55b486879ea81f27d6695403fc59f21c83972b0c5bdae52414aed994979','2185dee26057dd577cc3e53d329f6da7ed1e9b4178251ded475bb1f986ff6e59']);
+  assert.deepEqual(definitions(),install?beforeDefs:afterDefs);
+  if(install)fs.writeFileSync(restorePath,JSON.stringify(beforeDefs),{mode:0o600,flag:'wx'});
+  const old=catalog(),target=install?afterDefs:beforeDefs;
+  sql("BEGIN; SET LOCAL lock_timeout='2s'; SET LOCAL statement_timeout='10s';\n"+target.join(';\n')+';\nCOMMIT;');
+  assert.deepEqual(definitions(),target);
+  const now=catalog(),changed=[];
+  for(const [oid,x] of Object.entries(old))if(x.body!==now[oid].body){
+    changed.push(x.name);assert.deepEqual({...now[oid],body:x.body},x);
+  }
+  assert.deepEqual(changed.sort(),['get_group_items_product_state_before_followup','read_match_state_v1_grant']);
+  if(!install)fs.unlinkSync(restorePath);
+  return {hashes:target.map(digest),changed,metadataPreserved:true};
+}
 const result=action==='install'?{commit:proof.commit,cell,full,hashes:Object.fromEntries(scripts.map((s,i)=>[files[i],digest(s)]))}:JSON.parse(fs.readFileSync(file));
 const save=()=>fs.writeFileSync(file,JSON.stringify(result,null,2)+'\n');
 if(cell==='P'){
@@ -86,11 +113,13 @@ if(cell==='P'){
   if(cell==='L')fs.writeFileSync(original,sql("SELECT to_jsonb(pg_get_functiondef('ink_product.read_match_state_v1_grant(uuid,uuid)'::regprocedure));"),{mode:0o600,flag:'wx'});
   alter(0);result.state=verify(before,1);save();
   if(full){alter(1);result.integrated=verify(before,2);save();}
+  if(roomTrial){result.terminal=await switchTerminal(true);save();}
   guard();
 }else{
   assert.equal(result.commit,proof.commit);
   assert.equal(result.cell,cell);
   const before=JSON.parse(fs.readFileSync(work));
+  if(roomTrial){result.undoTerminal=await switchTerminal(false);save();}
   result.afterTest=verify(before,full?2:1);save();
   if(full){alter(2);result.stateOnly=verify(before,1);save();}
   alter(3);result.restored=verify(before,0);guard();save();

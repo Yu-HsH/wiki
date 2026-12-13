@@ -34,8 +34,14 @@ assert.deepEqual(args.slice(0, 2), ["--local-only", "--analyze-public-cache"]);
 assert.ok(["--include-pgss-text=true", "--include-pgss-text=false"].includes(args[2]));
 }
 const dbLevel = cell ? Number(args[2].slice(-2)) : 77;
-const players = ({A:4,B:6,C:8,D:8,E:4,J:8,K:8})[cell] ?? 4;
-const roomCount = cell==='E'?2:1;
+const topology=process.env.S5_TOPOLOGY||'';
+if(topology){
+  assert.ok(cell==='C' && integrated && dbLevel===78 && process.env.GITHUB_EVENT_NAME==='push');
+  assert.ok(['8x1','4x2','8x2','4x4'].includes(topology));
+  assert.ok(['4','6','10'].includes(process.env.S5_REST_POOL));
+}
+const players=topology?Number(topology[0]):(({A:4,B:6,C:8,D:8,E:4,J:8,K:8})[cell] ?? 4);
+const roomCount=topology?Number(topology[2]):cell==='E'?2:1;
 const clientCount = roomCount*players;
 const shortFollowup=integrated && process.env.S5_CONFIRM==='1' && ['A','B','D'].includes(cell);
 const durationMs = cell==='C'?1200000:shortFollowup||['J','K'].includes(cell)?300000:MIXED_DURATION_MS;
@@ -82,7 +88,7 @@ const report = {
 };
 if(cell){
   report.mode='isolated-browser-load';
-  report.workload={cell,dbLevel,players,rooms:roomCount,clients:clientCount,durationMs,heavy:['D','J','K'].includes(cell),
+  report.workload={cell,dbLevel,...(topology?{topology,terminalCandidate:true,mobileClients:clientCount/8,kionPerRoomSeconds:30}:{}),players,rooms:roomCount,clients:clientCount,durationMs,heavy:['D','J','K'].includes(cell),
     naturalItemsOnly:true,integrated,frontend:(cell==='K'||(integrated&&cell!=='J'))?'PR90-link-memo-8972506':'e16028f4fdf6ab328bd10c7b0c5484f618330054'};
   report.limitations=[report.limitations[1],report.limitations[3],...report.limitations.slice(6),
     integrated?'State and trap changes on DB78. J uses the main frontend. All other cells use PR90.':'K uses the PR90 link memoization. All other cases use the exact main frontend fixture. Vite uses local review flags and local endpoints.',
@@ -479,6 +485,10 @@ function gameWitnessSql(f) {
     'scheduledStartAt',r.scheduled_start_at,'selectedStart',r.selected_start_snapshot_id,'selectedGoal',r.selected_goal_snapshot_id,
     'candidateDocuments',(SELECT count(*) FROM ink_product.wiki_documents d JOIN ink_product.wiki_snapshots s ON s.id=d.snapshot_id
       WHERE s.page_id IN (${f.candidates.map(p=>q(p.page)).join(',')})),
+    'resultAudit',(SELECT jsonb_build_object('rows',count(*),'people',count(DISTINCT x.participant_id),
+      'foreign',count(*) FILTER(WHERE NOT EXISTS(SELECT FROM ink_product.members owner_member
+       WHERE owner_member.room_id=r.id AND owner_member.participant_id=x.participant_id
+         AND owner_member.actor_id IN (${f.users.map(u=>q(u.id)).join(',')})))) FROM ink_product.results x WHERE x.room_id=r.id),
     'pins',(SELECT count(*) FROM ink_product.free_wiki_pages_v1 WHERE room_id=r.id),
     'receipts',(SELECT count(*) FROM ink_product.match_receipts WHERE room_id=r.id),
     'consumedGrants',(SELECT count(*) FROM ink_product_engine.ink_grants_v1 WHERE session_id=r.session_id AND consumed_at IS NOT NULL),
@@ -532,7 +542,7 @@ async function until(check,label,timeout=30_000) {
   throw Error(label+' timeout'+(last?': '+cleanError(last):''));
 }
 async function setupBrowserActor(f,index) {
-  const context=await browser.newContext({viewport:{width:index===0?390:1280,height:844},serviceWorkers:'block',reducedMotion:'reduce'});
+  const context=await browser.newContext({viewport:{width:(topology?(f.group*players+index)%8===0:index===0)?390:1280,height:844},serviceWorkers:'block',reducedMotion:'reduce'});
   contexts.push(context);
   await context.addInitScript(session=>{if(location.hostname==='127.0.0.1')localStorage.setItem('sb-127-auth-token',JSON.stringify(session));},f.users[index].session);
   if((integrated&&cell!=='E')||['J','K'].includes(cell))await context.addInitScript(()=>{
@@ -667,7 +677,8 @@ async function startCollectors(f,actors) {
     }),
     loop('containers',2000,async()=>{
       const output=await command('docker',['stats','--no-stream','--format','{{json .}}',container,restContainer,realtimeContainer],{timeout:10_000});
-      report.containerSamples.push({atMs:Date.now(),phase:currentPhase,containers:output.split('\n').filter(Boolean).map(line=>JSON.parse(line))});
+      const host=topology?{cpu:os.cpus().map(c=>c.times),free:os.freemem(),driverRSS:process.memoryUsage().rss}:undefined;
+      report.containerSamples.push({atMs:Date.now(),phase:currentPhase,host,containers:output.split('\n').filter(Boolean).map(line=>JSON.parse(line))});
     }),
     loop('browser',1000,async()=>{
       const values=await Promise.all(actors.map(async actor=>({group:actor.group,actor:actor.index,...await domSample(actor)})));
@@ -715,12 +726,24 @@ async function runLoad(fixtures,actors){
   setPhase('observation-ended');
   if((integrated&&cell!=='E')||['J','K'].includes(cell))report.clickClocks=await Promise.all(actors.map(a=>a.page.evaluate(()=>window.__s5ClickTimes)));
   await maintenance.stop();report.maintenance=maintenance.evidence;
-  await Promise.all(observers.map(o=>o.drain()));captureObservers();
+  await Promise.all([...observers,...mixedObservers].map(o=>o.drain()));captureObservers();
   report.requiredCoverageMissing=[];
   for(const f of fixtures){
     const r=report.rooms[f.group],g=r.gameplay;
     r.final=await jsonAsync(gameWitnessSql(f));
     assert.equal(r.final.session,f.session);
+    if(topology){
+      const audit=r.final.resultAudit;
+      if(r.final.phase!=='finished'||audit.rows!==players||audit.people!==players||audit.foreign||
+        new Set(r.final.members.map(m=>m.actor)).size!==players||r.final.members.some(m=>m.actor<0))
+        report.errors.push('Invalid terminal membership or result count in room '+f.group);
+      for(const a of groups[f.group]){
+        const s=a.mixedObserver.stats.scopeAudit;
+        if(s.badRoom||s.badRecipient||s.badRequest||s.absent||s.decodeErrors||
+          s.sessions.some(x=>x.id!==f.session)||!s.sessions.length)
+          report.errors.push('Scope or frame coverage failure in '+f.group+'/'+a.index);
+      }
+    }
     assert.ok(g.observedMs>=durationMs&&g.observedMs<durationMs+5000,'Full timed observation');
     const events=r.final.consumedGrantEvents.filter(e=>Date.parse(e.consumedAt)>=workloadEpochMs&&Date.parse(e.consumedAt)<workloadEpochMs+durationMs);
     r.naturalByMinute=Array.from({length:durationMs/60000},(_,m)=>events.filter(e=>!e.automaticChild&&Math.floor((Date.parse(e.consumedAt)-workloadEpochMs)/60000)===m).map(e=>e.itemId));
@@ -779,6 +802,11 @@ async function stopProcess(child) {
 
 try {
   const fixtures=await createFixture();
+  if(topology){
+    assert.equal(new Set(fixtures.flatMap(f=>f.users.map(u=>u.id))).size,clientCount);
+    assert.equal(new Set(fixtures.map(f=>f.room)).size,roomCount);
+    report.limitations.push('SQL signal sampling covers the first room. Every room has HTTP and pre-filter socket counters. One mobile viewport per eight players. One emote attempt per room every 30 seconds. Shared prepared targets.');
+  }
   fixtureState=fixtures[0];
   if (analyzePublicCache) {
     const analysisStarted=performance.now();

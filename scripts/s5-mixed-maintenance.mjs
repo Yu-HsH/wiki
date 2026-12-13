@@ -35,7 +35,9 @@ export async function prepareMixedMaintenance({ fixture, sqlAsync, report, save 
   assert.match(fixture?.room ?? "", /^[0-9a-f-]{36}$/i);
   const json = async statement => scalar(await sqlAsync(statement));
   assert.ok([77,78].includes(dbLevel));
-  assert.ok([1,2].includes(fixtures.length) && fixtures[0]===fixture);
+  const four=process.env.S5_TOPOLOGY==='4x4' && process.env.LOAD_CELL==='C' &&
+    process.env.S5_INTEGRATED==='1' && process.env.GITHUB_ACTIONS==='true' && dbLevel===78;
+  assert.ok((four?fixtures.length===4:[1,2].includes(fixtures.length)) && fixtures[0]===fixture);
   for(const f of fixtures) for(const id of [f.room,f.session]) assert.match(id,/^[a-f0-9-]{36}$/);
   const matches = fixtures.map(f=>'(id='+q(f.room)+'::uuid AND session_id='+q(f.session)+'::uuid)').join(' OR ');
   const sessions = fixtures.map(f=>q(f.session)+'::uuid').join(',');
