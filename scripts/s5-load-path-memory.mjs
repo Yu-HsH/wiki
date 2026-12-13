@@ -126,10 +126,13 @@ export async function measurePathMemory({
       AND phase='playing' AND ink_product.is_next_v1(id)));`), true);
   const {openBackendReader} = await import('./s5-load-backends.mjs');
   const counters = await openBackendReader(container, command);
-  const counts = {room:4, state:4, moves:6, document:6, ink:6, roulette:24};
+  const follow = env.S5_FIRST_SUCCESS === '1';
+  const counts = follow ? {room:4, state:4, roulette:12}
+                        : {room:4, state:4, moves:6, document:6, ink:6, roulette:24};
   const middle = ['moves','document','ink','roulette'];
-  const orders = [middle, [...middle].reverse()].map(paths => ['room','state',...paths,'room','state']);
-  report.mode = 'DB78-single-backend-path-memory';
+  const orders = follow ? Array.from({length:8},()=>['room','state','roulette']) :
+    [middle, [...middle].reverse()].map(paths => ['room','state',...paths,'room','state']);
+  report.mode = follow ? 'DB78-first-success' : 'DB78-single-backend-path-memory';
   report.design = {
     players:8, orders, counts, countsUnit:'calls per block',
     sampling:'Observer warm-up, baseline, then one post-COMMIT observation per authenticated public RPC. Each order uses a new PID.',
@@ -154,7 +157,7 @@ export async function measurePathMemory({
       const warm = await sample(socket, counters);
       const baseline = await sample(socket, counters, warm);
       const session = {warm, baseline, blocks:[]};
-      if (index) assert.notEqual(baseline.pid, result.sessions[0].baseline.pid);
+      assert.ok(result.sessions.every(s=>s.baseline.pid!==baseline.pid),'Require fresh backends');
       result.sessions.push(session);
       let previous = baseline;
       for (const path of order) {
@@ -180,6 +183,14 @@ export async function measurePathMemory({
     } finally {
       await socket.close();
     }
+  }
+  if(follow){
+    result.firstSuccess=result.sessions.map(s=>{
+      const draws=s.blocks.find(b=>b.path==='roulette').points;
+      const first=draws.findIndex(p=>p.response.success);
+      return {pid:s.baseline.pid,first:first<0?null:first+1,hits:draws.filter(p=>p.response.success).length,
+        largest:draws.indexOf(draws.reduce((a,b)=>a.delta.anonKiB>=b.delta.anonKiB?a:b))+1};
+    });
   }
   result.finalRestoreIndex = await restore();
   assert.equal(report.snapshot.restores.length, 1 + orders.flat().reduce((n,p) => n + counts[p], 0));

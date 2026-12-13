@@ -19,9 +19,11 @@ jobs:
       fail-fast: false
       matrix:
         # The standard 14 checks stay the default. Choose only one optional suite
-        # with [s5-room-ink], [s5-room-wait], [s5-path], [s5-rooms], [s5-pool], [s5-end-http] or [s5-deadline] in a matching isolated push.
+        # with [s5-first-success], [s5-room-ink], [s5-room-wait], [s5-path], [s5-rooms], [s5-pool], [s5-end-http] or [s5-deadline] in a matching isolated push.
         include: >-
           ${{ fromJSON(
+            contains(github.event.head_commit.message, '[s5-first-success]') &&
+            '[{"cell":"PF","mode":"F","db":78,"pathMemory":"1","firstSuccess":"1"}]' ||
             contains(github.event.head_commit.message, '[s5-room-ink]') &&
             '[
               {"cell":"I4","db":78,"pool":"4","rooms":"4x2","waitRooms":"1","ink":"1"},
@@ -85,6 +87,7 @@ jobs:
             ]'
           ) }}
     env:
+      S5_FIRST_SUCCESS: ${{ matrix.firstSuccess || '' }}
       S5_PAIRED_INK: ${{ matrix.ink || '' }}
       S5_WAIT_ROOMS: ${{ matrix.waitRooms || '' }}
       S5_PATH_MEMORY: ${{ matrix.pathMemory || '' }}
