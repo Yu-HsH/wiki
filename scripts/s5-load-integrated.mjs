@@ -47,7 +47,7 @@ const work=path.join(process.env.RUNNER_TEMP,'s5-guarded-function-catalog.json')
 const original=path.join(process.env.RUNNER_TEMP,'s5-before-state.json');
 const names={read_match_state_v1_grant:'d06bbc460ca67af5b692f33af6a2ebecbd254defa6765bad52890c8e3bff2b8c',
   ink_s5_phase1_auto_execute_v1:'dc03ac0b778787b1784e812dc91eeb4ad24faece4547128e877f4acc7069f044',
-  ink_s5_phase2_trap_v1:'75790ddda3b3b20747122f56164e7a5fd652be824664fed7061530ca46a84dd7',
+  ink_s5_phase2_trap_v1:'3685feedc61f2ea1e7e0d75619a1a7fd06688b42268d351478e578ab8c746855',
   s5_ci_first_trap_option_v1:'b2a8ece60f40a73e0108a71415818fa35bbb6bae3229c2312bfadb4ae7695043'};
 const full=!['H','M'].includes(cell); // H and M alternate trap SQL over the new state reader.
 const alter=which=>sql("BEGIN; SET LOCAL lock_timeout='2s'; SET LOCAL statement_timeout='10s'; SET LOCAL plpgsql.check_asserts=on;\n"+scripts[which]+"\nCOMMIT;");

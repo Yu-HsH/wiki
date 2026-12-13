@@ -6,8 +6,8 @@ import {readFile} from 'node:fs/promises';
 
 const pins = {
   '01-state': 'a2f1abe59db64a4527cf12e4a47580b7c686068faaba35ad1bfeac08bfee518d',
-  '02-trap': '504b553d2fe22cdee4072fdb8e46a9de0fb46926e65c363069c20c6ddde418fe',
-  '92-restore-trap': 'cf3b852c4a2fdc01276064464d6e6644499bb59e43729029e4649e19b4d9db68',
+  '02-trap': 'cd2b2c55f694140338cb394b04e2a6a73783299ec3f20f6ee464719b5b0700ed',
+  '92-restore-trap': '31f939ccae173684b4dbd5b11b2d3a14c27e3dd3970f81d54a9b87ada62c75de',
   '91-restore-state': '9560b10c5b097977112cf054001964056afc44f8a3a5cccc52ee77fcd2d6dfe4',
 };
 const source = Object.fromEntries(await Promise.all(Object.entries(pins).map(async ([name, sha]) => {

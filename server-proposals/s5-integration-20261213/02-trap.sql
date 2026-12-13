@@ -1,6 +1,6 @@
 -- 2026-12-13. Isolated DB78 only. Run inside the caller's transaction.
 -- The original full list and all installation checks remain in place.
--- Source and result digests match 2026-12-11 run 48712120869, commit def7a08.
+-- Preserve the original manual lookup. Only a same-time temporary grant can use the first-choice shortcut.
 DO $trap_apply$
 DECLARE
   prior_role text := current_setting('role');
@@ -16,12 +16,19 @@ DECLARE
   old_auto constant text := '00dc7033bc4bc4ff0dd0e54bd15c38f9b6686460c4372940f4588de063787a40';
   new_auto constant text := 'dc03ac0b778787b1784e812dc91eeb4ad24faece4547128e877f4acc7069f044';
   old_trap constant text := '8254e13f1eaa4e897dafd8accdb0373c4ca3afa01442a8929631b37bc5d277a5';
-  new_trap constant text := '75790ddda3b3b20747122f56164e7a5fd652be824664fed7061530ca46a84dd7';
+  new_trap constant text := '3685feedc61f2ea1e7e0d75619a1a7fd06688b42268d351478e578ab8c746855';
   before_meta jsonb;
   after_meta jsonb;
   helper text;
   -- Preserve the CRLF bodies of these installed DB78 definitions.
-  prefix text := replace($prefix$  IF p_operation='trap_install' THEN
+  prefix text := replace($prefix$  -- Auto-execute issues and uses its temporary grant at the same parent time.
+  -- This only chooses a lookup strategy. Both branches still verify the token.
+  IF p_operation='trap_install' AND p_tier='normal' AND EXISTS (
+    SELECT FROM ink_product_engine.ink_grants_v1 g
+    WHERE g.session_id=p_session AND g.grant_id=(p_payload->>'grantId')::uuid
+      AND g.owner_participant_id=p_member.participant_id AND g.owner_epoch=p_member.owner_epoch
+      AND g.item_id='trap' AND g.granted_at=p_at AND g.source_round IS NULL
+  ) THEN
     v_options := ink_product_engine.s5_ci_first_trap_option_v1(p_session,p_member,v_target.participant_id,
       (p_payload->>'grantId')::uuid,p_at);
     IF (v_options->0->>'selectionToken')=(p_payload->>'selectionToken') THEN

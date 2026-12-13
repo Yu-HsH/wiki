@@ -19,10 +19,19 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          - {cell: "A", db: 78}
+          - {cell: "B", db: 78}
+          - {cell: "D", db: 78}
+          - {cell: "F", db: 78}
+          - {cell: "H", db: 78}
+          - {cell: "M", db: 78}
           - {cell: "P", db: 78}
+          - {cell: "L", db: 78}
+          - {cell: "G", db: 78}
     env:
       CI: 'true'
       S5_INTEGRATED: '1'
+      S5_CONFIRM: '1'
       SUPABASE_TELEMETRY_DISABLED: '1'
       LOAD_CELL: ${{ matrix.cell }}
       LOAD_DB: ${{ matrix.db }}

@@ -153,13 +153,6 @@ export function attachMixedObserver({ page, actorIndex, actorId, apiUrl, roomId,
   };
 }
 
-async function closeTools(page) {
-  for (const selector of ['.item-tool-close', '[aria-label="도구 선택 닫기"]', '[aria-label="감정표현 선택 닫기"]']) {
-    const button = page.locator(selector).first();
-    if (await button.isVisible()) await button.click({ timeout: 2000 });
-  }
-}
-
 export async function runMixedGameplay({ actors, fixture, epochMs, report, actions, domSample, save, config }) {
   const { players = 4, durationMs = MIXED_DURATION_MS, heavy = false } = config ?? {};
   assert.ok([4, 6, 8].includes(players) && [MIXED_DURATION_MS, 1200000, 300000].includes(durationMs));
@@ -184,6 +177,35 @@ export async function runMixedGameplay({ actors, fixture, epochMs, report, actio
       closure.safeSources.some(s => s.page === doc.page && s.revision === doc.revision && s.isGoal === false)));
     report.alternateLinks = [];
     report.kionReservations = [];
+    report.uiInteractions = [];
+  }
+  // Pin one observed control. A locator retry must not click a later dialog.
+  async function interact(index, locator, action, detail, stillCurrent = () => true) {
+    if (!integrated) return locator[action]({ timeout: 2000 });
+    const trace = { actor: index, atEpochMs: Date.now(), action, ...detail, attempted: false };
+    report.uiInteractions.push(trace);
+    let element;
+    try {
+      [element] = await locator.elementHandles();
+      if (!element || !await element.isVisible()) { trace.result = 'disappeared-before-action'; return false; }
+      if (!await element.isEnabled() || !stillCurrent()) { trace.result = 'changed-before-action'; return false; }
+      trace.attempted = true;
+      await element[action]({ timeout: 2000 });
+      trace.result = 'completed';
+      return true;
+    } catch (error) {
+      trace.result = 'failed'; trace.error = cleanError(error);
+      throw error;
+    } finally {
+      trace.endedAtEpochMs = Date.now();
+      if (element) await element.dispose();
+    }
+  }
+  async function closeTools(page) {
+    for (const selector of ['.item-tool-close', '[aria-label="도구 선택 닫기"]', '[aria-label="감정표현 선택 닫기"]']) {
+      const button = page.locator(selector).first();
+      if (await button.isVisible()) await interact(actors.findIndex(actor => actor.page === page), button, 'click', {selector});
+    }
   }
   Object.assign(report, { startedAtEpochMs: epochMs, plannedDurationMs: durationMs, scheduledEndEpochMs: endEpochMs,
     policy: { players, heavy, normalMoveIntervalMs, itemAttemptIntervalMs, kionIntervalMs,
@@ -378,8 +400,16 @@ export async function runMixedGameplay({ actors, fixture, epochMs, report, actio
       for (const target of targets) {
         if (itemId === 'cannon' && String(actors[target].mixedObserver.latest?.currentPageId) === String(latest.currentPageId)) continue;
         const checkbox = targetGroup.getByRole('checkbox', { name: nameFor(target), exact: true });
-        if (await checkbox.count() && await checkbox.isEnabled({ timeout: 1500 })) {
-          await checkbox.check({ timeout: 2000 });
+        const eligible = integrated
+          ? await checkbox.evaluateAll(nodes => nodes.length === 1 && !nodes[0].disabled)
+          : await checkbox.count() && await checkbox.isEnabled({ timeout: 1500 });
+        if (eligible) {
+          const checked = await interact(index, checkbox, 'check', {itemId, target}, sameGrant);
+          if (integrated && !checked) {
+            skip(index, 'target-or-grant-changed-before-check', itemId);
+            await closeTools(page);
+            return;
+          }
           selectedTargets.push(target);
           if (!config || itemId !== 'ink' || selectedTargets.length >= 2) break;
         }
@@ -428,33 +458,48 @@ export async function runMixedGameplay({ actors, fixture, epochMs, report, actio
       await dialog.waitFor({ state: 'visible', timeout: 10000 });
       await dialog.getByRole('textbox').fill('본문');
       const find = dialog.getByRole('button', { name: '찾기', exact: true });
-      if (await find.isEnabled()) await command(index, 'search_execute', () => find.click({ timeout: 2000 }));
+      if (await find.isEnabled()) {
+        const execution = await command(index, 'search_execute', () => find.click({ timeout: 2000 }));
+        if (integrated) record.searchExecution = { status: execution?.status ?? null, code: execution?.code ?? null,
+          ok: execution?.ok ?? null, panelVisibleAfterResponse: await dialog.isVisible() };
+      }
     }
     if (itemId === 'trap' && response?.code === 'TRAP_OPTIONS') {
       const choices = page.getByRole('group', { name: '깜짝상자 링크 선택', exact: true });
       await choices.waitFor({ state: 'visible', timeout: 10000 });
-      let installed = false;
+      let attempted = false, installation;
       for (const document of fixture.loops) {
         const choice = choices.getByRole('button', { name: document.title, exact: true });
         const numericChoice = choices.getByRole('button', { name: document.page, exact: true });
         const available = await choice.count() ? choice : numericChoice;
         if (await available.count() && await available.isEnabled()) {
-          await command(index, 'trap_install', () => available.click({ timeout: 2000 })); installed = true; record.trapSelection = 'loop'; break;
+          attempted = true; record.trapSelection = 'loop';
+          installation = await command(index, 'trap_install', () => available.click({ timeout: 2000 })); break;
         }
       }
-      if (!installed) {
+      if (!attempted) {
         const safeLabels = new Set(fixture.documents.flatMap(document => document.links.flatMap(link => [link.title, link.page])));
         const offered = choices.getByRole('button');
         for (let i = 0; i < await offered.count(); i++) {
           const choice = offered.nth(i), label = (await choice.textContent())?.trim();
           if (!safeLabels.has(label) || !await choice.isEnabled()) continue;
-          await command(index, 'trap_install', () => choice.click({ timeout: 2000 }));
-          installed = true; record.trapSelection = 'other-offered-nongoal-fixture-link'; break;
+          attempted = true; record.trapSelection = 'other-offered-nongoal-fixture-link';
+          installation = await command(index, 'trap_install', () => choice.click({ timeout: 2000 })); break;
         }
       }
-      if (!installed) skip(index, 'no-known-nongoal-natural-trap-option', itemId);
-      const cancel = choices.getByRole('button', { name: '취소', exact: true });
-      if (await cancel.isVisible()) await cancel.click({ timeout: 2000 });
+      if (!attempted) skip(index, 'no-known-nongoal-natural-trap-option', itemId);
+      if (integrated) record.trapInstall = { attempted, status: installation?.status ?? null,
+        code: installation?.code ?? null, ok: installation?.ok ?? null, failure: installation?.failure ?? null };
+      if (integrated && installation?.status === 200 && installation.code && !installation.failure) {
+        // PlayingGroup dismisses the chooser on every settled installation
+        // receipt, including TRAP_SELECTION_STALE. Keep rejection and timeout.
+        record.trapInstall.autoDismissed = false;
+        await choices.waitFor({ state: 'hidden', timeout: 3500 });
+        record.trapInstall.autoDismissed = true;
+      } else {
+        const cancel = choices.getByRole('button', { name: '취소', exact: true });
+        if (await cancel.isVisible()) await interact(index, cancel, 'click', {selector:'trap-cancel'});
+      }
     }
     await claimReward(index); await closeTools(page);
   }

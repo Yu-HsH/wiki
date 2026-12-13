@@ -34,8 +34,8 @@ export async function measureManual({f, connection, plan}) {
   assert.equal(f.users.length,8);
   assert.equal(f.held[0].item,'roulette');
   const installSha=digest(plan.installSql), restoreSha=digest(plan.restoreSql);
-  assert.equal(installSha,'504b553d2fe22cdee4072fdb8e46a9de0fb46926e65c363069c20c6ddde418fe');
-  assert.equal(restoreSha,'cf3b852c4a2fdc01276064464d6e6644499bb59e43729029e4649e19b4d9db68');
+  assert.equal(installSha,'cd2b2c55f694140338cb394b04e2a6a73783299ec3f20f6ee464719b5b0700ed');
+  assert.equal(restoreSha,'31f939ccae173684b4dbd5b11b2d3a14c27e3dd3970f81d54a9b87ada62c75de');
   const session=uuid(f.session), grant=uuid(f.held[0].id), target=uuid(f.users[4].id);
   const exec=sql=>connection.exec(sql);
   const read=async sql=>JSON.parse(await exec(sql));
