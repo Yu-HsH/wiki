@@ -464,7 +464,13 @@ try{
     await snapshot.capture();
     activity=new Connection('burst-activity');
   });
-  if(deadlineFirst){
+  if(process.env.S5_PATH_MEMORY==='1'){
+    await stage('socket-path-memory',async()=>{
+      const {measurePathMemory}=await import('./s5-load-path-memory.mjs');
+      await measurePathMemory({f,snapshot,Connection,container,command,jsonAsync,readStates,verifyInventory,requests,report,save});
+    });
+    report.status=report.pathMemory.traps?'completed':'completed_with_coverage_gaps';
+  }else if(deadlineFirst){
     report.mode='DB78-deadline-check';
     report.design={players:8,links:870,first:deadlineFirst};
     report.limitations=['Artificial fixture clock. Ordered real HTTP calls, no browser.'];
