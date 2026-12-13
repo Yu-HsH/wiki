@@ -1,5 +1,7 @@
 // Deliberately interleave a public MOVE with a transaction-local reader clone.
 // No product function, permanent object or public grant is changed. Not a latency trial.
+import fs from 'node:fs';
+import path from 'node:path';
 import assert from 'node:assert/strict';
 const q = v => "'"+String(v).replaceAll("'","''")+"'";
 const once=(s,a,b)=>{assert.equal(s.split(a).length,2,a);return s.replace(a,()=>b);};
@@ -34,7 +36,11 @@ export async function checkFrames({f,Connection,hash,jsonAsync,callRpc,stateArgs
     current_setting('app.s5_latency_profile')='local-only' AND
     (SELECT provolatile='s' FROM pg_proc WHERE oid='ink_product_engine.get_group_item_s4_state_v1(uuid,jsonb,bigint)'::regprocedure)
     AND (SELECT count(*) FROM ink_product.rooms)=1);`),true);
-  report.functionSha=hash(def);
+  const integrated=process.env.S5_INTEGRATED==='1';
+  const beforeDef=integrated?JSON.parse(fs.readFileSync(path.join(process.env.RUNNER_TEMP,'s5-before-state.json'),'utf8')):def;
+  report.originalSha=hash(beforeDef);report.functionSha=hash(def);
+  assert.equal(report.originalSha,'f6fe6cc48ff09294bee9ca394dbc0f14509e6a15b914f10b66cc13501ea8d707');
+  if(integrated) assert.equal(report.functionSha,'d06bbc460ca67af5b692f33af6a2ebecbd254defa6765bad52890c8e3bff2b8c');
   report.conditions='Direct private reader clone with deliberate advisory wait immediately after initial snapshot. Authenticated public movement and document. Exact interleaving, not prevalence. Only first descriptor and version evaluated.';
   report.samples=[];
   const gate=new Connection('gate'), reader=new Connection('reader');
@@ -48,7 +54,7 @@ export async function checkFrames({f,Connection,hash,jsonAsync,callRpc,stateArgs
   async function sample(actor,candidate,move){
     const u=f.users[actor],before=await fresh(actor);
     const s={actor,candidate,move,before};report.samples.push(s);
-    const ddl=clone(def,candidate);
+    const ddl=integrated?clone(candidate?def:beforeDef,false):clone(def,candidate);
     await reader.exec('BEGIN ISOLATION LEVEL READ COMMITTED;\n'+ddl+
       "\nSET LOCAL ROLE ink_product_owner; SET LOCAL request.jwt.claim.sub="+q(u.id)+"; SET LOCAL request.jwt.claims="+
       q(JSON.stringify({role:'authenticated',sub:u.id}))+";");
@@ -92,6 +98,26 @@ export async function checkFrames({f,Connection,hash,jsonAsync,callRpc,stateArgs
     await sample(0,false,false);await sample(0,true,false);
     for(let actor=0;actor<8;actor++)for(const candidate of actor%2?[true,false]:[false,true])
       await sample(actor,candidate,true);
+    if(integrated){
+      // Only the private clone's local record is changed. The real room is unaffected.
+      report.boundaries=[];
+      const line='  SELECT * INTO STRICT s FROM ink_product.wiki_snapshots WHERE id=m.snapshot_id;';
+      const u=f.users[0];
+      for(const [label,mutation] of [['epoch','m.owner_epoch:=m.owner_epoch+1;'],
+          ['session','r.session_id:=NULL;'],['binding','r.binding:=NULL;'],['participant','m.participant_id:=NULL;']]){
+        const ddl=once(clone(def,false),line,line+'\n  '+mutation);
+        await reader.exec('BEGIN;\n'+ddl+"\nSET LOCAL ROLE ink_product_owner; SET LOCAL request.jwt.claim.sub="+q(u.id)+
+          "; SET LOCAL request.jwt.claims="+q(JSON.stringify({role:'authenticated',sub:u.id}))+";");
+        await reader.exec(`DO $guard$ BEGIN
+          PERFORM pg_temp.s5_frame_probe(${q(f.room)}::uuid,${q(u.id)}::uuid);
+          RAISE EXCEPTION 'Expected boundary rejection';
+        EXCEPTION WHEN insufficient_privilege THEN
+          IF SQLERRM IS DISTINCT FROM 'PRODUCT_MATCH_UNAVAILABLE' THEN RAISE; END IF;
+        END $guard$;`);
+        await reader.exec('ROLLBACK;');
+        report.boundaries.push(label);save();
+      }
+    }
     assert.equal(await reader.exec("SELECT to_regprocedure('pg_temp.s5_frame_probe(uuid,uuid)') IS NULL;"),'t');
     assert.equal(await jsonAsync(stateSql),def);report.unchanged=true;
   }finally{await Promise.allSettled([reader.close(),gate.close()]);}

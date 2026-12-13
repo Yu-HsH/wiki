@@ -22,6 +22,7 @@ import { itemRaceBrowserRuntime } from "./item-race-review-runtime.mjs";
 
 const args = process.argv.slice(2);
 assert.equal(args.length, 3);
+const integrated=process.env.S5_INTEGRATED==='1';
 const cell = args[1]?.match(/^--load=([ABCDEJK])$/)?.[1];
 if(cell){
   assert.equal(args[0],'--local-only');
@@ -81,9 +82,9 @@ const report = {
 if(cell){
   report.mode='isolated-browser-load';
   report.workload={cell,dbLevel,players,rooms:roomCount,clients:clientCount,durationMs,heavy:['D','J','K'].includes(cell),
-    naturalItemsOnly:true,frontend:cell==='K'?'PR90-link-memo-8972506':'e16028f4fdf6ab328bd10c7b0c5484f618330054'};
+    naturalItemsOnly:true,integrated,frontend:(cell==='K'||(integrated&&cell!=='J'))?'PR90-link-memo-8972506':'e16028f4fdf6ab328bd10c7b0c5484f618330054'};
   report.limitations=[report.limitations[1],report.limitations[3],...report.limitations.slice(6),
-    'K uses the PR90 link memoization. All other cases use the exact main frontend fixture. Vite uses local review flags and local endpoints.',
+    integrated?'State and trap changes on DB78. J uses the main frontend. All other cells use PR90.':'K uses the PR90 link memoization. All other cases use the exact main frontend fixture. Vite uses local review flags and local endpoints.',
     'Synthetic accounts, 870 links per document, actual UI after lobby setup, natural items. No synthetic exporter or overlap phase. Browser contexts share one runner.',
     'The timed observation starts once all players can act. An actual 20-minute session can expire during the last seconds of C.'];
 }
@@ -445,18 +446,20 @@ async function verifyLostLinkClosure(f) {
     ...(dbLevel===77?{'ink_s5_lost_link_candidates_v1':'7d58a61ac6407e09b78ee7bb903cc8bb'}:{}),
     'ink_s5_lost_link_plan_v2':'08751a97c45e8e8a7f3b406cb5984a45',
     'ink_s5_phase1_auto_candidates_v1':'90884c8fb42e2340697bfe47fe796e13',
-    'ink_s5_phase1_auto_execute_v1':'cb35b4951e0bdecec272f0d7eba8353a',
+    ...(integrated?{}:{'ink_s5_phase1_auto_execute_v1':'cb35b4951e0bdecec272f0d7eba8353a'}),
     'ink_s5_phase1_roulette_v1':'895d8bd9b322a0605541930402d6d1e2',
   };
   if(dbLevel===78) assert.equal(witness.sources.find(v=>v.name==='ink_product_engine.ink_s5_lost_link_candidates_v1')?.sha256,
     'c30ea545041f47125b68e4a29487d3172caaf8bd17ffd1b0165c95546f28c6d4');
+  if(integrated) assert.equal(witness.sources.find(v=>v.name==='ink_product_engine.ink_s5_phase1_auto_execute_v1')?.sha256,
+    'dc03ac0b778787b1784e812dc91eeb4ad24faece4547128e877f4acc7069f044');
   for(const [name,md5] of Object.entries(unchangedSources))
     assert.equal(witness.sources.find(value=>value.name==='ink_product_engine.'+name)?.md5,md5,name+' original definition');
   assert.ok(witness.sources.filter(value=>value.name.includes('ink_s5_lost_link_')).every(value=>value.volatility==='s'));
   witness.verified=true;
   witness.scope='All cached one-hop destinations are prepared and non-goal; every such source has closed candidates, so both enhanced lost-link hops remain prepared. Effects may remove candidates later; ordinary server rejections are preserved.';
   f.lostLinkClosureVerified=true;
-  // The unchanged automatic roulette pool uses the same lost-link planner,
+  // The automatic roulette pool uses the same lost-link planner,
   // install-only bookmark, and genuine prior-navigation undo; the driver also
   // checks fresh actual player pages before allowing the enhanced roulette.
   f.enhancedRouletteClosureVerified=true;
@@ -524,7 +527,7 @@ async function setupBrowserActor(f,index) {
   const context=await browser.newContext({viewport:{width:index===0?390:1280,height:844},serviceWorkers:'block',reducedMotion:'reduce'});
   contexts.push(context);
   await context.addInitScript(session=>{if(location.hostname==='127.0.0.1')localStorage.setItem('sb-127-auth-token',JSON.stringify(session));},f.users[index].session);
-  if(['J','K'].includes(cell))await context.addInitScript(()=>{
+  if((integrated&&cell!=='E')||['J','K'].includes(cell))await context.addInitScript(()=>{
     window.__s5ClickTimes=[];
     document.addEventListener('click',e=>{
       if(e.target.closest?.('.gip-document article.article-content a[data-wiki-title]'))
@@ -659,7 +662,7 @@ async function runLoad(fixtures,actors){
       domSample,config,save:()=>{}});
   }));
   setPhase('observation-ended');
-  if(['J','K'].includes(cell))report.clickClocks=await Promise.all(actors.map(a=>a.page.evaluate(()=>window.__s5ClickTimes)));
+  if((integrated&&cell!=='E')||['J','K'].includes(cell))report.clickClocks=await Promise.all(actors.map(a=>a.page.evaluate(()=>window.__s5ClickTimes)));
   await maintenance.stop();report.maintenance=maintenance.evidence;
   await Promise.all(observers.map(o=>o.drain()));captureObservers();
   report.requiredCoverageMissing=[];

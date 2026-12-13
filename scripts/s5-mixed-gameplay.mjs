@@ -174,6 +174,17 @@ export async function runMixedGameplay({ actors, fixture, epochMs, report, actio
   const normalMoveIntervalMs = heavy ? 3000 : 8000, itemAttemptIntervalMs = heavy ? 2000 : config ? 5000 : 14000;
   const kionIntervalMs = heavy ? 5000 : 30000, plannedKionSends = durationMs / kionIntervalMs;
   const nameFor = index => nicknames[index];
+  const integrated = Boolean(config) && process.env.S5_INTEGRATED === '1';
+  const closure = fixture.evidence?.movementClosure;
+  if (integrated) {
+    assert.equal(closure?.verified, true);
+    assert.equal(closure.session, fixture.session);
+    assert.ok(fixture.cached.every(doc => doc.page !== closure.goalPage &&
+      fixture.safeNavigationPages.includes(doc.page) &&
+      closure.safeSources.some(s => s.page === doc.page && s.revision === doc.revision && s.isGoal === false)));
+    report.alternateLinks = [];
+    report.kionReservations = [];
+  }
   Object.assign(report, { startedAtEpochMs: epochMs, plannedDurationMs: durationMs, scheduledEndEpochMs: endEpochMs,
     policy: { players, heavy, normalMoveIntervalMs, itemAttemptIntervalMs, kionIntervalMs,
       kionSenders: 'one rotating sender per room each ' + kionIntervalMs / 1000 + ' seconds', naturalItemsOnly: true, faultInjection: false,
@@ -239,11 +250,32 @@ export async function runMixedGameplay({ actors, fixture, epochMs, report, actio
     }
     // A nonfatal item rejection also renders statusBanner. Actual read-only
     // state and link eligibility govern movement; a stale rejection is not a lock.
-    const target = fixture.loops.find(document => document.title !== before.title);
+    let target = fixture.loops.find(document => document.title !== before.title);
     assert.ok(target);
-    const anchor = page.locator('.gip-document article.article-content a[data-wiki-title=' + JSON.stringify(target.title) + ']').first();
-    if (!await anchor.isVisible() || await anchor.getAttribute('aria-disabled') === 'true') {
-      skip(index, 'no-enabled-nongoal-link'); return;
+    const linkTo = doc => page.locator('.gip-document article.article-content a[data-wiki-title=' + JSON.stringify(doc.title) + ']').first();
+    let anchor = linkTo(target);
+    const eligible = async link => await link.isVisible() &&
+      await link.getAttribute('aria-disabled', integrated ? { timeout: 1500 } : undefined) !== 'true';
+    if (!await eligible(anchor)) {
+      if (!integrated) { skip(index, 'no-enabled-nongoal-link'); return; }
+      const source = fixture.documents.find(doc => doc.title === before.title);
+      const attempt = { actor: index, atEpochMs: Date.now(), source: source?.page, unavailable: target.page, selected: null };
+      report.alternateLinks.push(attempt);
+      // An enhanced trap can seal the chosen link for the remainder of this visit.
+      // Never navigate to an unprepared article or bypass disabled links.
+      const candidates = fixture.cached.filter(doc => source && doc.page !== source.page && doc.page !== target.page &&
+        closure.cachedEdges.some(edge => edge.source === source.page && edge.target === doc.page));
+      for (const candidate of candidates) {
+        const alternative = linkTo(candidate);
+        if (!await eligible(alternative)) continue;
+        const current = await domSample(actor);
+        if (current.title !== before.title || current.phase !== 'playing' || current.readOnly || !current.articlePresent) {
+          attempt.frameChanged = true; skip(index, 'frame-changed-before-alternate'); return;
+        }
+        target = candidate; anchor = alternative; attempt.selected = target.page;
+        break;
+      }
+      if (!attempt.selected) { skip(index, 'no-enabled-nongoal-link'); return; }
     }
     const record = { actor: index, room: fixture.room, phase: 'mixed', atMs: Date.now(), operation: 'normal_link', targetPage: target.page, before };
     actions.push(record);
@@ -498,11 +530,25 @@ export async function runMixedGameplay({ actors, fixture, epochMs, report, actio
   }
   async function worker(index) {
     const control = controls[index];
-    while (Date.now() < endEpochMs - 2500) {
+    const observer = actors[index].mixedObserver;
+    const frame = () => ({ page: observer.latest?.currentPageId, progress: observer.latest?.progressVersion,
+      status: observer.latest?.status, sequence: observer.sequence });
+    // The last heavy send falls only 500 ms before the normal worker cutoff.
+    // Reserve its sender only. No earlier send, extra send or forced click.
+    const finalSend = () => integrated && heavy && control.nextKionAt === endEpochMs - 3000;
+    let reserved = false;
+    while (Date.now() < endEpochMs - 2500 || (finalSend() && Date.now() < endEpochMs)) {
       let step = 'incoming-warning';
+      const entry = integrated ? frame() : undefined;
       try {
-        if (config && await react(index)) { /* The warning deadline is shorter than all other actions. */ }
-        else if (Date.now() >= correctionAfter[index] && correctionReady(index)) {
+        if (finalSend() && Date.now() >= control.nextKionAt) {
+          step = 'kion'; const scheduled = control.nextKionAt; control.nextKionAt += players * kionIntervalMs;
+          await kion(index, scheduled);
+        } else if (config && await react(index)) { /* The warning deadline is shorter than other ordinary actions. */ }
+        else if (finalSend() && Date.now() >= control.nextKionAt - 3250) {
+          if (!reserved) report.kionReservations.push({ actor: index, atEpochMs: Date.now(), scheduledAtEpochMs: control.nextKionAt });
+          reserved = true;
+        } else if (Date.now() >= correctionAfter[index] && correctionReady(index)) {
           step = 'correction'; correctionAfter[index] = Date.now() + 1500;
           await item(index, true);
         } else if (Date.now() >= control.nextKionAt) {
@@ -515,8 +561,12 @@ export async function runMixedGameplay({ actors, fixture, epochMs, report, actio
           step = 'natural-item'; control.nextItemAt = Date.now() + itemAttemptIntervalMs; await item(index);
         }
       } catch (error) {
-        report.errors.push({ actor: index, atEpochMs: Date.now(), step, error: cleanError(error) });
-        await closeTools(actors[index].page).catch(() => {});
+        const failure = { actor: index, atEpochMs: Date.now(), step, error: cleanError(error) };
+        if (integrated) Object.assign(failure, { entry, exit: frame(),
+          commands: observer.records.filter(r => r.sequence > entry.sequence).map(r => ({ operation: r.operation, code: r.code, status: r.status })) });
+        report.errors.push(failure);
+        // Do not replay a command whose dispatch may already have succeeded.
+        await closeTools(actors[index].page).catch(err => { if (integrated) failure.dismissError = cleanError(err); });
       }
       snapshot(); await delay(250);
     }

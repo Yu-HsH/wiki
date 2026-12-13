@@ -4,6 +4,7 @@ on:
     branches: [investigate/s5-db78-load-20261211]
     paths:
       - '.github/workflows/s5-db78-load.yml'
+      - 'server-proposals/s5-integration-20261213/*.sql'
       - 'scripts/s5-load-*'
       - 'scripts/s5-mixed-*.mjs'
 permissions:
@@ -17,22 +18,20 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          - {cell: "L", db: 78}
           - {cell: "C", db: 78}
-          - {cell: "C", db: 77}
-          - {cell: "D", db: 78}
           - {cell: "A", db: 78}
           - {cell: "B", db: 78}
+          - {cell: "D", db: 78}
           - {cell: "E", db: 78}
-          - {cell: "A", db: 77}
           - {cell: "F", db: 78}
-          - {cell: "F", db: 77}
           - {cell: "G", db: 78}
           - {cell: "H", db: 78}
           - {cell: "J", db: 78}
           - {cell: "K", db: 78}
-          - {cell: "L", db: 78}
     env:
       CI: 'true'
+      S5_INTEGRATED: '1'
       SUPABASE_TELEMETRY_DISABLED: '1'
       LOAD_CELL: ${{ matrix.cell }}
       LOAD_DB: ${{ matrix.db }}
@@ -48,7 +47,7 @@ jobs:
         run: |
           node scripts/s5-roulette-db78-rehearsal.mjs --check-only
           for file in scripts/s5-load-*.mjs scripts/s5-mixed-*.mjs; do node --check "$file"; done
-          if [[ "$LOAD_CELL" == K ]]; then
+          if [[ "$LOAD_CELL" != J ]]; then
             test "$(git hash-object components/group-items-jungle/GroupItemsJungle.jsx)" = '89725060d76e9d2bb0d27add1343a5086bf6eba6'
           else
             git apply scripts/s5-load-main.patch
@@ -58,6 +57,11 @@ jobs:
         run: |
           npm ci --no-audit --no-fund
           if [[ "$LOAD_CELL" != F && "$LOAD_CELL" != H && "$LOAD_CELL" != L ]]; then npx --no-install playwright install --with-deps chromium; fi
+      - name: Verify UI tests and release build
+        if: matrix.cell == 'L'
+        run: |
+          npm test
+          npm run build
       - name: Start disposable DB77
         run: npx --no-install supabase start --yes --exclude vector
       - name: Open admission on local socket and verify selected DB and limits
@@ -65,6 +69,9 @@ jobs:
           docker exec -i --user postgres supabase_db_wiki-packet13-r2-clean158 \
             psql -Xw -U postgres -d postgres -v pr63_ci_database=postgres < scripts/open-pr63-ci-admission.psql
           node scripts/s5-load-stack.mjs --local-only "$LOAD_DB"
+      - name: Apply checked integration SQL locally
+        id: integrate
+        run: node scripts/s5-load-integrated.mjs install --local-only
       - name: Exercise isolated room traffic
         run: |
           case "$LOAD_CELL" in
@@ -75,11 +82,14 @@ jobs:
             G) node scripts/s5-load-lifecycle.mjs --local-only ;;
             *) node scripts/s5-mixed-profile-ci.mjs --local-only --load="$LOAD_CELL" --db="$LOAD_DB" ;;
           esac
+      - name: Restore all DB78 function definitions and privileges
+        if: always() && steps.integrate.outcome == 'success'
+        run: node scripts/s5-load-integrated.mjs restore --local-only
       - name: Archive measurements including incomplete coverage
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: load-${{ matrix.cell }}-db${{ matrix.db }}
+          name: combined-${{ matrix.cell }}-db${{ matrix.db }}
           path: test-results/s5-load-*/**
           if-no-files-found: warn
           retention-days: 14

@@ -1,4 +1,5 @@
 // Isolated F follow-up. No remote path, migration, grant to a client or change to the checkout.
+import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { trapProbePlan } from './s5-load-trap-review.mjs';
@@ -35,6 +36,12 @@ export async function reviewHarness({db,databaseUser,sqlAsync,jsonAsync,hash,rep
     assert.ok(!found[0].client&&!found[0].definer);
   }
   const plan=trapProbePlan({choices:defs[names[0]],auto:defs[names[1]],phase2:defs[names[2]]});
+  if(process.env.S5_INTEGRATED==='1'){
+    const dir='server-proposals/s5-integration-20261213/';
+    plan.installSql=fs.readFileSync(dir+'02-trap.sql','utf8');
+    plan.restoreSql=fs.readFileSync(dir+'92-restore-trap.sql','utf8');
+    report.fileBased=true;
+  }
   Object.assign(report,{baseCount:Object.keys(base).length,installSha:hash(plan.installSql),restoreSha:hash(plan.restoreSql),
     definitions:Object.values(base).filter(e=>names.includes(e.name)),switches:[],direct:[]});
   let installed=false;
