@@ -21,12 +21,13 @@ export async function checkDeadline({first,f,sqlAsync,jsonAsync,stateArgs,action
     current_setting('app.s5_latency_profile')='local-only' AND (SELECT count(*) FROM ink_product.rooms)=1 AND
     (SELECT count(*) FROM ink_product_engine.ink_sessions_v1)=1 AND EXISTS (SELECT FROM ink_product.rooms
     WHERE id=${r} AND session_id=${s} AND phase='playing' AND ink_product.is_next_v1(id))); `),true);
-  const obs=report.deadline={first,steps:[],clock:'synthetic age 1201 seconds',actor:0};
+  const obs=report.deadline={first,steps:[],clock:'synthetic age 1196 seconds then wait for natural expiry',actor:0};
   const state=stateArgs(f);
   const rpc=async(label,name,args)=>{
     const {status,data,error}=await client.rpc(name,args).abortSignal(AbortSignal.timeout(12000));
     const b=data?.body;
-    const reason=['PRODUCT_MATCH_READ_ONLY','PRODUCT_MATCH_UNAVAILABLE','PRODUCT_REQUEST_REUSED'].includes(error?.message)?error.message:null;
+    const reason=['PRODUCT_MATCH_READ_ONLY','PRODUCT_MATCH_UNAVAILABLE','PRODUCT_REQUEST_REUSED',
+      'S3 authority time regression','PRODUCT_XP_NOT_POSTED','NEED_SUPPLY_TICK','Invalid S3 supply authority'].includes(error?.message)?error.message:null;
     const row={label,status,sqlstate:error?.code??null,reason,code:b?.code??null,ok:b?.ok??null,readOnly:b?.readOnly??null,canAct:b?.canAct??null};
     obs.steps.push(row);save();return {row,body:b};
   };
@@ -45,11 +46,20 @@ export async function checkDeadline({first,f,sqlAsync,jsonAsync,stateArgs,action
        JOIN ink_product.members m ON m.room_id=r.id AND m.actor_id=${actor} WHERE r.id=${r} AND r.session_id=${s};`);
   obs.before=await sample();assert.equal(obs.before.past,false);assert.ok(obs.before.samePage);
   await sqlAsync(`BEGIN; SET LOCAL ROLE ink_product_owner;
-    UPDATE ink_product_engine.ink_sessions_v1 SET started_at=clock_timestamp()-interval '1201 seconds'
+    UPDATE ink_product_engine.ink_sessions_v1 SET started_at=clock_timestamp()-interval '1196 seconds'
        WHERE session_id=${s};
     UPDATE ink_product.group_lifecycle_v1 SET started_at=s.started_at,deadline_at=s.started_at+interval '20 minutes'
        FROM ink_product_engine.ink_sessions_v1 s WHERE s.session_id=${s} AND room_id=${r};
     COMMIT;`);
+  // The checkpoint clamps dispatch to deadline - 1 microsecond. A retroactive
+  // deadline could precede a receipt already accepted from an actual move.
+  obs.preExpiry=await jsonAsync(`SELECT jsonb_build_object(
+    'ahead',l.deadline_at > clock_timestamp(),
+    'consistent',NOT EXISTS(SELECT FROM ink_product_engine.ink_receipts_v1
+      WHERE session_id=${s} AND authority_received_at>l.deadline_at-interval '1 microsecond'))
+    FROM ink_product.group_lifecycle_v1 l WHERE room_id=${r};`);
+  assert.deepEqual(obs.preExpiry,{ahead:true,consistent:true});
+  await new Promise(resolve=>setTimeout(resolve,4400));
   obs.due=await sample();save();
   assert.equal(obs.due.seconds,1200);assert.ok(obs.due.past && !obs.due.closed && obs.due.phase==='playing');
   const checkState=async label=>{
@@ -76,5 +86,8 @@ export async function checkDeadline({first,f,sqlAsync,jsonAsync,stateArgs,action
   assert.equal(obs.after.endReason,'time_limit');
   assert.ok(obs.after.closed && obs.after.samePage && obs.after.progress===obs.before.progress);
   assert.equal(obs.after.receipts,first==='action'?1:0);
+  obs.results=await jsonAsync(`SELECT jsonb_build_object('rows',count(*),'people',count(DISTINCT participant_id),
+    'zeroXp',count(*) FILTER(WHERE xp=0)) FROM ink_product.results WHERE room_id=${r};`);
+  assert.deepEqual(obs.results,{rows:8,people:8,zeroXp:8});
   obs.passed=true;
 }

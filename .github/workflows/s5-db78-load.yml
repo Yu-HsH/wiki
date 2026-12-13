@@ -18,9 +18,43 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - {cell: "Y", db: 78, mode: "F", first: "action"}
-          - {cell: "Z", db: 78, mode: "F", first: "state"}
+        # The standard 14 checks stay the default. Choose only one optional suite
+        # with [s5-pool] or [s5-deadline] in a matching isolated push.
+        include: >-
+          ${{ fromJSON(
+            contains(github.event.head_commit.message, '[s5-pool]') &&
+            '[
+              {"cell": "Q", "db": 78, "pool": "10"},
+              {"cell": "R", "db": 78, "pool": "6"},
+              {"cell": "S", "db": 78, "pool": "4"},
+              {"cell": "T", "db": 78, "pool": "10"},
+              {"cell": "U", "db": 78, "pool": "4"},
+              {"cell": "V", "db": 78, "pool": "10", "mode": "F"},
+              {"cell": "W", "db": 78, "pool": "6", "mode": "F"},
+              {"cell": "X", "db": 78, "pool": "4", "mode": "F"}
+            ]' ||
+            contains(github.event.head_commit.message, '[s5-deadline]') &&
+            '[
+              {"cell": "Y", "db": 78, "mode": "F", "first": "action"},
+              {"cell": "Z", "db": 78, "mode": "F", "first": "state"}
+            ]' ||
+            '[
+              {"cell": "L", "db": 78},
+              {"cell": "M", "db": 78},
+              {"cell": "P", "db": 78},
+              {"cell": "C", "db": 78},
+              {"cell": "N", "db": 78},
+              {"cell": "A", "db": 78},
+              {"cell": "B", "db": 78},
+              {"cell": "D", "db": 78},
+              {"cell": "E", "db": 78},
+              {"cell": "F", "db": 78},
+              {"cell": "G", "db": 78},
+              {"cell": "H", "db": 78},
+              {"cell": "J", "db": 78},
+              {"cell": "K", "db": 78}
+            ]'
+          ) }}
     env:
       S5_DEADLINE_FIRST: ${{ matrix.first || '' }}
       CI: 'true'
