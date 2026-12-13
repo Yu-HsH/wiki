@@ -101,11 +101,12 @@ export async function checkFrames({f,Connection,hash,jsonAsync,callRpc,stateArgs
     if(integrated){
       // Only the private clone's local record is changed. The real room is unaffected.
       report.boundaries=[];
-      const line='  SELECT * INTO STRICT s FROM ink_product.wiki_snapshots WHERE id=m.snapshot_id;';
+      // Mutate the local copy after the heartbeat. The heartbeat requires a real session and participant.
+      const line='  -- S5_ALIGNED_FRAME_V1.';
       const u=f.users[0];
       for(const [label,mutation] of [['epoch','m.owner_epoch:=m.owner_epoch+1;'],
           ['session','r.session_id:=NULL;'],['binding','r.binding:=NULL;'],['participant','m.participant_id:=NULL;']]){
-        const ddl=once(clone(def,false),line,line+'\n  '+mutation);
+        const ddl=once(clone(def,false),line,'  '+mutation+'\n'+line);
         await reader.exec('BEGIN;\n'+ddl+"\nSET LOCAL ROLE ink_product_owner; SET LOCAL request.jwt.claim.sub="+q(u.id)+
           "; SET LOCAL request.jwt.claims="+q(JSON.stringify({role:'authenticated',sub:u.id}))+";");
         await reader.exec(`DO $guard$ BEGIN

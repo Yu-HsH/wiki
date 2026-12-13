@@ -16,7 +16,7 @@ assert.equal(process.env.GITHUB_EVENT_NAME,'push');
 assert.equal(process.env.GITHUB_REF,'refs/heads/investigate/s5-db78-load-20261211');
 assert.equal(process.env.GITHUB_ACTIONS,'true');
 assert.equal(process.env.LOAD_DB,'78');
-assert.ok(/^[ABCDEFGHJKL]$/.test(cell));
+assert.ok(/^[ABCDEFGHJKLM]$/.test(cell));
 for(const e of ['SUPABASE_ACCESS_TOKEN','SUPABASE_DB_PASSWORD','DATABASE_URL','PGHOST','DOCKER_HOST','DOCKER_CONTEXT'])assert.ok(!process.env[e],e);
 assert.ok(!fs.existsSync('supabase/.temp/project-ref'));
 const dir='test-results/s5-load-stack',file=dir+'/integration.json';
@@ -49,7 +49,7 @@ const names={read_match_state_v1_grant:'d06bbc460ca67af5b692f33af6a2ebecbd254def
   ink_s5_phase1_auto_execute_v1:'dc03ac0b778787b1784e812dc91eeb4ad24faece4547128e877f4acc7069f044',
   ink_s5_phase2_trap_v1:'75790ddda3b3b20747122f56164e7a5fd652be824664fed7061530ca46a84dd7',
   s5_ci_first_trap_option_v1:'b2a8ece60f40a73e0108a71415818fa35bbb6bae3229c2312bfadb4ae7695043'};
-const full=cell!=='H'; // H explicitly alternates the checked trap SQL over the new state reader.
+const full=!['H','M'].includes(cell); // H and M alternate trap SQL over the new state reader.
 const alter=which=>sql("BEGIN; SET LOCAL lock_timeout='2s'; SET LOCAL statement_timeout='10s'; SET LOCAL plpgsql.check_asserts=on;\n"+scripts[which]+"\nCOMMIT;");
 function verify(before,level){
   const after=catalog(),changed=[];

@@ -19,10 +19,17 @@ import { LOST_LINK_SIGNATURE, LOST_LINK_ORIGINAL_SHA256, LOST_LINK_CANDIDATE_SHA
 
 const db = Number(process.argv[3]?.split('=')[1]);
 assert.ok([77,78].includes(db));
+const manual = process.argv[4]==='--manual-check';
 const stateCheck = process.argv[4]==='--state-check';
 const review = process.argv[4]==='--trap-review';
-assert.deepEqual(process.argv.slice(2), ['--local-only','--db='+db,...(review?['--trap-review']:stateCheck?['--state-check']:[])]);
-if(review||stateCheck)assert.equal(db,78);
+assert.deepEqual(process.argv.slice(2), ['--local-only','--db='+db,...(manual?['--manual-check']:review?['--trap-review']:stateCheck?['--state-check']:[])]);
+if(review||stateCheck||manual)assert.equal(db,78);
+if(manual){
+  assert.equal(process.env.S5_INTEGRATED,'1');
+  assert.equal(process.env.GITHUB_REF,'refs/heads/investigate/s5-db78-load-20261211');
+  assert.equal(process.env.GITHUB_REPOSITORY,'Yu-HsH/wiki');
+  assert.equal(process.env.LOAD_CELL,'M');
+}
 assert.equal(process.env.CI,'true'); assert.equal(process.env.GITHUB_ACTIONS,'true');
 assert.ok(process.env.RUNNER_TEMP);
 assert.ok(!process.env.DOCKER_HOST || process.env.DOCKER_HOST==='unix:///var/run/docker.sock');
@@ -441,13 +448,26 @@ try{
   });
   await stage('synthetic-fixture',async()=>{
     f=await createFixture();await finishFixture(f);
-    if(stateCheck)return;
+    if(stateCheck||manual)return;
     snapshot=createFixtureSnapshot({connection:new Connection('snapshot'),fixture:f,databaseUser,
       report:report.snapshot,expectedActors:8});
     await snapshot.capture();
     activity=new Connection('burst-activity');
   });
-  if(stateCheck){
+  if(manual){
+    report.mode='DB78-manual-trap-review';
+    report.design={players:8,links:870,manual:true};
+    await stage('manual-choice-regression',async()=>{
+      const {measureManual}=await import('./s5-load-trap-manual.mjs');
+      const dir='server-proposals/s5-integration-20261213/';
+      const plan={firstName:'ink_product_engine.s5_ci_first_trap_option_v1',
+        installSql:fs.readFileSync(dir+'02-trap.sql','utf8'),
+        restoreSql:fs.readFileSync(dir+'92-restore-trap.sql','utf8')};
+      const connection=new Connection('manual');
+      try{report.manual=await measureManual({f,connection,plan});}finally{await connection.close();}
+    });
+    report.status='completed';
+  }else if(stateCheck){
     await stage('state-read-during-move',async()=>{
       const {checkFrames}=await import('./s5-load-state-check.mjs');
       await checkFrames({f,Connection,hash,jsonAsync,callRpc,stateArgs,setupMove,report:report.frames,save});

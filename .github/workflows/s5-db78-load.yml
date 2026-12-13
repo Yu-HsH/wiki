@@ -6,6 +6,7 @@ on:
       - '.github/workflows/s5-db78-load.yml'
       - 'server-proposals/s5-integration-20261213/*.sql'
       - 'scripts/s5-load-*'
+      - 'scripts/s5-link-dom-profile.mjs'
       - 'scripts/s5-mixed-*.mjs'
 permissions:
   contents: read
@@ -19,16 +20,8 @@ jobs:
       matrix:
         include:
           - {cell: "L", db: 78}
-          - {cell: "C", db: 78}
-          - {cell: "A", db: 78}
-          - {cell: "B", db: 78}
-          - {cell: "D", db: 78}
-          - {cell: "E", db: 78}
-          - {cell: "F", db: 78}
           - {cell: "G", db: 78}
-          - {cell: "H", db: 78}
-          - {cell: "J", db: 78}
-          - {cell: "K", db: 78}
+          - {cell: "M", db: 78}
     env:
       CI: 'true'
       S5_INTEGRATED: '1'
@@ -38,6 +31,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          fetch-depth: ${{ matrix.cell == 'L' && '0' || '1' }}
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
@@ -56,7 +50,7 @@ jobs:
       - name: Install locked local dependencies
         run: |
           npm ci --no-audit --no-fund
-          if [[ "$LOAD_CELL" != F && "$LOAD_CELL" != H && "$LOAD_CELL" != L ]]; then npx --no-install playwright install --with-deps chromium; fi
+          if [[ "$LOAD_CELL" != F && "$LOAD_CELL" != H && "$LOAD_CELL" != M ]]; then npx --no-install playwright install --with-deps chromium; fi
       - name: Verify UI tests and release build
         if: matrix.cell == 'L'
         run: |
@@ -78,6 +72,7 @@ jobs:
             F) node scripts/s5-load-burst.mjs --local-only --db="$LOAD_DB" ;;
             H) node scripts/s5-load-trap-review.mjs --self-check
                node scripts/s5-load-burst.mjs --local-only --db="$LOAD_DB" --trap-review ;;
+            M) node scripts/s5-load-burst.mjs --local-only --db="$LOAD_DB" --manual-check ;;
             L) node scripts/s5-load-burst.mjs --local-only --db="$LOAD_DB" --state-check ;;
             G) node scripts/s5-load-lifecycle.mjs --local-only ;;
             *) node scripts/s5-mixed-profile-ci.mjs --local-only --load="$LOAD_CELL" --db="$LOAD_DB" ;;
@@ -85,6 +80,12 @@ jobs:
       - name: Restore all DB78 function definitions and privileges
         if: always() && steps.integrate.outcome == 'success'
         run: node scripts/s5-load-integrated.mjs restore --local-only
+      - name: Exercise the original and optimized article DOM with Chromium
+        if: always() && matrix.cell == 'L' && steps.integrate.outcome == 'success'
+        run: |
+          mkdir -p test-results/s5-load-dom
+          trap 'cp test-results/latency/s5-link-dom-*.json test-results/s5-load-dom/ || true' EXIT
+          node scripts/s5-link-dom-profile.mjs
       - name: Archive measurements including incomplete coverage
         if: always()
         uses: actions/upload-artifact@v4

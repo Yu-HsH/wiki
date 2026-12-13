@@ -30,6 +30,7 @@ if (proposedMemo) {
     .replace(oldTitles, '  const censoredTitles = useMemo(() => (article?.links ?? []).filter(link=>censoredPages.has(link.pageId))\n    .map(link=>link.canonicalTitle ?? link.title), [article?.links, censoredPages]);');
 }
 const baselineOnly = process.argv.includes("--baseline-only");
+const integrated = process.env.S5_INTEGRATED === "1";
 const iterations = 80;
 const outputDirectory = path.join(root, "test-results/latency");
 await fs.mkdir(outputDirectory, { recursive:true });
@@ -44,13 +45,16 @@ import { createFinalAssetPresentation } from "./components/group-items-jungle/fi
 import { recoveryScope as scope, recoveryState, recoveryJournal } from "./tests/helpers/groupItemRecoveryFixture.js";
 
 const count = Number(new URL(location.href).searchParams.get("links"));
-const links = Array.from({ length:count }, (_, index) => ({ pageId:String(index+2), title:"문서 "+(index+2), canonicalTitle:"문서 "+(index+2) }));
+const integrated = ${integrated};
+let links = Array.from({ length:count }, (_, index) => ({ pageId:String(index+2), title:"문서 "+(index+2), canonicalTitle:"문서 "+(index+2) }));
 let moves = 0, revision = 1, effects = [], listener, setPaused;
+let activePage = "1";
 const stats = { actions:0, reads:0, ready:[], clicks:[] };
 const transport = {
   async state() {
     stats.reads++;
     const envelope = recoveryState({ moves });
+    if (integrated) envelope.body.self.currentPageId = activePage;
     envelope.body.stateRevision = String(revision);
     envelope.body.itemEffects = effects;
     return envelope;
@@ -58,7 +62,14 @@ const transport = {
   async act(_scope, command) {
     stats.actions++;
     stats.clicks.push(command.operation);
-    if (command.operation === "normal_link") { moves++; revision++; }
+    if (command.operation === "normal_link") {
+      if (integrated) {
+        activePage = command.payload.targetPageId;
+        stats.lastTarget = activePage;
+        effects = effects.filter(effect => effect.kind !== "trap_seal");
+      }
+      moves++; revision++;
+    }
     return { scope, body:{ok:true, requestId:command.requestId, receiptId:"receipt-"+stats.actions, operation:command.operation, code:"MOVED"} };
   },
   async receipt() { return {scope,body:{code:"REQUEST_NOT_OBSERVED"}}; },
@@ -68,8 +79,11 @@ const journal = recoveryJournal();
 const makeRequestId = () => crypto.randomUUID();
 const lifecycle = { started_at:new Date(Date.now()-60000).toISOString(), deadline_at:new Date(Date.now()+1140000).toISOString() };
 const subscribe = callback => { listener=callback; callback(true,true,false); return () => {listener=null;}; };
-const loadDocument = async frame => ({ ...frame, title:"성능 검증 문서 "+moves,
-  html:'<h2 id="section">격리 문서 '+moves+'</h2>'+links.map(link=>'<p>문서 내용과 설명. <a href="#" data-wiki-title="'+link.title+'">'+link.title+'</a> 이어지는 문장입니다.</p>').join(""), links });
+const loadDocument = async frame => {
+  const destinations = integrated ? links.filter(link => link.pageId !== frame.pageId) : links;
+  return { ...frame, title:"성능 검증 문서 "+moves,
+  html:'<h2 id="section">격리 문서 '+moves+'</h2>'+destinations.map(link=>'<p>문서 내용과 설명. <a href="#" data-wiki-title="'+link.title+'">'+link.title+'</a> 이어지는 문장입니다.</p>').join(""), links:destinations };
+};
 function Host() {
   const [paused, updatePaused] = useState(false);
   setPaused = updatePaused;
@@ -97,7 +111,27 @@ window.__linkFixture = {
     listener?.(false,true,true);
   },
   pause: value => setPaused(value),
-  advanceDocument() {moves++; revision++; listener?.(false,true,true);},
+  advanceDocument() {
+    moves++; revision++;
+    if (integrated) activePage = String(9000000+moves);
+    listener?.(false,true,true);
+  },
+  ...(integrated ? {
+    replaceLinks() {
+      links = links.map(link => link.pageId === "4" ? {pageId:"4", title:"새 제목 4", canonicalTitle:"새 제목 4"} :
+        link.pageId === "5" ? {pageId:"8000005",title:"추가 링크",canonicalTitle:"추가 링크"} : {...link});
+      this.advanceDocument();
+    },
+    overlap(withCensor) {
+      const now = Date.now();
+      const startsAt = new Date(now-100).toISOString();
+      effects = [{effectId:"seal-4",kind:"trap_seal",startsAt,expiresAt:"9999-12-31T23:59:59.000Z",
+        payload:{source:"trap",destinationPageId:"4"}}];
+      if (withCensor) effects.push({effectId:"censor-4-6",kind:"censor",startsAt,expiresAt:new Date(now+60000).toISOString(),
+        payload:{phase1:["4","6"],phase2:[],phase2At:null}});
+      revision++; listener?.(false,true,true);
+    },
+  } : {}),
   unmount:() => app.unmount(),
 };
 app.render(<Host/>);
@@ -237,6 +271,46 @@ try {
         await page.locator(anchor(3)).dispatchEvent("click");
         await page.waitForFunction(previous=>window.__linkFixture.stats().actions===previous+1,actionsBefore);
         result.regression={censorApplied:true,censoredClickBlocked:true,unchangedActiveCensor:true,readOnlyClickBlocked:true,readOnlyRecovery:true,documentReplacement:true,timeDrivenPhaseSwitch:true,timeDrivenExpiry:true,allowedMove:true};
+        if (integrated) {
+          const replaced = 'article.article-content a[data-wiki-title="새 제목 4"]';
+          const documentAt = number => page.waitForFunction(n =>
+            document.getElementById("wr-article-title")?.textContent === "성능 검증 문서 " + n, number);
+          const blocked = (selector, expected) => page.waitForFunction(({selector,expected}) => {
+            const link = document.querySelector(selector);
+            if (!link || link.classList.contains("duel-item-censored") !== expected) return false;
+            return expected ? link.getAttribute("aria-disabled")==="true" && link.getAttribute("tabindex")==="-1" :
+              !link.hasAttribute("aria-disabled") && !link.hasAttribute("tabindex") && link.hasAttribute("href");
+          }, {selector,expected});
+          currentStep = `${variant}/${linkCount}: changed destinations with unchanged blocked id`;
+          await documentAt(2);
+          await page.evaluate(()=>window.__linkFixture.censor(["4"]));
+          await blocked(anchor(4),true);
+          await page.evaluate(()=>window.__linkFixture.replaceLinks());
+          await documentAt(3);
+          await blocked(replaced,true);
+          await blocked('article.article-content a[data-wiki-title="추가 링크"]',false);
+          assert.equal(await page.locator(anchor(4)).count(),0);
+          assert.equal(await page.locator(anchor(5)).count(),0);
+          currentStep = `${variant}/${linkCount}: censor and trap overlap`;
+          await page.evaluate(()=>window.__linkFixture.overlap(true));
+          await blocked(anchor(6),true);
+          await blocked(replaced,true);
+          await page.evaluate(()=>window.__linkFixture.overlap(false));
+          await blocked(anchor(6),false);
+          await blocked(replaced,true);
+          await page.locator(replaced).dispatchEvent("click");
+          assert.equal(await page.evaluate(()=>window.__linkFixture.stats().actions),actionsBefore+1);
+          currentStep = `${variant}/${linkCount}: keyboard navigation and trap release on new visit`;
+          await page.locator(anchor(6)).press("Enter");
+          await documentAt(4);
+          await blocked(replaced,false);
+          const outcome = await page.evaluate(()=>window.__linkFixture.stats());
+          assert.equal(outcome.actions,actionsBefore+2);
+          assert.equal(outcome.lastTarget,"6");
+          Object.assign(result.regression, {changedLinkList:true,renamedBlockedDestination:true,
+            trapCensorOverlap:true,trapOnlyClickBlocked:true,releasedKeyboardMove:true,
+            trapClearedOnNewVisit:true,keyboardTarget:outcome.lastTarget});
+        }
       }
       await page.evaluate(()=>window.__linkFixture.unmount());
       await page.close();
@@ -250,7 +324,7 @@ try {
     candidateParent:execFileSync("git",["rev-parse","HEAD"],{cwd:root,encoding:"utf8"}).trim(),
     candidateInputFileSha256:createHash("sha256").update(candidateFile).digest("hex"),
     candidateFileSha256:createHash("sha256").update(candidateSource).digest("hex"),browser:browser.version(),
-    iterations,results,errors,
+    iterations,results,errors, ...(integrated ? {integrated:true} : {}),
     limitations:["Actual production React parent and viewer; synthetic local state/document transports, no Supabase traffic.","Only the compared GroupItemsJungle source is replaced with the baseline commit; shared component dependencies come from the same current checkout.","20/3000-link deterministic HTML sizes are controlled fixtures, not a representative distribution of user documents.","CSS/assets are omitted for component isolation; counters and measured JS walks do not measure whole-page rendering or input p95.","Instrumented querySelectorAll/NodeList.forEach timings include probe overhead in both variants.","No claim about hosted SQL timeouts or server capacity follows from these measurements."],
   };
   const output=path.join(outputDirectory,baselineOnly ? "s5-link-dom-baseline.json" : "s5-link-dom-profile.json");
