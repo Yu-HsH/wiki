@@ -45,7 +45,7 @@ export async function checkDeadline({first,f,sqlAsync,jsonAsync,stateArgs,action
      FROM ink_product.rooms r JOIN ink_product.group_lifecycle_v1 l ON l.room_id=r.id
        JOIN ink_product.members m ON m.room_id=r.id AND m.actor_id=${actor} WHERE r.id=${r} AND r.session_id=${s};`);
   obs.before=await sample();assert.equal(obs.before.past,false);assert.ok(obs.before.samePage);
-  await sqlAsync(`BEGIN; SET LOCAL ROLE ink_product_owner;
+  await sqlAsync(`BEGIN; SET LOCAL lock_timeout='3s'; SET LOCAL ROLE ink_product_owner;
     UPDATE ink_product_engine.ink_sessions_v1 SET started_at=clock_timestamp()-interval '1196 seconds'
        WHERE session_id=${s};
     UPDATE ink_product.group_lifecycle_v1 SET started_at=s.started_at,deadline_at=s.started_at+interval '20 minutes'
