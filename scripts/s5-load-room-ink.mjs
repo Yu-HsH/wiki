@@ -20,7 +20,7 @@ export async function pairedInk({fixtures,report,save,until,callRpc,jsonAsync,q,
   }));
   report.mode='DB78-cross-room-paired-ink';
   report.workload={clients:8,rooms:2,pool:Number(env.S5_REST_POOL),faultInjection:false,passes:4,
-    conditions:['moves','left','moves','right','both'],targetCount:2};
+    conditions:['moves','left','moves','right','both'],targetCount:2,restMs:250};
   report.limitations=['Authenticated local HTTP only. No held locks, browser, Realtime measurement or forced clock.',
     'Replace only two existing unconsumed synthetic grants per actor at setup. Same schedule and targets, cumulative sessions, no RNG reset.',
     'No defense requests. Attack acceptance does not assert a subsequent hit.'];
@@ -77,9 +77,19 @@ export async function pairedInk({fixtures,report,save,until,callRpc,jsonAsync,q,
       const offset=(round*3+j)%8,order=[...calls.slice(offset),...calls.slice(0,offset)];
       const clock=performance.now();
       const responses=await Promise.all(order.map(begin=>begin(clock)));
-      waves.push({round,mode,offset,sides,responses});save();
+      const observation={round,mode,offset,sides,responses};
+      waves.push(observation);save();
+      const info=x=>({version:String(x.self.inventoryVersion),round:x.supply?.round,grants:x.inventory.length});
+      if(responses.some(r=>!r.valid)){
+        const after=await frames();
+        observation.inventoryOnRejection=responses.filter(r=>!r.valid).map(r=>{
+          const k=4*r.group+r.actor;
+          return {group:r.group,actor:r.actor,before:info(current[k]),after:info(after[k])};
+        });
+        save();
+      }
       assert.ok(responses.every(x=>x.valid),'validate movement, attack, identity and both recipients');
-      await sleep(1500);
+      await sleep(report.workload.restMs);
     }
   }
   assert.equal(spent.size,16);
