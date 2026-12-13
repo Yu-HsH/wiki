@@ -1,3 +1,9 @@
+# 종료 시각 변경과 HTTP 대기의 순서 검증 (2026-12-13 KST)
+
+기준 커밋 `da3314e1cb11861bb009fbfe43f2a2887f8f9937`. [첫 HTTP 대조](https://github.com/Yu-HsH/wiki/actions/runs/49086461844)는 4개 모두 예상한 순서를 만들지 못했다. 일곱 조회를 종료 직전에 진입시킨 뒤 Y 두 조건에서 57014가 발생했고 Z 두 조건에서 최초 종료 조회가 STATE를 반환했다. 원본과 후보의 성패 판단에서 제외하며, 오류와 소켓 메모리 관측치는 보존한다.
+
+[시계 조정 전부터 대기](../../scripts/s5-load-deadline.mjs)하도록 옮겨 정상 진행 중인 조회와 별도 HTTP 정산을 교차한다. [같은 7건의 대기 수와 잠금 종류](../../scripts/s5-load-end-http.mjs)를 관찰하고 정산 뒤에도 7건이 확인될 때만 통과시킨다. 검사 대상 정의, DB 설정과 시간 제한은 그대로 유지한다.
+
 # 종료 요청 경합의 실제 HTTP 대조와 연결별 메모리 측정 (2026-12-13 KST)
 
 기준 커밋 `46243849f3217ccbdbe3c52a7a0bf4dc6c9f01ea`. [임시 복사본 검사](https://github.com/Yu-HsH/wiki/actions/runs/49085293735)에서 Y·Z 모두 원본 P0002와 후보의 읽기 전용 종료 응답을 확인했다. [10개 연결 재실행 Q](https://github.com/Yu-HsH/wiki/actions/runs/49083276873)도 [T](https://github.com/Yu-HsH/wiki/actions/runs/49082974387)와 같이 격리 DB 메모리 부족 종료 1건, 재가입 8건을 기록했다. R·S·U는 메모리 부족 종료가 없었으나 Q~U 모두 CI 실패다.

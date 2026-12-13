@@ -45,6 +45,9 @@ export async function checkDeadline({first,f,sqlAsync,jsonAsync,stateArgs,action
      FROM ink_product.rooms r JOIN ink_product.group_lifecycle_v1 l ON l.room_id=r.id
        JOIN ink_product.members m ON m.room_id=r.id AND m.actor_id=${actor} WHERE r.id=${r} AND r.session_id=${s};`);
   obs.before=await sample();assert.equal(obs.before.past,false);assert.ok(obs.before.samePage);
+  // First reach the two read windows on a normal playing session. Re-aging
+  // before this point can make a paused HTTP reader perform catch-up work.
+  if(holdReaders)await holdReaders();
   await sqlAsync(`BEGIN; SET LOCAL lock_timeout='3s'; SET LOCAL ROLE ink_product_owner;
     UPDATE ink_product_engine.ink_sessions_v1 SET started_at=clock_timestamp()-interval '1196 seconds'
        WHERE session_id=${s};
@@ -59,7 +62,6 @@ export async function checkDeadline({first,f,sqlAsync,jsonAsync,stateArgs,action
       WHERE session_id=${s} AND authority_received_at>l.deadline_at-interval '1 microsecond'))
     FROM ink_product.group_lifecycle_v1 l WHERE room_id=${r};`);
   assert.deepEqual(obs.preExpiry,{ahead:true,consistent:true});
-  if(holdReaders)await holdReaders();
   await new Promise(resolve=>setTimeout(resolve,4400));
   obs.due=await sample();save();
   assert.equal(obs.due.seconds,1200);assert.ok(obs.due.past && !obs.due.closed && obs.due.phase==='playing');

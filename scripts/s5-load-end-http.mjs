@@ -150,13 +150,24 @@ export async function httpEnd(ctx,checkDeadline){
         if(obs.waiters===7)break;
         await new Promise(resolve=>setTimeout(resolve,25));
       }
+      obs.holdLocks=JSON.parse(await gate.exec(`WITH waiting AS (
+        SELECT pid FROM pg_locks WHERE locktype='advisory' AND classid=579812 AND objid=2283 AND NOT granted)
+        SELECT coalesce(jsonb_agg(t),'[]') FROM (
+          SELECT locktype,mode,relation::regclass::text AS relation_name,count(*) n FROM pg_locks
+          WHERE pid IN (SELECT pid FROM waiting) AND granted
+            AND (locktype IN ('advisory','transactionid') OR mode='RowExclusiveLock')
+          GROUP BY 1,2,3 ORDER BY 1,2,3) t;`));
       save();assert.equal(obs.waiters,7);
     };
-    try{await checkDeadline({...ctx,holdReaders});}
+    try{
+      await checkDeadline({...ctx,holdReaders});
+      obs.stillWaiting=Number(await gate.exec("SELECT count(*) FROM pg_locks WHERE locktype='advisory' AND classid=579812 AND objid=2283 AND NOT granted;"));
+    }
     finally{
       await gate.exec('ROLLBACK;');
       obs.responses=await Promise.all(calls);save();
     }
+    assert.equal(obs.stillWaiting,7);
     for(const x of obs.responses){
       if(arm==='candidate' && ['early','aligned'].includes(x.label)){
         assert.deepEqual([x.status,x.body,x.scoped,x.terminal],[200,'SESSION_TERMINAL',true,true]);
