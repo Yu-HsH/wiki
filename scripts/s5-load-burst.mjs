@@ -19,6 +19,15 @@ import { LOST_LINK_SIGNATURE, LOST_LINK_ORIGINAL_SHA256, LOST_LINK_CANDIDATE_SHA
 
 const db = Number(process.argv[3]?.split('=')[1]);
 assert.ok([77,78].includes(db));
+const deadlineFirst=process.env.S5_DEADLINE_FIRST || '';
+if(deadlineFirst){
+  assert.ok(['action','state'].includes(deadlineFirst));
+  assert.equal(process.argv.length,4);
+  assert.equal(process.env.S5_INTEGRATED,'1');
+  assert.equal(process.env.GITHUB_REF,'refs/heads/investigate/s5-db78-load-20261211');
+  assert.equal(process.env.GITHUB_REPOSITORY,'Yu-HsH/wiki');
+  assert.equal(process.env.LOAD_CELL,'F');assert.equal(db,78);
+}
 const manual = process.argv[4]==='--manual-check';
 const stateCheck = process.argv[4]==='--state-check';
 const review = process.argv[4]==='--trap-review';
@@ -262,6 +271,7 @@ async function finishFixture(f){
   for(const actor of [0,2,3,4,5,6,7])await setupMove(f,actor,f.cached[actor % f.cached.length]);
   report.fixture.preparedPages=[start.page,...f.cached.map(p=>p.page)];
   report.fixture.preparation='Original public moves and current-frame service preparation; actor1 has six moves, other actors one move each.';
+  if(deadlineFirst)return;
   await until(async()=>{
     const frames=await readStates(f,'natural supply wait');
     report.fixture.naturalInventory=frames.map((body,actor)=>({actor,serverObservedAt:body.serverObservedAt,
@@ -448,13 +458,22 @@ try{
   });
   await stage('synthetic-fixture',async()=>{
     f=await createFixture();await finishFixture(f);
-    if(stateCheck||manual)return;
+    if(stateCheck||manual||deadlineFirst)return;
     snapshot=createFixtureSnapshot({connection:new Connection('snapshot'),fixture:f,databaseUser,
       report:report.snapshot,expectedActors:8});
     await snapshot.capture();
     activity=new Connection('burst-activity');
   });
-  if(manual){
+  if(deadlineFirst){
+    report.mode='DB78-deadline-check';
+    report.design={players:8,links:870,first:deadlineFirst};
+    report.limitations=['Artificial fixture clock. Ordered real HTTP calls, no browser.'];
+    await stage('deadline-regression',async()=>{
+      const {checkDeadline}=await import('./s5-load-deadline.mjs');
+      await checkDeadline({first:deadlineFirst,f,sqlAsync,jsonAsync,stateArgs,actionArgs,normalPayload,report,save});
+    });
+    report.status='completed';
+  }else if(manual){
     report.mode='DB78-manual-trap-review';
     report.design={players:8,links:870,manual:true};
     await stage('manual-choice-regression',async()=>{

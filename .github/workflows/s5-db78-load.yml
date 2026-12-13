@@ -19,10 +19,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {cell: "V", db: 78, pool: "10", mode: "F"}
-          - {cell: "W", db: 78, pool: "6", mode: "F"}
-          - {cell: "X", db: 78, pool: "4", mode: "F"}
+          - {cell: "Y", db: 78, mode: "F", first: "action"}
+          - {cell: "Z", db: 78, mode: "F", first: "state"}
     env:
+      S5_DEADLINE_FIRST: ${{ matrix.first || '' }}
       CI: 'true'
       S5_INTEGRATED: '1'
       SUPABASE_TELEMETRY_DISABLED: '1'
