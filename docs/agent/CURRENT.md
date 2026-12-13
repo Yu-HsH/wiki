@@ -1,3 +1,7 @@
+# 16명 동시 접속에 연결 6개 대조 추가 (2026-12-14 KST)
+
+기준 커밋 `b2bff2f68aa56764a74e09905b53cc3e2920d73a`. [통제한 두 방 이동](https://github.com/Yu-HsH/wiki/actions/runs/49131624300)에서 첫 방의 이동 네 건이 대기하면 다른 방 이동이 상한 4에서는 6회 모두 잠금 해제 뒤, 상한 6에서는 6회 모두 해제 전에 완료됐다. [s5-rooms-six]는 인위적 잠금 없이 8인 두 방과 4인 네 방을 각각 20분 실행해 [앞선 상한 4 실험](https://github.com/Yu-HsH/wiki/actions/runs/49130891603)과 대조한다. 운영·main·게임 규칙 변경 없음.
+
 # 첫 성공 직후 메모리 증가 재검증 (2026-12-14 KST)
 
 기준 커밋 `e794e1008e7818fd828266afc1731c623cd9f41c`. [경로별 실험](https://github.com/Yu-HsH/wiki/actions/runs/49131446474)은 첫 성공에서 연결별 RssAnon 최대 증가 16.61·15.01 MiB를 기록했다. [s5-first-success]는 별도 격리 DB에서 [새 연결 8개에 각각 방·상태 조회 4회씩과 룰렛 12회](../../scripts/s5-load-path-memory.mjs)를 차례로 실행한다. 성공을 강제하지 않고 연결별 첫 성공과 잔류량 최대 증가 시점을 대조한다. 운영·main·게임 규칙 변경 없음.
