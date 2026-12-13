@@ -822,7 +822,12 @@ try {
   assert.equal(report.setupWitness.freeWiki,true);assert.equal(report.setupWitness.phase,'waiting');
   assert.equal(report.setupWitness.session,null);assert.equal(report.setupWitness.candidateDocuments,0);
   createHttpProbe();await settingsProbes(fixtureState,'before-browser');
-  if(process.env.S5_WAIT_ROOMS==='1'){
+  if(process.env.S5_ROOMS_HTTP==='1'){
+    const {movementOnly}=await import('./s5-load-rooms-http.mjs');
+    await movementOnly({fixtures,report,callRpc,admin,until,q,sqlAsync,jsonAsync,save});
+    await settingsProbes(fixtureState,'after-observation');
+    report.status='completed';
+  }else if(process.env.S5_WAIT_ROOMS==='1'){
     const {measureRoomWait}=await import('./s5-load-room-wait.mjs');
     await measureRoomWait({fixtures,report,Connection,sqlAsync,jsonAsync,admin,callRpc,save,until,q,container,command});
     await settingsProbes(fixtureState,'after-observation');

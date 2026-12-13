@@ -1,3 +1,7 @@
+# 16인 브라우저 실행기 부하와 HTTP 동작 구분 (2026-12-14 KST)
+
+기준 커밋 `630031ce80462bbf399df33224b7cd1d9a5e13ee`. [M44와 M84](https://github.com/Yu-HsH/wiki/actions/runs/49130891603)에서 호스트 CPU 사용률 중앙값이 각각 98%, 90%에 달했다. [s5-rooms-http]는 [별도 HTTP 대조군](../../scripts/s5-load-rooms-http.mjs)에서 16명이 동시에 또는 100ms 간격으로 이동·상태·문서 조회를 순서대로 보낸다. 브라우저와 실시간 구독, 아이템, 키온, 주기 조회를 제외해 실제 경기 처리량으로 환산하지 않는다. 운영·main·게임 규칙 변경 없음.
+
 # 같은 DB 프로세스에서 방을 바꿔 룰렛 처리 (2026-12-14 KST)
 
 기준 커밋 `109e87c5ffe8eac24f0520c9bcf9af8c142316ae`. [새 연결 대조](https://github.com/Yu-HsH/wiki/actions/runs/49132033594) 8개 모두 첫 성공이 룰렛 구간 최대 RssAnon 증가였다. [s5-room-reuse]는 [4인 두 방의 계정과 세션을 바꿔가며](../../scripts/s5-load-room-reuse.mjs) 8개의 새 PID에서 방별로 8회씩 실제 함수를 부른다. 같은 연결로 방을 바꿀 때의 잔류량을 보기 위한 직렬 검사다. 호출 직후마다 트랜잭션을 롤백하므로 HTTP 부하와 분리한다. 운영·main·게임 규칙 변경 없음.
