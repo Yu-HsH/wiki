@@ -822,6 +822,12 @@ try {
   assert.equal(report.setupWitness.freeWiki,true);assert.equal(report.setupWitness.phase,'waiting');
   assert.equal(report.setupWitness.session,null);assert.equal(report.setupWitness.candidateDocuments,0);
   createHttpProbe();await settingsProbes(fixtureState,'before-browser');
+  if(process.env.S5_WAIT_ROOMS==='1'){
+    const {measureRoomWait}=await import('./s5-load-room-wait.mjs');
+    await measureRoomWait({fixtures,report,Connection,sqlAsync,jsonAsync,admin,callRpc,save,until,q});
+    await settingsProbes(fixtureState,'after-observation');
+    report.status='completed';
+  }else{
   await buildFrontend();browser=await chromium.launch();
   const actors=[];
   for(const f of fixtures)for(let i=0;i<players;i++)actors.push(await setupBrowserActor(f,i));
@@ -948,6 +954,7 @@ try {
   report.status=report.errors.length||report.collectorErrors.length||report.requestFailures?'completed_with_measurement_errors':
     report.coverageStatus==='coverage_gaps'?'completed_with_coverage_gaps':'completed';
   if(report.status!=='completed')process.exitCode=1;
+  }
   }
 }catch(error){
   report.status='diagnostic_failed';report.errors.push(cleanError(error));console.error(cleanError(error.stack));process.exitCode=1;
