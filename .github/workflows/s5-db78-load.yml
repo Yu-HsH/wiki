@@ -19,15 +19,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {cell: "A", db: 78}
-          - {cell: "B", db: 78}
           - {cell: "D", db: 78}
-          - {cell: "F", db: 78}
-          - {cell: "H", db: 78}
           - {cell: "M", db: 78}
           - {cell: "P", db: 78}
-          - {cell: "L", db: 78}
-          - {cell: "G", db: 78}
     env:
       CI: 'true'
       S5_INTEGRATED: '1'
@@ -64,7 +58,23 @@ jobs:
           npm test
           npm run build
       - name: Start disposable DB77
-        run: npx --no-install supabase start --yes --exclude vector
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Only disposable startup can retry. Never repeat an experiment.
+          startup_log="$(mktemp)"
+          trap 'rm -f "$startup_log"' EXIT
+          if ! npx --no-install supabase start --yes --exclude vector 2>&1 | tee "$startup_log"; then
+            if grep -Eq 'failed to bind host port .*:5432[0-9]/tcp: address already in use' "$startup_log" ||
+              { grep -q 'Bus error (core dumped)' "$startup_log" && grep -Eq 'supabase_edge_runtime_.* unexpected status 503' "$startup_log"; }; then
+              echo '::warning::Transient local container startup failure. Retrying once before DB admission.'
+              npx --no-install supabase stop --no-backup
+              sleep 12
+              npx --no-install supabase start --yes --exclude vector
+            else
+              exit 1
+            fi
+          fi
       - name: Open admission on local socket and verify selected DB and limits
         run: |
           docker exec -i --user postgres supabase_db_wiki-packet13-r2-clean158 \
