@@ -19,12 +19,14 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {cell: "Q", db: 78, pool: "10"}
+          - {cell: "V", db: 78, pool: "10", mode: "F"}
+          - {cell: "W", db: 78, pool: "6", mode: "F"}
+          - {cell: "X", db: 78, pool: "4", mode: "F"}
     env:
       CI: 'true'
       S5_INTEGRATED: '1'
       SUPABASE_TELEMETRY_DISABLED: '1'
-      LOAD_CELL: ${{ (matrix.pool || matrix.cell == 'N') && 'C' || matrix.cell }}
+      LOAD_CELL: ${{ matrix.mode || (matrix.pool || matrix.cell == 'N') && 'C' || matrix.cell }}
       S5_REST_POOL: ${{ matrix.pool || '' }}
       S5_BUFFER_TRIAL: ${{ matrix.cell == 'N' && '128' || '224' }}
       LOAD_DB: ${{ matrix.db }}

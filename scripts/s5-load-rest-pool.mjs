@@ -51,7 +51,7 @@ export async function configureRestPool({docker,inspect,db,pool}){
   assert.equal(process.env.GITHUB_REPOSITORY,'Yu-HsH/wiki');
   assert.equal(process.env.GITHUB_REF,'refs/heads/investigate/s5-db78-load-20261211');
   assert.equal(process.env.GITHUB_EVENT_NAME,'push');
-  assert.equal(process.env.LOAD_CELL,'C');
+  assert.ok(['C','F'].includes(process.env.LOAD_CELL));
   assert.equal(process.env.S5_INTEGRATED,'1');
   assert.equal(process.env.LOAD_DB,'78');
   assert.equal(process.env.S5_BUFFER_TRIAL,'224');
