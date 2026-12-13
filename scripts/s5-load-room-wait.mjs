@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import {setTimeout as sleep} from 'node:timers/promises';
 
-export async function measureRoomWait({fixtures,report,Connection,sqlAsync,jsonAsync,admin,callRpc,save,until,q}){
+export async function measureRoomWait({fixtures,report,Connection,sqlAsync,jsonAsync,admin,callRpc,save,until,q,container,command}){
   const env=process.env;
   assert.deepEqual([env.GITHUB_ACTIONS,env.GITHUB_EVENT_NAME,env.GITHUB_REPOSITORY,env.GITHUB_REF,
     env.S5_INTEGRATED,env.LOAD_CELL,env.LOAD_DB,env.S5_TOPOLOGY,env.S5_WAIT_ROOMS],
@@ -73,6 +73,10 @@ export async function measureRoomWait({fixtures,report,Connection,sqlAsync,jsonA
       assert.ok(result.valid,'setup move '+result.code);
       await prepare(f,t);
     }
+  }
+  if(env.S5_ROOM_REUSE==='1'){
+    const {reuse}=await import('./s5-load-room-reuse.mjs');
+    return reuse({fixtures,report,save,until,callRpc,jsonAsync,q,args,Connection,container,command});
   }
   if(env.S5_PAIRED_INK==='1'){
     const {pairedInk}=await import('./s5-load-room-ink.mjs');

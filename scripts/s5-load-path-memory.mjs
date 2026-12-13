@@ -11,7 +11,7 @@ const contextSql = `WITH groups AS (
 ) SELECT jsonb_build_object('pid',pg_backend_pid(),'reserved',sum(reserved),'used',sum(used),
   'contexts',sum(n),'groups',jsonb_object_agg(name,jsonb_build_array(n,reserved,used))) FROM groups;`;
 
-async function sample(socket, counters, previous) {
+export async function sample(socket, counters, previous) {
   // After COMMIT, with local role and claims reset. Never save context identifiers or SQL.
   const row = JSON.parse(await socket.exec(contextSql));
   assert.ok(row.used > 0 && row.reserved >= row.used);
@@ -25,7 +25,7 @@ async function sample(socket, counters, previous) {
   return {...row, ...proc, atMs, endedAtMs};
 }
 
-function delta(after, before) {
+export function delta(after, before) {
   return {
     reservedBytes: after.reserved - before.reserved,
     usedBytes: after.used - before.used,

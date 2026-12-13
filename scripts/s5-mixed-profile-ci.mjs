@@ -824,7 +824,7 @@ try {
   createHttpProbe();await settingsProbes(fixtureState,'before-browser');
   if(process.env.S5_WAIT_ROOMS==='1'){
     const {measureRoomWait}=await import('./s5-load-room-wait.mjs');
-    await measureRoomWait({fixtures,report,Connection,sqlAsync,jsonAsync,admin,callRpc,save,until,q});
+    await measureRoomWait({fixtures,report,Connection,sqlAsync,jsonAsync,admin,callRpc,save,until,q,container,command});
     await settingsProbes(fixtureState,'after-observation');
     report.status='completed';
   }else{
