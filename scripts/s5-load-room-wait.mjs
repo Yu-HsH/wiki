@@ -74,6 +74,10 @@ export async function measureRoomWait({fixtures,report,Connection,sqlAsync,jsonA
       await prepare(f,t);
     }
   }
+  if(env.S5_PAIRED_INK==='1'){
+    const {pairedInk}=await import('./s5-load-room-ink.mjs');
+    return pairedInk({fixtures,report,save,until,callRpc,jsonAsync,q,args,job,move});
+  }
   const gate=new Connection('room-wait');
   // Count pending action backends, including indirect lock waits in the same room.
   const sample=async()=>JSON.parse(await gate.exec(`SELECT pg_stat_clear_snapshot();
