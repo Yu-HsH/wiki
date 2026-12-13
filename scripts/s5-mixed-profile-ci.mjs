@@ -593,16 +593,32 @@ function captureObservers() {
   report.observers=observers.map(observer=>observer.snapshot(workloadEpochMs??Date.now()));
   report.mixedObservers=mixedObservers.map(observer=>observer.snapshot());
 }
-async function startCollectors(f,actors) {
+async function openDbObserver(){
   databaseObserver=new Connection('Mixed profile read-only observer');
   await databaseObserver.exec("SET application_name='s5-mixed-profile-observer'; SET default_transaction_read_only=on;");
+}
+async function startCollectors(f,actors) {
+  await openDbObserver();
+  const trackMemory=integrated && cell==='C';
+  const measure=trackMemory ? await (await import('./s5-load-memory.mjs')).monitorMemory(container,command) : null;
+  if(measure){
+    report.memorySamples=[await measure()];
+    report.observerRestarts=[];
+  }
   const loop=async(name,interval,collect)=>{
     while(!collectorsStopped){const begin=Date.now();try{await collect();}catch(error){report.collectorErrors.push({name,atMs:Date.now(),error:cleanError(error)});}
       const next=Math.max(Date.now()+50,begin+interval);while(!collectorsStopped&&Date.now()<next)await delay(Math.min(1000,next-Date.now()));}
   };
   collectorTasks=[
+    ...(measure?[loop('memory',1000,async()=>{ report.memorySamples.push(await measure()); })]:[]),
     loop('database',1000,async()=>{
+      if(measure && databaseObserver.closed && !collectorsStopped){
+        report.observerRestarts.push({atMs:Date.now(),crash:/crash of another server process/i.test(databaseObserver.stderr)});
+        report.collectorErrors.push({name:'database',atMs:Date.now(),error:'Read-only observer connection lost'});
+        await openDbObserver();
+      }
       const value=JSON.parse(await databaseObserver.exec(`SELECT jsonb_build_object('at',clock_timestamp(),
+        'postmasterStart',pg_postmaster_start_time(),'statsReset',(SELECT stats_reset FROM pg_stat_database WHERE datname=current_database()),
         'activity',(SELECT coalesce(jsonb_agg(jsonb_build_object('pid',pid,'role',usename,'state',state,'waitType',wait_event_type,'waitEvent',wait_event,
           'blockers',pg_blocking_pids(pid),'kind',CASE WHEN query ILIKE '%get_group_items_product_state%' THEN 'state'
             WHEN query ILIKE '%get_group_items_product_room%' THEN 'room' WHEN query ILIKE '%get_group_items_product_document%' THEN 'document'
@@ -708,6 +724,11 @@ async function runLoad(fixtures,actors){
 async function stopCollectors() {
   collectorsStopped=true;
   await Promise.allSettled(collectorTasks);
+  if(report.memorySamples?.length){
+    const first=report.memorySamples[0].events,last=report.memorySamples.at(-1).events;
+    report.memoryDelta={oom:last.oom-first.oom,oom_kill:last.oom_kill-first.oom_kill,max:last.max-first.max};
+    if(report.memoryDelta.oom_kill>0)report.errors.push('DB cgroup OOM kill observed');
+  }
   if(databaseObserver)await databaseObserver.close();
 }
 async function stopProcess(child) {

@@ -19,15 +19,14 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {cell: "D", db: 78}
-          - {cell: "M", db: 78}
-          - {cell: "P", db: 78}
+          - {cell: "C", db: 78}
+          - {cell: "N", db: 78}
     env:
       CI: 'true'
       S5_INTEGRATED: '1'
-      S5_CONFIRM: '1'
       SUPABASE_TELEMETRY_DISABLED: '1'
-      LOAD_CELL: ${{ matrix.cell }}
+      LOAD_CELL: ${{ matrix.cell == 'N' && 'C' || matrix.cell }}
+      S5_BUFFER_TRIAL: ${{ matrix.cell == 'N' && '128' || '224' }}
       LOAD_DB: ${{ matrix.db }}
     steps:
       - uses: actions/checkout@v4

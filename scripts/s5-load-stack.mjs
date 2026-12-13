@@ -43,8 +43,14 @@ if(level===78){
   fs.writeFileSync('supabase/migrations/'+name,body,{flag:'wx'});
   run('node_modules/.bin/supabase',['migration','up','--local']);
 }
+const small = process.env.S5_BUFFER_TRIAL==='128';
+if(small) {
+  assert.equal(process.env.LOAD_CELL,'C');
+  assert.equal(process.env.S5_INTEGRATED,'1');
+  assert.equal(level,78);
+}
 const profile = {
-  shared_buffers:'224MB', effective_cache_size:'384MB', max_connections:'60',
+  shared_buffers:small?'128MB':'224MB', effective_cache_size:'384MB', max_connections:'60',
   work_mem:'2184kB', maintenance_work_mem:'32MB', jit:'off', random_page_cost:'1.1',
   seq_page_cost:'1', default_statistics_target:'100', plan_cache_mode:'auto',
   autovacuum_analyze_scale_factor:'0.1', autovacuum_analyze_threshold:'50'
