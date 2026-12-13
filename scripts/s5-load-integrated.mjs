@@ -16,7 +16,7 @@ assert.equal(process.env.GITHUB_EVENT_NAME,'push');
 assert.equal(process.env.GITHUB_REF,'refs/heads/investigate/s5-db78-load-20261211');
 assert.equal(process.env.GITHUB_ACTIONS,'true');
 assert.equal(process.env.LOAD_DB,'78');
-assert.ok(/^[ABCDEFGHJKLM]$/.test(cell));
+assert.ok(/^[ABCDEFGHJKLMP]$/.test(cell));
 for(const e of ['SUPABASE_ACCESS_TOKEN','SUPABASE_DB_PASSWORD','DATABASE_URL','PGHOST','DOCKER_HOST','DOCKER_CONTEXT'])assert.ok(!process.env[e],e);
 assert.ok(!fs.existsSync('supabase/.temp/project-ref'));
 const dir='test-results/s5-load-stack',file=dir+'/integration.json';
@@ -75,7 +75,11 @@ function verify(before,level){
 }
 const result=action==='install'?{commit:proof.commit,cell,full,hashes:Object.fromEntries(scripts.map((s,i)=>[files[i],digest(s)]))}:JSON.parse(fs.readFileSync(file));
 const save=()=>fs.writeFileSync(file,JSON.stringify(result,null,2)+'\n');
-if(action==='install'){
+if(cell==='P'){
+  assert.equal(action,'install');
+  const {roleTest}=await import('./s5-load-role-test.mjs');
+  roleTest({db,sql,catalog,verify,guard,result,save,digest});
+}else if(action==='install'){
   assert.equal(sql("SELECT count(*) FROM ink_product.rooms;"),'0');
   const before=catalog();assert.equal(Object.keys(before).length,285);
   fs.writeFileSync(work,JSON.stringify(before),{mode:0o600,flag:'wx'});

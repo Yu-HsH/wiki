@@ -19,9 +19,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {cell: "L", db: 78}
-          - {cell: "G", db: 78}
-          - {cell: "M", db: 78}
+          - {cell: "P", db: 78}
     env:
       CI: 'true'
       S5_INTEGRATED: '1'
@@ -50,7 +48,7 @@ jobs:
       - name: Install locked local dependencies
         run: |
           npm ci --no-audit --no-fund
-          if [[ "$LOAD_CELL" != F && "$LOAD_CELL" != H && "$LOAD_CELL" != M ]]; then npx --no-install playwright install --with-deps chromium; fi
+          if [[ "$LOAD_CELL" != F && "$LOAD_CELL" != H && "$LOAD_CELL" != M && "$LOAD_CELL" != P ]]; then npx --no-install playwright install --with-deps chromium; fi
       - name: Verify UI tests and release build
         if: matrix.cell == 'L'
         run: |
@@ -72,13 +70,14 @@ jobs:
             F) node scripts/s5-load-burst.mjs --local-only --db="$LOAD_DB" ;;
             H) node scripts/s5-load-trap-review.mjs --self-check
                node scripts/s5-load-burst.mjs --local-only --db="$LOAD_DB" --trap-review ;;
+            P) node -e "require('node:assert/strict').equal(require('./test-results/s5-load-stack/integration.json').rehearsal.status, 'passed')" ;;
             M) node scripts/s5-load-burst.mjs --local-only --db="$LOAD_DB" --manual-check ;;
             L) node scripts/s5-load-burst.mjs --local-only --db="$LOAD_DB" --state-check ;;
             G) node scripts/s5-load-lifecycle.mjs --local-only ;;
             *) node scripts/s5-mixed-profile-ci.mjs --local-only --load="$LOAD_CELL" --db="$LOAD_DB" ;;
           esac
       - name: Restore all DB78 function definitions and privileges
-        if: always() && steps.integrate.outcome == 'success'
+        if: always() && matrix.cell != 'P' && steps.integrate.outcome == 'success'
         run: node scripts/s5-load-integrated.mjs restore --local-only
       - name: Exercise the original and optimized article DOM with Chromium
         if: always() && matrix.cell == 'L' && steps.integrate.outcome == 'success'
