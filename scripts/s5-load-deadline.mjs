@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 const stateName='get_group_items_product_state_v1';
 const actName='act_group_items_product_v1';
 const q=v=>{assert.match(v,/^[0-9a-f-]{36}$/);return "'"+v+"'::uuid";};
-export async function checkDeadline({first,f,sqlAsync,jsonAsync,stateArgs,actionArgs,normalPayload,report,save}){
+export async function checkDeadline({first,f,sqlAsync,jsonAsync,stateArgs,actionArgs,normalPayload,report,save,holdReaders}){
   assert.equal(process.env.GITHUB_REPOSITORY,'Yu-HsH/wiki');
   assert.equal(process.env.GITHUB_REF,'refs/heads/investigate/s5-db78-load-20261211');
   assert.equal(process.env.GITHUB_EVENT_NAME,'push');
@@ -59,6 +59,7 @@ export async function checkDeadline({first,f,sqlAsync,jsonAsync,stateArgs,action
       WHERE session_id=${s} AND authority_received_at>l.deadline_at-interval '1 microsecond'))
     FROM ink_product.group_lifecycle_v1 l WHERE room_id=${r};`);
   assert.deepEqual(obs.preExpiry,{ahead:true,consistent:true});
+  if(holdReaders)await holdReaders();
   await new Promise(resolve=>setTimeout(resolve,4400));
   obs.due=await sample();save();
   assert.equal(obs.due.seconds,1200);assert.ok(obs.due.past && !obs.due.closed && obs.due.phase==='playing');

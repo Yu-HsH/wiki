@@ -19,9 +19,16 @@ jobs:
       fail-fast: false
       matrix:
         # The standard 14 checks stay the default. Choose only one optional suite
-        # with [s5-pool] or [s5-deadline] in a matching isolated push.
+        # with [s5-pool], [s5-end-http] or [s5-deadline] in a matching isolated push.
         include: >-
           ${{ fromJSON(
+            contains(github.event.head_commit.message, '[s5-end-http]') &&
+            '[
+              {"cell":"YA","db":78,"mode":"F","first":"action","arm":"original"},
+              {"cell":"YB","db":78,"mode":"F","first":"action","arm":"candidate"},
+              {"cell":"ZA","db":78,"mode":"F","first":"state","arm":"original"},
+              {"cell":"ZB","db":78,"mode":"F","first":"state","arm":"candidate"}
+            ]' ||
             contains(github.event.head_commit.message, '[s5-pool]') &&
             '[
               {"cell": "Q", "db": 78, "pool": "10"},
@@ -56,6 +63,7 @@ jobs:
             ]'
           ) }}
     env:
+      S5_END_HTTP: ${{ matrix.arm || '' }}
       S5_DEADLINE_FIRST: ${{ matrix.first || '' }}
       CI: 'true'
       S5_INTEGRATED: '1'

@@ -470,6 +470,10 @@ try{
     report.limitations=['Artificial fixture clock. Ordered real HTTP calls, no browser.'];
     await stage('deadline-regression',async()=>{
       const {checkDeadline}=await import('./s5-load-deadline.mjs');
+      if(process.env.S5_END_HTTP){
+        const {httpEnd}=await import('./s5-load-end-http.mjs');
+        return httpEnd({first:deadlineFirst,f,sqlAsync,jsonAsync,Connection,hash,stateArgs,actionArgs,normalPayload,report,save},checkDeadline);
+      }
       const {raceReaders}=await import('./s5-load-deadline-race.mjs');
       await raceReaders({f,Connection,jsonAsync,hash,report,save},()=>
         checkDeadline({first:deadlineFirst,f,sqlAsync,jsonAsync,stateArgs,actionArgs,normalPayload,report,save}));
