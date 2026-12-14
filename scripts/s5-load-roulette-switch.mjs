@@ -1,0 +1,89 @@
+// Local CI-only proposal switching. Original definitions and all metadata are restored.
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import {createHash} from 'node:crypto';
+
+const q = v => "'"+String(v).replaceAll("'","''")+"'";
+const hash = s => createHash('sha256').update(s).digest('hex');
+const refs = [
+  'ink_product_engine.ink_s5_apply_v1_grant(ink_product_engine.ink_members_v1,text,jsonb,timestamptz,uuid)',
+  'ink_product_engine.ink_s5_phase1_auto_candidates_v1(ink_product_engine.ink_members_v1,uuid,integer,text[],timestamptz)',
+  'ink_product_engine.ink_s5_phase1_auto_execute_v1(ink_product_engine.ink_members_v1,text,uuid,uuid,integer,timestamptz)',
+];
+const helper = 'ink_product_engine.s5_ci_roulette_apply_once_v1(uuid,ink_product_engine.ink_members_v1,jsonb,timestamptz,uuid,text)';
+const catalogSql = `SELECT jsonb_object_agg(p.oid::text,jsonb_build_object('name',p.proname,
+  'meta',md5((to_jsonb(p)-'prosrc')::text),'body',encode(sha256(convert_to(pg_get_functiondef(p.oid),'UTF8')),'hex'),
+  'owner',pg_get_userbyid(p.proowner),'acl',p.proacl::text,'definer',p.prosecdef,
+  'client',has_function_privilege('anon',p.oid,'execute') OR has_function_privilege('authenticated',p.oid,'execute') OR has_function_privilege('service_role',p.oid,'execute')))
+  FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE p.prokind='f'
+  AND n.nspname IN ('ink_product','ink_product_engine','ink_product_events','public');`;
+
+export async function rouletteSwitch({connection,report,save}) {
+  const e=process.env;
+  assert.deepEqual([e.GITHUB_ACTIONS,e.GITHUB_EVENT_NAME,e.GITHUB_REPOSITORY,e.GITHUB_REF,e.S5_INTEGRATED,e.LOAD_CELL,e.LOAD_DB],
+    ['true','push','Yu-HsH/wiki','refs/heads/investigate/s5-db78-load-20261211','1','F','78']);
+  assert.ok(['parity','memory','http'].includes(e.S5_ROULETTE_LIGHT));
+  assert.ok(!e.S5_TOPOLOGY && !e.S5_PATH_MEMORY && !e.S5_DEADLINE_FIRST);
+  assert.equal(JSON.parse(await connection.exec(`SELECT to_jsonb(inet_server_addr() IS NULL AND current_database()='postgres'
+    AND current_setting('server_version')='17.6' AND current_setting('app.s5_latency_profile')='local-only'
+    AND (SELECT count(*) FROM supabase_migrations.schema_migrations)=78);`)),true);
+  const read=async()=>JSON.parse(await connection.exec(catalogSql));
+  const original=await read();
+  assert.equal(Object.keys(original).length,286,'DB78 with reviewed state/trap proposals only');
+  assert.equal(await connection.exec(`SELECT to_regprocedure(${q(helper)}) IS NULL;`),'t');
+  const definitions=[];
+  // One psql stream cannot execute concurrently.
+  for(let i=0;i<refs.length;i++) definitions[i]=JSON.parse(await connection.exec(`SELECT to_jsonb(pg_get_functiondef(${q(refs[i])}::regprocedure));`));
+  const scripts=['01-single-pass','02-filter'].map(name=>fs.readFileSync('server-proposals/s5-roulette-light-20261215/'+name+'.sql','utf8'));
+  report.switch={originalCount:Object.keys(original).length,sourceHashes:Object.fromEntries(refs.map((r,i)=>[r,hash(definitions[i])])),
+    scriptHashes:scripts.map(hash),arms:[],restored:false};
+  const ddl=sql=>connection.exec("BEGIN; SET LOCAL lock_timeout='2s'; SET LOCAL statement_timeout='10s';\n"+sql+'\n;\nCOMMIT;');
+  async function restore() {
+    await ddl(definitions.join(';\n')+`;\nDROP FUNCTION IF EXISTS ${helper};`);
+    assert.deepEqual(await read(),original,'All function definitions and metadata must match the starting catalog');
+  }
+  async function select(arm,{deterministic=false,fault=null}={}) {
+    assert.ok(['original','single','filter','combined'].includes(arm));
+    await restore();
+    if(arm==='single'||arm==='combined')await ddl(scripts[0]);
+    if(arm==='filter'||arm==='combined')await ddl(scripts[1]);
+    const beforeProbe=await read();
+    for(const [oid,b] of Object.entries(original)){
+      const a=beforeProbe[oid];assert.ok(a);
+      assert.deepEqual({...a,body:b.body},b,'Function metadata is immutable');
+      if(a.body!==b.body)assert.ok(['ink_s5_apply_v1_grant','ink_s5_phase1_auto_candidates_v1'].includes(b.name));
+    }
+    const extras=Object.keys(beforeProbe).filter(k=>!original[k]).map(k=>beforeProbe[k]);
+    assert.equal(extras.length,Number(['single','combined'].includes(arm)));
+    for(const x of extras)assert.ok(x.name==='s5_ci_roulette_apply_once_v1' && x.owner==='ink_product_owner' && !x.definer && !x.client && x.acl==='{ink_product_owner=X/ink_product_owner}');
+    if(deterministic){
+      assert.equal(e.S5_ROULETTE_LIGHT,'parity');
+      let auto=definitions[2];
+      for(const name of ['v_virtual_grant','request']){
+        const needle=name+' uuid:=gen_random_uuid()';
+        assert.equal(auto.split(needle).length,2);
+        auto=auto.replace(needle,name+` uuid:=md5('s5-parity-${name}/'||p_parent::text||'/'||p_ordinal::text||'/'||p_item||'/'||coalesce(p_target::text,''))::uuid`);
+      }
+      await ddl(auto);
+      report.switch.deterministicAutoHash=hash(auto);
+    }
+    if(fault){
+      assert.ok(deterministic && ['empty-first','empty-second','unexpected-second'].includes(fault));
+      if(fault==='unexpected-second'){
+        let auto=JSON.parse(await connection.exec(`SELECT to_jsonb(pg_get_functiondef(${q(refs[2])}::regprocedure));`));
+        const needle='BEGIN\r\n';assert.ok(auto.includes(needle));
+        auto=auto.replace(needle,needle+" IF p_ordinal=2 THEN RAISE EXCEPTION USING ERRCODE='XX000',MESSAGE='S5_TEST_UNEXPECTED'; END IF;\r\n");
+        await ddl(auto);
+      }else{
+        let candidates=JSON.parse(await connection.exec(`SELECT to_jsonb(pg_get_functiondef(${q(refs[1])}::regprocedure));`));
+        const re=/\bBEGIN\r?\n/;assert.ok(re.test(candidates));
+        candidates=candidates.replace(re,m=>m+` IF p_ordinal=${fault==='empty-first'?1:2} THEN RETURN '[]'::jsonb; END IF;\n`);
+        await ddl(candidates);
+      }
+    }
+    const current=await read();
+    report.switch.arms.push({arm,deterministic,fault,hashes:Object.fromEntries(Object.entries(current).filter(([oid,a])=>!original[oid]||a.body!==original[oid].body).map(([,a])=>[a.name,a.body]))});
+    save();
+  }
+  return {select,restore,close:async()=>{await restore();report.switch.restored=true;save();}};
+}

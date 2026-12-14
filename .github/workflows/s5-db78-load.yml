@@ -5,6 +5,7 @@ on:
     paths:
       - '.github/workflows/s5-db78-load.yml'
       - 'server-proposals/s5-integration-20261213/*.sql'
+      - 'server-proposals/s5-roulette-light-20261215/*.sql'
       - 'scripts/s5-load-*'
       - 'scripts/s5-link-dom-profile.mjs'
       - 'scripts/s5-mixed-*.mjs'
@@ -19,9 +20,16 @@ jobs:
       fail-fast: false
       matrix:
         # The standard 14 checks stay the default. Choose only one optional suite
-        # with [s5-rooms-http], [s5-room-reuse], [s5-rooms-six], [s5-first-success], [s5-room-ink], [s5-room-wait], [s5-path], [s5-rooms], [s5-pool], [s5-end-http] or [s5-deadline] in a matching isolated push.
+        # with [s5-roulette-light], [s5-rooms-http], [s5-room-reuse], [s5-rooms-six], [s5-first-success], [s5-room-ink], [s5-room-wait], [s5-path], [s5-rooms], [s5-pool], [s5-end-http] or [s5-deadline] in a matching isolated push.
         include: >-
           ${{ fromJSON(
+            contains(github.event.head_commit.message, '[s5-roulette-memory]') &&
+            '[{"cell":"RLM","db":78,"mode":"F","rouletteLight":"memory"}]' ||
+            contains(github.event.head_commit.message, '[s5-roulette-light]') &&
+            '[
+              {"cell":"RLP","db":78,"mode":"F","rouletteLight":"parity"},
+              {"cell":"RLM","db":78,"mode":"F","rouletteLight":"memory"}
+            ]' ||
             contains(github.event.head_commit.message, '[s5-rooms-http]') &&
             '[
               {"cell":"H84","db":78,"pool":"4","rooms":"8x2","httpOnly":"1"},
@@ -101,6 +109,7 @@ jobs:
             ]'
           ) }}
     env:
+      S5_ROULETTE_LIGHT: ${{ matrix.rouletteLight || '' }}
       S5_ROOMS_HTTP: ${{ matrix.httpOnly || '' }}
       S5_ROOM_REUSE: ${{ matrix.reuse || '' }}
       S5_FIRST_SUCCESS: ${{ matrix.firstSuccess || '' }}
@@ -203,3 +212,4 @@ jobs:
       - name: Remove disposable stack
         if: always()
         run: npx --no-install supabase stop --no-backup
+

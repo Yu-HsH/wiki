@@ -92,8 +92,9 @@ if(stateCheck){
 }
 const save=()=>fs.writeFileSync(path.join(directory,'report.json'),JSON.stringify(report,null,2)+'\n');
 save();
-const watchdog=setTimeout(()=>{report.status='budget_exceeded';report.errors.push('420-second burst script budget');save();
-  for(const connection of activeConnections)connection.child.kill('SIGTERM');for(const child of processes)child.kill('SIGTERM');process.exit(124);},420000);
+const budgetMs=process.env.S5_ROULETTE_LIGHT?900000:420000;
+const watchdog=setTimeout(()=>{report.status='budget_exceeded';report.errors.push(`${budgetMs/1000}-second burst script budget`);save();
+  for(const connection of activeConnections)connection.child.kill('SIGTERM');for(const child of processes)child.kill('SIGTERM');process.exit(124);},budgetMs);
 
 function command(program,args,{input,timeout=15000,maxOutput=24000000}={}){
   return new Promise((resolve,reject)=>{const child=spawn(program,args,{cwd:repoRoot,stdio:[input===undefined?'ignore':'pipe','pipe','pipe']});
@@ -464,7 +465,14 @@ try{
     await snapshot.capture();
     activity=new Connection('burst-activity');
   });
-  if(process.env.S5_PATH_MEMORY==='1'){
+  if(process.env.S5_ROULETTE_LIGHT){
+    await stage('roulette-optimization-'+process.env.S5_ROULETTE_LIGHT,async()=>{
+      const {measureRoulette}=await import('./s5-load-roulette.mjs');
+      await measureRoulette({f,snapshot,Connection,container,command,jsonAsync,sqlAsync,readStates,verifyInventory,requests,report,save,
+        databaseUser,callRpc,stateArgs,actionArgs});
+    });
+    report.status='completed';
+  }else if(process.env.S5_PATH_MEMORY==='1'){
     await stage('socket-path-memory',async()=>{
       const {measurePathMemory}=await import('./s5-load-path-memory.mjs');
       await measurePathMemory({f,snapshot,Connection,container,command,jsonAsync,readStates,verifyInventory,requests,report,save});
@@ -557,3 +565,4 @@ try{
   save();
   console.log('burst-result',report.status,'errors',report.errors.length);
 }
+
