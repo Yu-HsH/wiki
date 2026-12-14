@@ -25,7 +25,7 @@ export async function rouletteRooms({fixtures,report,save,until,callRpc,jsonAsyn
     e.S5_INTEGRATED,e.LOAD_CELL,e.LOAD_DB,e.S5_TOPOLOGY,e.S5_WAIT_ROOMS],
     ['true','push','Yu-HsH/wiki','refs/heads/investigate/s5-db78-load-20261211','1','C','78','4x2','1']);
   assert.deepEqual(process.argv.slice(2),['--local-only','--load=C','--db=78']);
-  assert.ok(['original','combined'].includes(e.S5_ROULETTE_ROOMS));
+  assert.ok(['original','single','combined'].includes(e.S5_ROULETTE_ROOMS));
   assert.ok(['4','6'].includes(e.S5_REST_POOL));
   assert.ok(!e.S5_PAIRED_INK&&!e.S5_ROOM_REUSE&&!e.S5_ROOMS_HTTP);
   assert.equal(report.sourceCommit,e.GITHUB_SHA);
@@ -66,7 +66,7 @@ export async function rouletteRooms({fixtures,report,save,until,callRpc,jsonAsyn
       AND position('s5_ci_roulette_apply_once_v1' in prosrc)>0),
     'filtered',EXISTS(SELECT FROM pg_proc WHERE oid='ink_product_engine.ink_s5_phase1_auto_candidates_v1(ink_product_engine.ink_members_v1,uuid,integer,text[],timestamptz)'::regprocedure
       AND position('s5_ci_can_filter' in prosrc)>0));`);
-  assert.equal(selection.once,e.S5_ROULETTE_ROOMS==='combined');
+  assert.equal(selection.once,e.S5_ROULETTE_ROOMS!=='original');
   assert.equal(selection.filtered,e.S5_ROULETTE_ROOMS==='combined');out.selection=selection;
 
   async function frames(label){
@@ -199,7 +199,7 @@ export async function rouletteRooms({fixtures,report,save,until,callRpc,jsonAsyn
             return row;
           }
           const children=body.automaticChildren??[],roomMembers=members.slice(4*f.group,4*f.group+4);
-          Object.assign(row,{success:body.success,tier:body.tier,delivery:body.delivery,
+          Object.assign(row,{success:body.success,tier:body.tier,delivery:body.delivery,receipt:body.receiptId,
             effects:children.map(x=>({item:x.itemId,target:x.targetParticipantId??null,code:x.code,receipt:x.childId}))});
           const countOK=body.success?(body.tier==='enhanced'?[1,2].includes(children.length):children.length===0):children.length===0;
           const effectsOK=children.every(x=>automaticItems.has(x.itemId)&&(!x.targetParticipantId||roomMembers.includes(x.targetParticipantId)))
@@ -222,7 +222,7 @@ export async function rouletteRooms({fixtures,report,save,until,callRpc,jsonAsyn
         out.grantChecks.push({round,mode,stage:'after',rows:check});
         for(const grant of check){
           const response=wave.responses.find(r=>r.grant===grant.grant);
-          if(response.classification==='accepted')assert.ok(grant.consumedAt!==null&&grant.receipt===response.request,'accepted original grant consumed exactly by that request');
+          if(response.classification==='accepted')assert.ok(grant.consumedAt!==null&&grant.receipt===response.receipt,'accepted original grant consumed exactly by the server receipt');
           if(['rule_rejection','concurrency_rejection'].includes(response.classification))assert.ok(grant.consumedAt===null&&grant.receipt===null,'rejected original grant remains unconsumed');
         }
       }

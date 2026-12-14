@@ -23,6 +23,16 @@ jobs:
         # with [s5-roulette-light], [s5-rooms-http], [s5-room-reuse], [s5-rooms-six], [s5-first-success], [s5-room-ink], [s5-room-wait], [s5-path], [s5-rooms], [s5-pool], [s5-end-http] or [s5-deadline] in a matching isolated push.
         include: >-
           ${{ fromJSON(
+            contains(github.event.head_commit.message, '[s5-roulette-final]') &&
+            '[
+              {"cell":"RLP","db":78,"mode":"F","rouletteLight":"parity"},
+              {"cell":"RO4","db":78,"pool":"4","rooms":"4x2","waitRooms":"1","rouletteRooms":"original"},
+              {"cell":"RS4","db":78,"pool":"4","rooms":"4x2","waitRooms":"1","rouletteRooms":"single"},
+              {"cell":"RC4","db":78,"pool":"4","rooms":"4x2","waitRooms":"1","rouletteRooms":"combined"},
+              {"cell":"RO6","db":78,"pool":"6","rooms":"4x2","waitRooms":"1","rouletteRooms":"original"},
+              {"cell":"RS6","db":78,"pool":"6","rooms":"4x2","waitRooms":"1","rouletteRooms":"single"},
+              {"cell":"RC6","db":78,"pool":"6","rooms":"4x2","waitRooms":"1","rouletteRooms":"combined"}
+            ]' ||
             contains(github.event.head_commit.message, '[s5-roulette-rooms]') &&
             '[
               {"cell":"RO4","db":78,"pool":"4","rooms":"4x2","waitRooms":"1","rouletteRooms":"original"},

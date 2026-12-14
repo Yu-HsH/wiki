@@ -41,7 +41,7 @@ export async function rouletteParity({f,snapshot,Connection,switcher,jsonAsync,r
   for(const [index,test]of cases.entries()){
     const at=await jsonAsync('SELECT to_jsonb(clock_timestamp());');
     const c=new Connection('roulette-parity-'+index);
-    let before,baseAfter,baseWindow,expectedCandidates;
+    let before,baseAfter,baseWindow,expectedCandidates,primaryError;
     const row={index,...test,at,arms:[]};data.cases.push(row);
     try{
       for(const arm of arms){
@@ -123,10 +123,27 @@ export async function rouletteParity({f,snapshot,Connection,switcher,jsonAsync,r
           assert.deepEqual(after.fingerprints,before.fingerprints,'Handled/unexpected rejection must preserve all preceding state');
           assert.deepEqual(after.sequences,before.sequences);
         }
+        // The outer public dispatcher normally records this parent receipt.
+        // Validate deferred FKs with that receipt, then undo only this check.
+        await c.exec('SAVEPOINT s5_constraints;');
+        if(outcome.result)await c.exec(`SET LOCAL ROLE ink_product_owner;
+          SELECT ink_product_engine.ink_s3_record_v1(${q(f.session)}::uuid,${q(test.parent.id)}::uuid,
+            'player',${q(f.users[0].id)}::uuid,${q(test.parent.id)}::uuid,'roulette',
+            jsonb_build_object('operation','roulette','payload',jsonb_build_object('grantId',${q(f.held[0].id)},'fixtureOnly',true)),
+            ${q(at)}::timestamptz,${j(outcome.result)});
+          RESET ROLE;`);
+        await c.exec('SET CONSTRAINTS ALL IMMEDIATE; ROLLBACK TO SAVEPOINT s5_constraints; RELEASE SAVEPOINT s5_constraints;');
+        row.arms.at(-1).deferredConstraintsChecked=true;save();
         await c.exec('ROLLBACK;');
       }
       console.log('roulette-parity',index,test.name,'four_arms_passed');
-    }finally{try{await c.exec('ROLLBACK;');}finally{await c.close();}}
+    }catch(error){
+      primaryError=error;row.error={message:String(error?.message??error),sqlError:c.sqlError,sqlDiagnostic:c.stderr?.slice(-3000)};save();throw error;
+    }finally{
+      try{if(!c.closed)await c.exec('ROLLBACK;');}
+      catch(error){row.cleanupError=String(error?.message??error);save();if(!primaryError)throw error;}
+      finally{await c.close();}
+    }
   }
   // Real public authority, entropy, client ownership and replay. No probe substitutions.
   for(const arm of ['original','combined']){

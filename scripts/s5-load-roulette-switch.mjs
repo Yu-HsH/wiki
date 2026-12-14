@@ -25,7 +25,7 @@ export async function rouletteSwitch({connection,Connection,report,save}) {
   assert.deepEqual([e.GITHUB_ACTIONS,e.GITHUB_EVENT_NAME,e.GITHUB_REPOSITORY,e.GITHUB_REF,e.S5_INTEGRATED,e.LOAD_CELL,e.LOAD_DB],
     ['true','push','Yu-HsH/wiki','refs/heads/investigate/s5-db78-load-20261211','1',rooms?'C':'F','78']);
   if(rooms){
-    assert.ok(['original','combined'].includes(e.S5_ROULETTE_ROOMS));
+    assert.ok(['original','single','combined'].includes(e.S5_ROULETTE_ROOMS));
     assert.equal(e.S5_TOPOLOGY,'4x2');assert.equal(e.S5_WAIT_ROOMS,'1');
     assert.ok(['4','6'].includes(e.S5_REST_POOL));assert.ok(!e.S5_ROULETTE_LIGHT);
   }else{
@@ -37,7 +37,12 @@ export async function rouletteSwitch({connection,Connection,report,save}) {
     AND (SELECT count(*) FROM supabase_migrations.schema_migrations)=78);`)),true);
   const read=async()=>JSON.parse(await connection.exec(catalogSql));
   const original=await read();
-  assert.equal(Object.keys(original).length,286,'DB78 with reviewed state/trap proposals only');
+  assert.equal(Object.keys(original).length,rooms?287:286,'DB78 with reviewed state/trap proposals and optional settings observer');
+  if(rooms){
+    const probes=Object.values(original).filter(x=>x.name==='s5_ci_runtime_settings_v1');
+    assert.equal(probes.length,1);assert.equal(probes[0].definer,false);
+    assert.equal(await connection.exec("SELECT p.prorettype='jsonb'::regtype AND p.pronargs=0 AND p.provolatile='s' AND NOT p.prosecdef FROM pg_proc p WHERE p.oid='public.s5_ci_runtime_settings_v1()'::regprocedure;"),'t');
+  }
   assert.equal(await connection.exec(`SELECT to_regprocedure(${q(helper)}) IS NULL;`),'t');
   const definitions=[];
   // One psql stream cannot execute concurrently.
