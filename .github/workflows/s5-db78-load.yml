@@ -23,6 +23,13 @@ jobs:
         # with [s5-roulette-light], [s5-rooms-http], [s5-room-reuse], [s5-rooms-six], [s5-first-success], [s5-room-ink], [s5-room-wait], [s5-path], [s5-rooms], [s5-pool], [s5-end-http] or [s5-deadline] in a matching isolated push.
         include: >-
           ${{ fromJSON(
+            contains(github.event.head_commit.message, '[s5-roulette-rooms]') &&
+            '[
+              {"cell":"RO4","db":78,"pool":"4","rooms":"4x2","waitRooms":"1","rouletteRooms":"original"},
+              {"cell":"RC4","db":78,"pool":"4","rooms":"4x2","waitRooms":"1","rouletteRooms":"combined"},
+              {"cell":"RO6","db":78,"pool":"6","rooms":"4x2","waitRooms":"1","rouletteRooms":"original"},
+              {"cell":"RC6","db":78,"pool":"6","rooms":"4x2","waitRooms":"1","rouletteRooms":"combined"}
+            ]' ||
             contains(github.event.head_commit.message, '[s5-roulette-parity]') &&
             '[{"cell":"RLP","db":78,"mode":"F","rouletteLight":"parity"}]' ||
             contains(github.event.head_commit.message, '[s5-roulette-memory]') &&
@@ -111,6 +118,7 @@ jobs:
             ]'
           ) }}
     env:
+      S5_ROULETTE_ROOMS: ${{ matrix.rouletteRooms || '' }}
       S5_ROULETTE_LIGHT: ${{ matrix.rouletteLight || '' }}
       S5_ROOMS_HTTP: ${{ matrix.httpOnly || '' }}
       S5_ROOM_REUSE: ${{ matrix.reuse || '' }}
@@ -150,7 +158,7 @@ jobs:
       - name: Install locked local dependencies
         run: |
           npm ci --no-audit --no-fund
-          if [[ "$LOAD_CELL" != F && "$LOAD_CELL" != H && "$LOAD_CELL" != M && "$LOAD_CELL" != P ]]; then npx --no-install playwright install --with-deps chromium; fi
+          if [[ "$LOAD_CELL" != F && "$LOAD_CELL" != H && "$LOAD_CELL" != M && "$LOAD_CELL" != P && -z "$S5_ROULETTE_ROOMS" ]]; then npx --no-install playwright install --with-deps chromium; fi
       - name: Verify UI tests and release build
         if: matrix.cell == 'L'
         run: |

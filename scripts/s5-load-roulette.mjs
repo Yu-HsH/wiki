@@ -25,7 +25,7 @@ export async function measureRoulette(context){
     }
   }catch(error){
     primaryError=error;
-    report.roulettePrimaryError={message:String(error?.message??error),sqlDiagnostic:connection.stderr?.slice(-4000)};
+    report.roulettePrimaryError={message:String(error?.message??error),sqlError:connection.sqlError,sqlDiagnostic:connection.stderr?.slice(-4000)};
     save();throw error;
   }finally{
     try{

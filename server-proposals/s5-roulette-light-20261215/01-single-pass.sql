@@ -52,8 +52,13 @@ BEGIN
   THEN RAISE EXCEPTION 'LOCAL_DB78_REQUIRED'; END IF;
   IF encode(sha256(convert_to(grant_def,'UTF8')),'hex') IS DISTINCT FROM '44848d1e45c60094c65d4d405aa68e9c4cfa931c7e353422743d09c80bd875a5'
      OR encode(sha256(convert_to(roulette_def,'UTF8')),'hex') IS DISTINCT FROM 'ab4b22703b7e98ffaa58b29ab7f12cfb2e73f6640ae6be3f5f84efda27f3f2cb'
-     OR encode(sha256(convert_to(router_def,'UTF8')),'hex') IS DISTINCT FROM 'f371800606e4944fb913e56ebe8a33b87b6d5d8c292438fab0661f6a31f33c2d'
-  THEN RAISE EXCEPTION 'ROULETTE_ONCE_SOURCE_DRIFT'; END IF;
+     OR encode(sha256(convert_to(router_def,'UTF8')),'hex') IS DISTINCT FROM 'c173268151a285ebcadf4a76ce8b81b67a4d656d5dad942a4ce4b2827a69718a'
+  THEN RAISE EXCEPTION USING MESSAGE='ROULETTE_ONCE_SOURCE_DRIFT',
+    DETAIL=jsonb_build_object(
+      'grant',encode(sha256(convert_to(grant_def,'UTF8')),'hex'),
+      'roulette',encode(sha256(convert_to(roulette_def,'UTF8')),'hex'),
+      'router',encode(sha256(convert_to(router_def,'UTF8')),'hex'))::text;
+  END IF;
   SELECT jsonb_object_agg(p.oid::text,to_jsonb(p)-'prosrc') INTO before_meta
     FROM pg_proc p WHERE p.oid IN (grant_id,roulette_id,router_id)
       AND p.proowner='ink_product_owner'::regrole AND NOT p.prosecdef
@@ -87,7 +92,11 @@ BEGIN
   patched := replace(grant_def,marker,prefix||marker);
   IF encode(sha256(convert_to(helper,'UTF8')),'hex') IS DISTINCT FROM '4674c8218268a326ee0a1626c0c21854d009ff56fed667750f2d259694beae67'
      OR encode(sha256(convert_to(patched,'UTF8')),'hex') IS DISTINCT FROM 'a2b92cce72eeab34da423492e64346c93e5c45354e7d7f1c1c853db930050ac5'
-  THEN RAISE EXCEPTION 'ROULETTE_ONCE_REWRITE_DRIFT'; END IF;
+  THEN RAISE EXCEPTION USING MESSAGE='ROULETTE_ONCE_REWRITE_DRIFT',
+    DETAIL=jsonb_build_object(
+      'helper',encode(sha256(convert_to(helper,'UTF8')),'hex'),
+      'grant',encode(sha256(convert_to(patched,'UTF8')),'hex'))::text;
+  END IF;
   EXECUTE helper;
   EXECUTE 'REVOKE ALL ON FUNCTION '||helper_sig||' FROM PUBLIC, anon, authenticated, service_role';
   EXECUTE patched;
@@ -106,7 +115,11 @@ BEGIN
       AND NOT has_function_privilege('authenticated',p.oid,'execute')
       AND NOT has_function_privilege('service_role',p.oid,'execute')
       AND pg_get_functiondef(p.oid)=helper)
-  THEN RAISE EXCEPTION 'ROULETTE_ONCE_HELPER_DRIFT'; END IF;
+  THEN RAISE EXCEPTION USING MESSAGE='ROULETTE_ONCE_HELPER_DRIFT',
+    DETAIL=jsonb_build_object(
+      'actual',encode(sha256(convert_to(pg_get_functiondef(to_regprocedure(helper_sig)),'UTF8')),'hex'),
+      'expected',encode(sha256(convert_to(helper,'UTF8')),'hex'))::text;
+  END IF;
   IF current_setting('role')<>prior_role THEN PERFORM set_config('role',prior_role,true); END IF;
 END
 $roulette_once_apply$;

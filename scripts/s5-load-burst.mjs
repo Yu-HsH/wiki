@@ -123,7 +123,11 @@ const json=statement=>JSON.parse(sql(statement));
 class Connection{
   constructor(name,{applicationName,tracked=true}={}){this.name=name;this.stderr='';this.closed=false;if(tracked)activeConnections.add(this);
     this.child=spawn('docker',psqlArgs(applicationName),{cwd:repoRoot,stdio:['pipe','pipe','pipe']});
-    this.child.stderr.on('data',c=>{this.stderr=(this.stderr+c).slice(-4000);});
+    this.child.stderr.on('data',c=>{
+      const incoming=this.stderr+c;
+      this.sqlError??=incoming.match(/^.*(?:ERROR|FATAL):[^\n]*(?:\n(?:DETAIL|HINT):[^\n]*)*/m)?.[0]?.slice(0,1600);
+      this.stderr=incoming.slice(-4000);
+    });
     createInterface({input:this.child.stdout}).on('line',line=>{if(!this.pending)return;
       if(line.trim()!==this.pending.marker){if(line.trim())this.pending.lines.push(line.trim());return;}
       const p=this.pending;this.pending=null;clearTimeout(p.timer);p.resolve(p.lines.join('\n'));});

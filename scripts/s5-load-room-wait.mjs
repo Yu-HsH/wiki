@@ -74,6 +74,21 @@ export async function measureRoomWait({fixtures,report,Connection,sqlAsync,jsonA
       await prepare(f,t);
     }
   }
+  if(env.S5_ROULETTE_ROOMS){
+    const {rouletteSwitch}=await import('./s5-load-roulette-switch.mjs');
+    const {rouletteRooms}=await import('./s5-load-roulette-rooms.mjs');
+    const connection=new Connection('roulette-rooms-switch');let switcher,primary;
+    try{
+      switcher=await rouletteSwitch({connection,Connection,report,save});
+      await switcher.select(env.S5_ROULETTE_ROOMS);
+      return await rouletteRooms({fixtures,report,save,until,callRpc,jsonAsync,q,args,job,move,Connection,container,command,switcher});
+    }catch(error){primary=error;report.roulettePrimaryError={message:String(error?.message??error),sqlDiagnostic:connection.stderr?.slice(-4000)};save();throw error;}
+    finally{
+      try{if(switcher)await switcher.close();}
+      catch(error){report.rouletteRestoreError=String(error?.message??error);save();if(!primary)throw error;}
+      finally{await connection.close();}
+    }
+  }
   if(env.S5_ROOM_REUSE==='1'){
     const {reuse}=await import('./s5-load-room-reuse.mjs');
     return reuse({fixtures,report,save,until,callRpc,jsonAsync,q,args,Connection,container,command});
@@ -126,3 +141,4 @@ export async function measureRoomWait({fixtures,report,Connection,sqlAsync,jsonA
     assert.equal(rows.length,conditions.length*passes);
   }finally{await gate.close();}
 }
+

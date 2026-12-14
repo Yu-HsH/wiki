@@ -21,10 +21,17 @@ const catalogSql = `SELECT jsonb_object_agg(p.oid::text,jsonb_build_object('name
 export async function rouletteSwitch({connection,Connection,report,save}) {
   const initialConnection=connection;
   const e=process.env;
+  const rooms=!!e.S5_ROULETTE_ROOMS;
   assert.deepEqual([e.GITHUB_ACTIONS,e.GITHUB_EVENT_NAME,e.GITHUB_REPOSITORY,e.GITHUB_REF,e.S5_INTEGRATED,e.LOAD_CELL,e.LOAD_DB],
-    ['true','push','Yu-HsH/wiki','refs/heads/investigate/s5-db78-load-20261211','1','F','78']);
-  assert.ok(['parity','memory','http'].includes(e.S5_ROULETTE_LIGHT));
-  assert.ok(!e.S5_TOPOLOGY && !e.S5_PATH_MEMORY && !e.S5_DEADLINE_FIRST);
+    ['true','push','Yu-HsH/wiki','refs/heads/investigate/s5-db78-load-20261211','1',rooms?'C':'F','78']);
+  if(rooms){
+    assert.ok(['original','combined'].includes(e.S5_ROULETTE_ROOMS));
+    assert.equal(e.S5_TOPOLOGY,'4x2');assert.equal(e.S5_WAIT_ROOMS,'1');
+    assert.ok(['4','6'].includes(e.S5_REST_POOL));assert.ok(!e.S5_ROULETTE_LIGHT);
+  }else{
+    assert.ok(['parity','memory','http'].includes(e.S5_ROULETTE_LIGHT));assert.ok(!e.S5_TOPOLOGY);
+  }
+  assert.ok(!e.S5_PATH_MEMORY && !e.S5_DEADLINE_FIRST);
   assert.equal(JSON.parse(await connection.exec(`SELECT to_jsonb(inet_server_addr() IS NULL AND current_database()='postgres'
     AND current_setting('server_version')='17.6' AND current_setting('app.s5_latency_profile')='local-only'
     AND (SELECT count(*) FROM supabase_migrations.schema_migrations)=78);`)),true);
