@@ -146,14 +146,22 @@ export async function rouletteParity({f,snapshot,Connection,switcher,jsonAsync,r
     }
   }
   // Real public authority, entropy, client ownership and replay. No probe substitutions.
-  for(const arm of ['original','combined']){
+  data.publicReplayCoverage=[];
+  for(const arm of ['original','single','filter','combined']){
     await switcher.select(arm);
+    const covered=new Set();
+    for(let attempt=0;attempt<32&&covered.size<3;attempt++){
     await snapshot.restore();
-    const frames=await readStates(f,'public-replay-'+arm);verifyInventory(f,frames);
+    const frames=await readStates(f,'public-replay-'+arm+'-'+attempt);verifyInventory(f,frames);
     const payload={grantId:f.held[0].id,expectedInventoryVersion:String(frames[0].self.inventoryVersion)};
     const args=actionArgs(f,'roulette',payload,randomUUID());
     const first=await callRpc(f.users[0].client,'act_group_items_product_v1',args);
     assert.equal(first.error,null);assert.equal(first.data.body.ok,true);
+    assert.equal(first.data.body.code,'ROULETTE_RESOLVED');assert.equal(first.data.body.tier,'enhanced');
+    const count=(first.data.body.automaticChildren??[]).length;
+    assert.equal(typeof first.data.body.success,'boolean');
+    assert.ok(first.data.body.success?[1,2].includes(count):count===0);
+    const outcome=first.data.body.success?'success-'+count:'miss';
     const c=new Connection('public-replay-check-'+arm);
     try{
       const before=await captureRouletteSnapshot({connection:c});
@@ -163,12 +171,17 @@ export async function rouletteParity({f,snapshot,Connection,switcher,jsonAsync,r
       assert.equal(conflict.error?.code,'22023');assert.match(conflict.error?.message??'',/PRODUCT_REQUEST_REUSED/);
       const after=await captureRouletteSnapshot({connection:c,baseline:before});
       assert.deepEqual(after.fingerprints,before.fingerprints);assert.deepEqual(after.sequences,before.sequences);
-      data.publicReplay.push({arm,first:first.data.body,replayIdentical:true,conflict:conflict.error,rowsUnchanged:true});
+      data.publicReplay.push({arm,attempt,outcome,first:first.data.body,replayIdentical:true,conflict:conflict.error,rowsUnchanged:true});
+      covered.add(outcome);save();
     }finally{await c.close();}
+    }
+    assert.deepEqual([...covered].sort(),['miss','success-1','success-2'],arm+' public replay coverage');
+    data.publicReplayCoverage.push({arm,outcomes:[...covered].sort(),attempts:data.publicReplay.filter(x=>x.arm===arm).length});
   }
   await snapshot.restore();
   data.coverage={cases:cases.length,executions:cases.length*4,comparisons:cases.length*3,
     effects:[...new Set(data.cases.flatMap(c=>c.arms[0].outcome.result?.automaticChildren?.map(x=>x.itemId)??[]))].sort(),
-    candidateScenarios:cases.filter(c=>c.checkCandidates).length,publicReplay:data.publicReplay.length};
+    candidateScenarios:cases.filter(c=>c.checkCandidates).length,publicReplay:data.publicReplay.length,
+    publicReplayStrata:data.publicReplayCoverage.length*3};
   save();
 }
