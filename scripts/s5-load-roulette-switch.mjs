@@ -18,7 +18,8 @@ const catalogSql = `SELECT jsonb_object_agg(p.oid::text,jsonb_build_object('name
   FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE p.prokind='f'
   AND n.nspname IN ('ink_product','ink_product_engine','ink_product_events','public');`;
 
-export async function rouletteSwitch({connection,report,save}) {
+export async function rouletteSwitch({connection,Connection,report,save}) {
+  const initialConnection=connection;
   const e=process.env;
   assert.deepEqual([e.GITHUB_ACTIONS,e.GITHUB_EVENT_NAME,e.GITHUB_REPOSITORY,e.GITHUB_REF,e.S5_INTEGRATED,e.LOAD_CELL,e.LOAD_DB],
     ['true','push','Yu-HsH/wiki','refs/heads/investigate/s5-db78-load-20261211','1','F','78']);
@@ -39,6 +40,10 @@ export async function rouletteSwitch({connection,report,save}) {
     scriptHashes:scripts.map(hash),arms:[],restored:false};
   const ddl=sql=>connection.exec("BEGIN; SET LOCAL lock_timeout='2s'; SET LOCAL statement_timeout='10s';\n"+sql+'\n;\nCOMMIT;');
   async function restore() {
+    if(connection.closed){
+      assert.ok(Connection,'Need a new local observer after a failed psql statement');
+      connection=new Connection('roulette-proposal-recovery');
+    }
     await ddl(definitions.join(';\n')+`;\nDROP FUNCTION IF EXISTS ${helper};`);
     assert.deepEqual(await read(),original,'All function definitions and metadata must match the starting catalog');
   }
@@ -85,5 +90,8 @@ export async function rouletteSwitch({connection,report,save}) {
     report.switch.arms.push({arm,deterministic,fault,hashes:Object.fromEntries(Object.entries(current).filter(([oid,a])=>!original[oid]||a.body!==original[oid].body).map(([,a])=>[a.name,a.body]))});
     save();
   }
-  return {select,restore,close:async()=>{await restore();report.switch.restored=true;save();}};
+  return {select,restore,close:async()=>{
+    try{await restore();report.switch.restored=true;save();}
+    finally{if(connection!==initialConnection)await connection.close();}
+  }};
 }

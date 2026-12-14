@@ -23,6 +23,8 @@ jobs:
         # with [s5-roulette-light], [s5-rooms-http], [s5-room-reuse], [s5-rooms-six], [s5-first-success], [s5-room-ink], [s5-room-wait], [s5-path], [s5-rooms], [s5-pool], [s5-end-http] or [s5-deadline] in a matching isolated push.
         include: >-
           ${{ fromJSON(
+            contains(github.event.head_commit.message, '[s5-roulette-parity]') &&
+            '[{"cell":"RLP","db":78,"mode":"F","rouletteLight":"parity"}]' ||
             contains(github.event.head_commit.message, '[s5-roulette-memory]') &&
             '[{"cell":"RLM","db":78,"mode":"F","rouletteLight":"memory"}]' ||
             contains(github.event.head_commit.message, '[s5-roulette-light]') &&
