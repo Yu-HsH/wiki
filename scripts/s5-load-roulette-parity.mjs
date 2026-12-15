@@ -7,20 +7,22 @@ import {scenarios,scenarioSetup} from './s5-load-roulette-cases.mjs';
 
 const q=v=>"'"+String(v).replaceAll("'","''")+"'";
 const j=v=>q(JSON.stringify(v))+'::jsonb';
-const arms=['original','single','filter','combined'];
 
 export async function rouletteParity({f,snapshot,Connection,switcher,jsonAsync,report,save,callRpc,readStates,verifyInventory,actionArgs}){
   assert.equal(process.env.S5_ROULETTE_LIGHT,'parity');
+  const coreMode=process.env.S5_DISPATCH_CORE==='1';
+  const arms=coreMode?['single','combined','shared']:['original','single','filter','combined'];
   const folder='test-results/s5-load-roulette-parity';fs.mkdirSync(folder,{recursive:true});
   report.mode='DB78-roulette-semantic-parity';
   report.comparator=selfTestRouletteComparator();
-  report.design={players:8,arms,entrypoint:'ink_s5_apply_v1_grant with fixed authority time and parent receipt',
+  report.design={players:8,arms,entrypoint:coreMode?'Roulette inner grant handler plus direct manual and automatic dispatcher gates':'ink_s5_apply_v1_grant with fixed authority time and parent receipt',
     tableComparison:'All83table fingerprints, complete changed-table rows, sequence values and UUID reference bijection.',
     parityOnlyInstrumentation:'auto_execute virtual-grant/request initializers become deterministic from parent, ordinal, item, target. Original definitions restored before public replay tests and all performance measurements.',
     auditPolicy:'Only changed committed_at and signal changed_at may differ, after validation within each DB call time window.',
     fixedRules:'Same sorted item/target draws, effect times, state versions, rewards, queue positions, rejected responses and rollback state.'};
   report.limitations=['Controlled child IDs compare logic under identical child traces; public traffic keeps original entropy.',
-    'Direct fixed-time cases start at the existing inner grant handler. Public authorization/replay is separately exercised.',
+    coreMode?'Roulette cases start at the inner grant handler. Direct dispatcher comparisons use a rollback-scoped fixed clock; separate observed-lock checks and public replay use the real clock.':
+      'Direct fixed-time cases start at the existing inner grant handler. Public authorization/replay is separately exercised.',
     'Fault cases intentionally suppress candidates or throw an unexpected error to verify transaction boundaries; no fault is measured for performance.'];
   const data=report.rouletteParity={cases:[],publicReplay:[]};
   const parents=await jsonAsync(`WITH p AS MATERIALIZED(SELECT i,md5('s5-parity-parent/'||i)::uuid id FROM generate_series(1,400)i),
@@ -111,7 +113,7 @@ export async function rouletteParity({f,snapshot,Connection,switcher,jsonAsync,r
         const after=await captureRouletteSnapshot({connection:c,response:{result:outcome.result,error:outcome.error},baseline:before});
         const window={start:outcome.start,end:outcome.end};
         let comparison;
-        if(arm==='original'){baseAfter=after;baseWindow=window;}
+        if(arm===arms[0]){baseAfter=after;baseWindow=window;}
         else{
           comparison=compareRouletteSnapshots({before,baseline:baseAfter,candidate:after,fixedUuids:[test.parent.id],
             auditWindows:{baseline:baseWindow,candidate:window}});
@@ -136,7 +138,7 @@ export async function rouletteParity({f,snapshot,Connection,switcher,jsonAsync,r
         row.arms.at(-1).deferredConstraintsChecked=true;save();
         await c.exec('ROLLBACK;');
       }
-      console.log('roulette-parity',index,test.name,'four_arms_passed');
+      console.log('roulette-parity',index,test.name,arms.length+'_arms_passed');
     }catch(error){
       primaryError=error;row.error={message:String(error?.message??error),sqlError:c.sqlError,sqlDiagnostic:c.stderr?.slice(-3000)};save();throw error;
     }finally{
@@ -147,7 +149,7 @@ export async function rouletteParity({f,snapshot,Connection,switcher,jsonAsync,r
   }
   // Real public authority, entropy, client ownership and replay. No probe substitutions.
   data.publicReplayCoverage=[];
-  for(const arm of ['original','single','filter','combined']){
+  for(const arm of arms){
     await switcher.select(arm);
     const covered=new Set();
     for(let attempt=0;attempt<32&&covered.size<3;attempt++){
@@ -179,9 +181,13 @@ export async function rouletteParity({f,snapshot,Connection,switcher,jsonAsync,r
     data.publicReplayCoverage.push({arm,outcomes:[...covered].sort(),attempts:data.publicReplay.filter(x=>x.arm===arm).length});
   }
   await snapshot.restore();
-  data.coverage={cases:cases.length,executions:cases.length*4,comparisons:cases.length*3,
+  data.coverage={cases:cases.length,executions:cases.length*arms.length,comparisons:cases.length*(arms.length-1),baselineArm:arms[0],
     effects:[...new Set(data.cases.flatMap(c=>c.arms[0].outcome.result?.automaticChildren?.map(x=>x.itemId)??[]))].sort(),
     candidateScenarios:cases.filter(c=>c.checkCandidates).length,publicReplay:data.publicReplay.length,
     publicReplayStrata:data.publicReplayCoverage.length*3};
   save();
+  if(coreMode){
+    const {dispatchParity}=await import('./s5-load-dispatch-parity.mjs');
+    await dispatchParity({f,snapshot,Connection,switcher,jsonAsync,report,save,arms});
+  }
 }
