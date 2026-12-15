@@ -25,7 +25,7 @@ export async function rouletteRooms({fixtures,report,save,until,callRpc,jsonAsyn
     e.S5_INTEGRATED,e.LOAD_CELL,e.LOAD_DB,e.S5_TOPOLOGY,e.S5_WAIT_ROOMS],
     ['true','push','Yu-HsH/wiki','refs/heads/investigate/s5-db78-load-20261211','1','C','78','4x2','1']);
   assert.deepEqual(process.argv.slice(2),['--local-only','--load=C','--db=78']);
-  assert.ok(['original','single','combined'].includes(e.S5_ROULETTE_ROOMS));
+  assert.ok((e.S5_DISPATCH_CORE==='1'?['single','combined','shared']:['original','single','combined']).includes(e.S5_ROULETTE_ROOMS));
   assert.ok(['4','6'].includes(e.S5_REST_POOL));
   assert.ok(!e.S5_PAIRED_INK&&!e.S5_ROOM_REUSE&&!e.S5_ROOMS_HTTP);
   assert.equal(report.sourceCommit,e.GITHUB_SHA);
@@ -65,9 +65,12 @@ export async function rouletteRooms({fixtures,report,save,until,callRpc,jsonAsyn
     'once',EXISTS(SELECT FROM pg_proc WHERE oid='ink_product_engine.ink_s5_apply_v1_grant(ink_product_engine.ink_members_v1,text,jsonb,timestamptz,uuid)'::regprocedure
       AND position('s5_ci_roulette_apply_once_v1' in prosrc)>0),
     'filtered',EXISTS(SELECT FROM pg_proc WHERE oid='ink_product_engine.ink_s5_phase1_auto_candidates_v1(ink_product_engine.ink_members_v1,uuid,integer,text[],timestamptz)'::regprocedure
-      AND position('s5_ci_can_filter' in prosrc)>0));`);
+      AND position('s5_ci_can_filter' in prosrc)>0),
+    'shared',EXISTS(SELECT FROM pg_proc WHERE oid='ink_product_engine.ink_s4_dispatch_v1_grant(uuid,uuid,jsonb,text,uuid,text,jsonb)'::regprocedure
+      AND position('s5_ci_dispatch_core_v1' in prosrc)>0));`);
   assert.equal(selection.once,e.S5_ROULETTE_ROOMS!=='original');
   assert.equal(selection.filtered,e.S5_ROULETTE_ROOMS==='combined');out.selection=selection;
+  assert.equal(selection.shared,e.S5_ROULETTE_ROOMS==='shared');
 
   async function frames(label){
     const replies=await Promise.all(roster.map(({f,i})=>callRpc(f.users[i].client,'get_group_items_product_state_v1',args(f))));
