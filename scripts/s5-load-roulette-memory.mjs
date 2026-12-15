@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {randomUUID} from 'node:crypto';
 import {openBackendReader} from './s5-load-backends.mjs';
 import {sample,delta} from './s5-load-path-memory.mjs';
 
@@ -7,10 +8,47 @@ const j=v=>q(JSON.stringify(v))+'::jsonb';
 const statsSql=`SELECT coalesce(jsonb_object_agg(funcname,calls),'{}'::jsonb)
   FROM pg_catalog.pg_stat_xact_user_functions WHERE schemaname='ink_product_engine'
   AND funcname IN ('ink_s5_phase1_auto_execute_v1','ink_s5_phase1_auto_candidates_v1',
-    'ink_s5_phase1_roulette_v1','s5_ci_roulette_apply_once_v1');`;
+    'ink_s5_phase1_roulette_v1','s5_ci_roulette_apply_once_v1',
+    'ink_s4_dispatch_v1_grant','ink_s5_phase1_auto_dispatch_v1','s5_ci_dispatch_core_v1');`;
 
-export async function rouletteMemory({f,snapshot,Connection,container,command,readStates,verifyInventory,jsonAsync,switcher,report,save}){
+// Only whitelisted function signatures, never SQL text from CachedPlanSource identifiers.
+const functionContextSql=`SELECT coalesce(jsonb_agg(jsonb_build_object('ident',ident,'used',used_bytes,
+  'reserved',total_bytes) ORDER BY ident),'[]'::jsonb) FROM pg_catalog.pg_backend_memory_contexts
+  WHERE name='PL/pgSQL function' AND (position('ink_s4_dispatch_v1_grant(' in coalesce(ident,''))>0
+    OR position('ink_s5_phase1_auto_dispatch_v1(' in coalesce(ident,''))>0
+    OR position('s5_ci_dispatch_core_v1(' in coalesce(ident,''))>0
+    OR position('s5_ci_roulette_apply_once_v1(' in coalesce(ident,''))>0);`;
+
+async function manualPath(c,f,frames,path,requests){
+  const action=requests(f,frames,path)[path==='ink'?1:0],request=randomUUID();
+  assert.equal(action.operation,{moves:'normal_link',ink:'attack'}[path]);
+  const actor=f.users[action.actor].id;
+  const rpc=`public.act_group_items_product_v1(${q(f.room)}::uuid,${q(f.session)}::uuid,${j(f.binding)},
+    ${q(request)}::uuid,${q(action.operation)}::text,${j(action.payload)})`;
+  const sql=`BEGIN; SET LOCAL track_functions='none'; SET LOCAL ROLE authenticated;
+    SET LOCAL request.jwt.claims=${q(JSON.stringify({sub:actor,role:'authenticated'}))};
+    SET LOCAL request.jwt.claim.sub=${q(actor)};
+    WITH start AS MATERIALIZED(SELECT clock_timestamp() at),
+    action AS MATERIALIZED(SELECT ${rpc} response FROM start),
+    done AS MATERIALIZED(SELECT clock_timestamp() at FROM action)
+    SELECT jsonb_build_object('response',response,'ms',extract(epoch FROM done.at-start.at)*1000)
+    FROM start CROSS JOIN action CROSS JOIN done; COMMIT;`;
+  const result=JSON.parse(await c.exec(sql)),{scope,body}=result.response;
+  assert.equal(scope.actorId,actor);assert.equal(scope.sessionId,f.session);
+  assert.equal(body.requestId,request);assert.equal(body.operation,action.operation);assert.equal(body.ok,true);
+  if(path==='moves'){
+    assert.equal(body.code,'MOVED');assert.equal(String(body.pageId),action.payload.targetPageId);
+  }else{
+    assert.equal(body.code,'ATTACK_ACCEPTED');
+    assert.deepEqual(body.children.map(x=>x.targetParticipantId).sort(),[...action.payload.targetParticipantIds].sort());
+  }
+  return {request,path,...result};
+}
+
+export async function rouletteMemory({f,snapshot,Connection,container,command,readStates,verifyInventory,jsonAsync,requests,switcher,report,save}){
   assert.equal(process.env.S5_ROULETTE_LIGHT,'memory');
+  const core=process.env.S5_DISPATCH_CORE==='1';
+  const options=core?['single','combined','shared']:['original','single','filter','combined'];
   const counters=await openBackendReader(container,command);
   const parents=await jsonAsync(`WITH p AS MATERIALIZED(SELECT i,md5('s5-memory/'||i)::uuid id FROM generate_series(1,300)i),
     d AS(SELECT *,ink_product_engine.ink_s5_draw_v1(${q(f.session)}::uuid,id,'roulette:outcome',10000)<5000 success,
@@ -18,21 +56,26 @@ export async function rouletteMemory({f,snapshot,Connection,container,command,re
     SELECT jsonb_agg(to_jsonb(x) ORDER BY i) FROM (SELECT *,row_number()OVER(PARTITION BY success,effects ORDER BY i) rn FROM d)x WHERE rn<=8;`);
   const wins=parents.filter(x=>x.success),losses=parents.filter(x=>!x.success);
   assert.equal(wins.length,16);assert.equal(losses.length,16);
-  const chosen=[...wins.slice(0,12),...losses.slice(0,4)].sort((a,b)=>a.i-b.i);
-  report.mode='DB78-roulette-retained-memory';
-  report.design={players:8,arms:['original','single','filter','combined'],freshBackendsPerArm:3,
-    callsPerBackend:chosen.length+1,matchedParentReceipts:true,deterministicChildIds:false,
+  const chosen=[...(core?[...wins.filter(x=>x.effects===1).slice(0,6),...wins.filter(x=>x.effects===2).slice(0,6)]:wins.slice(0,12)),...losses.slice(0,4)].sort((a,b)=>a.i-b.i);
+  assert.equal(chosen.length,16);
+  report.mode=core?'DB78-dispatch-core-retained-memory':'DB78-roulette-retained-memory';
+  report.design={players:8,arms:options,freshBackendsPerArm:3,
+    callsPerBackend:chosen.length+1+(core?12:0),matchedParentReceipts:true,deterministicChildIds:false,
     firstCall:'Tracked function call on each fresh socket; subsequent calls untracked. No parity instrumentation.',
-    timing:'Database clock around apply_match_command_v1 on authenticated owner socket. Post-COMMIT memory sampling.',
+    timing:'Roulette: DB clock around apply_match_command_v1 on owner socket with authenticated claims. Manual paths: DB clock around public.act_group_items_product_v1 on authenticated socket. Separate timing populations; post-COMMIT memory sampling.',
     warmup:'Public authenticated room and state, twice each on every fresh socket.',
+    manualPaths:core?'After17roulette COMMITs,6normal_link then6enhanced ink public RPCs on SAME PID. Snapshot restored percall. Not all item paths.':null,
+    order:core?'Three Latin rotations of single/combined/shared; every arm appears in every position once.':'Forward/reverse/forward',
     fixture:'Full83-table snapshot restored and8HTTP states checked before each call. Not cumulative gameplay.'};
   report.limitations=['Socket timings omit REST, network and browser; not production latency.',
     'Parent RNG is matched, but child UUID-dependent random navigation remains original. All effects and destinations are retained.',
     'Context/anonymous RSS deltas measure retained allocation, not peak or leak. Observer allocation is common to all arms.',
-    'Cold call uses track_functions=all; warm calls use none. These timing populations are kept separate.'];
+    'Cold call uses track_functions=all; warm calls use none. These timing populations are kept separate.',
+    ...(core?['After-manual memory covers navigation and enhanced ink, not every manual item or natural long-match evolution.',
+      'Whitelisted PL/pgSQL context identifiers identify compiled function bodies only; SPI/CachedPlan allocations cannot be fully attributed to a caller by this view.']:[])];
   const results=report.rouletteMemory={sessions:[],parents:chosen};
   for(let block=0;block<3;block++){
-    const arms=block%2?['combined','filter','single','original']:['original','single','filter','combined'];
+    const arms=core?[...options.slice(block),...options.slice(0,block)]:(block%2?['combined','filter','single','original']:['original','single','filter','combined']);
     for(const arm of arms){
       await switcher.select(arm);
       await snapshot.restore();
@@ -43,7 +86,9 @@ export async function rouletteMemory({f,snapshot,Connection,container,command,re
         for(let i=0;i<2;i++)await c.exec(`BEGIN; ${auth}
           SELECT public.get_group_items_product_room_v1(${q(f.room)}::uuid,${j(f.binding)})->>'phase';
           SELECT public.get_group_items_product_state_v1(${q(f.room)}::uuid,${q(f.session)}::uuid,${j(f.binding)})->'body'->>'code'; COMMIT;`);
+        if(core)await c.exec(functionContextSql);
         const warm=await sample(c,counters),baseline=await sample(c,counters,warm);
+        if(core)baseline.functionContexts=JSON.parse(await c.exec(functionContextSql));
         assert.ok(!results.sessions.some(s=>s.baseline.pid===baseline.pid));
         const row={block,arm,baseline,points:[]};results.sessions.push(row);let prev=baseline;
         const first=wins.filter(x=>x.effects===(block%2?1:2))[block];assert.ok(first);
@@ -74,11 +119,30 @@ export async function rouletteMemory({f,snapshot,Connection,container,command,re
           row.points.push(point);prev=after;save();
         }
         row.retained=delta(prev,baseline);
+        if(core){
+          row.afterRoulette={...prev,functionContexts:JSON.parse(await c.exec(functionContextSql))};
+          row.manualBlocks=[];
+          for(const path of ['moves','ink']){
+            const start=prev,block={path,points:[]};row.manualBlocks.push(block);
+            for(let i=0;i<6;i++){
+              const restored=await snapshot.restore();
+              const frames=await readStates(f,'dispatch-manual-'+restored.index);verifyInventory(f,frames);
+              const response=await manualPath(c,f,frames,path,requests);
+              const point=await sample(c,counters,prev);
+              block.points.push({restoreIndex:restored.index,...response,...point,delta:delta(point,prev)});
+              prev=point;save();
+            }
+            block.delta=delta(prev,start);block.functionContexts=JSON.parse(await c.exec(functionContextSql));
+          }
+          row.afterManual={...prev,functionContexts:JSON.parse(await c.exec(functionContextSql))};
+          row.totalRetained=delta(prev,baseline);
+          assert.ok(row.afterManual.functionContexts.some(x=>x.ident.includes(arm==='shared'?'s5_ci_dispatch_core_v1(':'ink_s4_dispatch_v1_grant(')));
+        }
         console.log('roulette-memory',arm,block,'rss_anon_kib',row.retained.anonKiB);
       }finally{await c.close();}
     }
   }
   await snapshot.restore();
-  assert.equal(results.sessions.length,12);
+  assert.equal(results.sessions.length,options.length*3);
   save();
 }

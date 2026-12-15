@@ -9,8 +9,11 @@ const refs = [
   'ink_product_engine.ink_s5_apply_v1_grant(ink_product_engine.ink_members_v1,text,jsonb,timestamptz,uuid)',
   'ink_product_engine.ink_s5_phase1_auto_candidates_v1(ink_product_engine.ink_members_v1,uuid,integer,text[],timestamptz)',
   'ink_product_engine.ink_s5_phase1_auto_execute_v1(ink_product_engine.ink_members_v1,text,uuid,uuid,integer,timestamptz)',
+  'ink_product_engine.ink_s4_dispatch_v1_grant(uuid,uuid,jsonb,text,uuid,text,jsonb)',
+  'ink_product_engine.ink_s5_phase1_auto_dispatch_v1(timestamptz,uuid,uuid,jsonb,text,uuid,text,jsonb)',
 ];
 const helper = 'ink_product_engine.s5_ci_roulette_apply_once_v1(uuid,ink_product_engine.ink_members_v1,jsonb,timestamptz,uuid,text)';
+const coreHelper = 'ink_product_engine.s5_ci_dispatch_core_v1(boolean,timestamptz,uuid,uuid,jsonb,text,uuid,text,jsonb)';
 const catalogSql = `SELECT jsonb_object_agg(p.oid::text,jsonb_build_object('name',p.proname,
   'meta',md5((to_jsonb(p)-'prosrc')::text),'body',encode(sha256(convert_to(pg_get_functiondef(p.oid),'UTF8')),'hex'),
   'owner',pg_get_userbyid(p.proowner),'acl',p.proacl::text,'definer',p.prosecdef,
@@ -22,10 +25,12 @@ export async function rouletteSwitch({connection,Connection,report,save}) {
   const initialConnection=connection;
   const e=process.env;
   const rooms=!!e.S5_ROULETTE_ROOMS;
+  const core=e.S5_DISPATCH_CORE==='1';
+  assert.ok(!e.S5_DISPATCH_CORE||core);
   assert.deepEqual([e.GITHUB_ACTIONS,e.GITHUB_EVENT_NAME,e.GITHUB_REPOSITORY,e.GITHUB_REF,e.S5_INTEGRATED,e.LOAD_CELL,e.LOAD_DB],
     ['true','push','Yu-HsH/wiki','refs/heads/investigate/s5-db78-load-20261211','1',rooms?'C':'F','78']);
   if(rooms){
-    assert.ok(['original','single','combined'].includes(e.S5_ROULETTE_ROOMS));
+    assert.ok((core?['single','combined','shared']:['original','single','combined']).includes(e.S5_ROULETTE_ROOMS));
     assert.equal(e.S5_TOPOLOGY,'4x2');assert.equal(e.S5_WAIT_ROOMS,'1');
     assert.ok(['4','6'].includes(e.S5_REST_POOL));assert.ok(!e.S5_ROULETTE_LIGHT);
   }else{
@@ -44,10 +49,11 @@ export async function rouletteSwitch({connection,Connection,report,save}) {
     assert.equal(await connection.exec("SELECT p.prorettype='jsonb'::regtype AND p.pronargs=0 AND p.provolatile='s' AND NOT p.prosecdef FROM pg_proc p WHERE p.oid='public.s5_ci_runtime_settings_v1()'::regprocedure;"),'t');
   }
   assert.equal(await connection.exec(`SELECT to_regprocedure(${q(helper)}) IS NULL;`),'t');
+  assert.equal(await connection.exec(`SELECT to_regprocedure(${q(coreHelper)}) IS NULL;`),'t');
   const definitions=[];
   // One psql stream cannot execute concurrently.
   for(let i=0;i<refs.length;i++) definitions[i]=JSON.parse(await connection.exec(`SELECT to_jsonb(pg_get_functiondef(${q(refs[i])}::regprocedure));`));
-  const scripts=['01-single-pass','02-filter'].map(name=>fs.readFileSync('server-proposals/s5-roulette-light-20261215/'+name+'.sql','utf8'));
+  const scripts=['01-single-pass','02-filter',...(core?['03-shared-dispatch']:[])].map(name=>fs.readFileSync('server-proposals/s5-roulette-light-20261215/'+name+'.sql','utf8'));
   report.switch={originalCount:Object.keys(original).length,sourceHashes:Object.fromEntries(refs.map((r,i)=>[r,hash(definitions[i])])),
     scriptHashes:scripts.map(hash),arms:[],restored:false};
   const ddl=sql=>connection.exec("BEGIN; SET LOCAL lock_timeout='2s'; SET LOCAL statement_timeout='10s';\n"+sql+'\n;\nCOMMIT;');
@@ -56,23 +62,24 @@ export async function rouletteSwitch({connection,Connection,report,save}) {
       assert.ok(Connection,'Need a new local observer after a failed psql statement');
       connection=new Connection('roulette-proposal-recovery');
     }
-    await ddl(definitions.join(';\n')+`;\nDROP FUNCTION IF EXISTS ${helper};`);
+    await ddl(definitions.join(';\n')+`;\nDROP FUNCTION IF EXISTS ${helper};\nDROP FUNCTION IF EXISTS ${coreHelper};`);
     assert.deepEqual(await read(),original,'All function definitions and metadata must match the starting catalog');
   }
   async function select(arm,{deterministic=false,fault=null}={}) {
-    assert.ok(['original','single','filter','combined'].includes(arm));
+    assert.ok(['original','single','filter','combined',...(core?['shared']:[])].includes(arm));
     await restore();
-    if(arm==='single'||arm==='combined')await ddl(scripts[0]);
+    if(['single','combined','shared'].includes(arm))await ddl(scripts[0]);
     if(arm==='filter'||arm==='combined')await ddl(scripts[1]);
+    if(arm==='shared')await ddl(scripts[2]);
     const beforeProbe=await read();
     for(const [oid,b] of Object.entries(original)){
       const a=beforeProbe[oid];assert.ok(a);
       assert.deepEqual({...a,body:b.body},b,'Function metadata is immutable');
-      if(a.body!==b.body)assert.ok(['ink_s5_apply_v1_grant','ink_s5_phase1_auto_candidates_v1'].includes(b.name));
+      if(a.body!==b.body)assert.ok(['ink_s5_apply_v1_grant','ink_s5_phase1_auto_candidates_v1',...(arm==='shared'?['ink_s4_dispatch_v1_grant','ink_s5_phase1_auto_dispatch_v1']:[])].includes(b.name));
     }
     const extras=Object.keys(beforeProbe).filter(k=>!original[k]).map(k=>beforeProbe[k]);
-    assert.equal(extras.length,Number(['single','combined'].includes(arm)));
-    for(const x of extras)assert.ok(x.name==='s5_ci_roulette_apply_once_v1' && x.owner==='ink_product_owner' && !x.definer && !x.client && x.acl==='{ink_product_owner=X/ink_product_owner}');
+    assert.equal(extras.length,Number(['single','combined','shared'].includes(arm))+Number(arm==='shared'));
+    for(const x of extras)assert.ok(['s5_ci_roulette_apply_once_v1',...(arm==='shared'?['s5_ci_dispatch_core_v1']:[])].includes(x.name) && x.owner==='ink_product_owner' && !x.definer && !x.client && x.acl==='{ink_product_owner=X/ink_product_owner}');
     if(deterministic){
       assert.equal(e.S5_ROULETTE_LIGHT,'parity');
       let auto=definitions[2];

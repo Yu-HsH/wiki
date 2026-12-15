@@ -11,7 +11,7 @@ export async function measureRoulette(context){
   try{
     switcher=await rouletteSwitch({connection,Connection,report,save});
     // Compile, verify privileges and restore every proposal before measuring.
-    for(const arm of ['original','single','filter','combined'])await switcher.select(arm);
+    for(const arm of (process.env.S5_DISPATCH_CORE==='1'?['single','combined','shared']:['original','single','filter','combined']))await switcher.select(arm);
     await switcher.restore();
     if(process.env.S5_ROULETTE_LIGHT==='memory'){
       const {rouletteMemory}=await import('./s5-load-roulette-memory.mjs');
