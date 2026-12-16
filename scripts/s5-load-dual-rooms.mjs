@@ -46,11 +46,20 @@ export async function dualRooms({fixtures,report,callRpc,admin,until,q,sqlAsync,
   assert.equal(container,'supabase_db_wiki-packet13-r2-clean158');
   const seconds=Number(e.S5_DUAL_SECONDS||1200);assert.ok([60,1200].includes(seconds));
   const smoke=seconds===60,players=Number(e.S5_TOPOLOGY[0]),rooms=Number(e.S5_TOPOLOGY[2]);
+  const controlledMode=e.S5_DUAL_CONTROLLED==='1';
+  assert.ok(!e.S5_DUAL_CONTROLLED||controlledMode);
+  if(controlledMode){
+    assert.equal(e.S5_TOPOLOGY,'8x2');assert.equal(e.S5_DUAL_ARM,'readonly_sql');
+    assert.equal(report.releasePackage?.state,'installed');
+    assert.equal(report.releasePackage.metadataVerified,true);
+    assert.equal(report.releasePackage.verifiedFunctionCount,16);
+  }
+  const expectedHistoryCount=report.releasePackage?.migrationCount??78;
   assert.equal(fixtures.length,rooms);assert.ok(fixtures.every(f=>f.users.length===players));
   assert.equal(new Set(fixtures.flatMap(f=>f.users.map(u=>u.id))).size,16);
   assert.equal(await jsonAsync(`SELECT to_jsonb(inet_server_addr() IS NULL AND current_database()='postgres'
     AND current_setting('app.s5_latency_profile')='local-only' AND current_setting('server_version')='17.6'
-    AND (SELECT count(*) FROM supabase_migrations.schema_migrations)=78
+    AND (SELECT count(*) FROM supabase_migrations.schema_migrations)=${expectedHistoryCount}
     AND (SELECT count(*) FROM ink_product.rooms)=${rooms}
     AND (SELECT count(*) FROM ink_product.rooms WHERE id IN (${fixtures.map(f=>q(f.room)).join(',')})
       AND phase='waiting' AND ink_product.is_next_v1(id))=${rooms});`),true);
@@ -79,7 +88,7 @@ export async function dualRooms({fixtures,report,callRpc,admin,until,q,sqlAsync,
     'Unexpected STATE reader failures retain bounded recent response evidence, not an assertion that a particular saved envelope caused the error. Capture omissions remain counted and the original failure still blocks selection.',
     smoke?'60-second smoke only: does not cross the prior 19.5-minute failure horizon or natural terminal settlement.':'The active schedule ends at the natural 20-minute server deadline; terminal reads and a fixed idle tail are retained separately.'
   ];
-  let phase='setup',stopped=false,quiescing=false,collectorsStopped=false,maintenance,observer;
+  let phase='setup',stopped=false,quiescing=false,collectorsStopped=false,maintenance,observer,controlled,controlledTask;
   const actors=[],tasks=new Set(),collectorTasks=[];
   const loopLag=monitorEventLoopDelay({resolution:20});loopLag.enable();
   const track=promise=>{tasks.add(promise);promise.finally(()=>tasks.delete(promise)).catch(()=>{});return promise;};
@@ -282,6 +291,7 @@ export async function dualRooms({fixtures,report,callRpc,admin,until,q,sqlAsync,
     const started=performance.now(),atMs=Date.now(),before=a.session.snapshot();
     const row={group:a.f.group,actor:a.i,phase,operation,atMs,scheduledAtMs:offer.scheduledAtMs??atMs,
       scheduleLagMs:atMs-(offer.scheduledAtMs??atMs),itemId:offer.itemId??null,tier:offer.tier??null};
+    if(offer.controlled)row.controlled={...offer.controlled};
     out.commands.push(row);a.commandRows.set(operation,row);
     try{
       const receipt=await a.session.dispatch(operation,input);row.actionMs=performance.now()-started;
@@ -473,6 +483,8 @@ export async function dualRooms({fixtures,report,callRpc,admin,until,q,sqlAsync,
       OR p.proname IN('get_group_items_product_state_v1','get_group_items_product_room_v1','act_group_items_product_v1',
         'read_match_state_v1_grant','ink_s5_apply_v1_grant','ink_s4_dispatch_v1_grant','ink_s5_phase1_auto_candidates_v1','ink_s5_phase1_auto_execute_v1'));`);
     out.runtime.driverSha256=createHash('sha256').update(fs.readFileSync(new URL(import.meta.url))).digest('hex');
+    if(controlledMode)out.runtime.controlledDriverSha256=createHash('sha256')
+      .update(fs.readFileSync(new URL('./s5-load-controlled-mix.mjs',import.meta.url))).digest('hex');
     out.runtime.readerHashes=Object.fromEntries(['../services/itemRaceRecovery.js','../components/group-items-jungle/authoritySession.js',
       '../components/group-items-jungle/s5UiContract.js','../components/group-items-jungle/productContract.js'].map(p=>[p,
       createHash('sha256').update(fs.readFileSync(new URL(p,import.meta.url))).digest('hex')]));
@@ -531,7 +543,8 @@ export async function dualRooms({fixtures,report,callRpc,admin,until,q,sqlAsync,
     actors.forEach(initializeActor);
     await until(()=>actors.every(a=>a.connected&&a.kionConnected&&a.session.snapshot()&&!a.session.snapshot().terminal),'all real signal/Kion subscriptions and authority frames',30000);
     await Promise.all(actors.map(a=>document(a,a.session.snapshot())));
-    out.maintenance={};maintenance=await prepareMixedMaintenance({fixture:fixtures[0],fixtures,dbLevel:78,sqlAsync,report:out.maintenance,save});
+    out.maintenance={};maintenance=await prepareMixedMaintenance({fixture:fixtures[0],fixtures,dbLevel:78,sqlAsync,report:out.maintenance,save,
+      releasePackage:report.releasePackage??null});
     await maintenance.start();
   }
   function summarize(){
@@ -589,22 +602,47 @@ export async function dualRooms({fixtures,report,callRpc,admin,until,q,sqlAsync,
     out.selectionEligible=!smoke&&!out.errors.length&&!out.collectorErrors.length&&!out.coverageGaps.length;
     out.status=out.errors.length?'completed_with_errors':out.collectorErrors.length?'completed_with_measurement_errors':
       smoke?'smoke_completed':out.coverageGaps.length?'completed_with_coverage_gaps':'completed';
+    if(controlledMode){
+      out.selectionScope='fixed-normal-ink-parry-correction-only';out.naturalSelectionEligible=false;
+      out.controlledSelectionEligible=out.selectionEligible&&controlled?.evidence.qualified===true;
+      out.selectionEligible=out.controlledSelectionEligible;
+      if(!out.errors.length&&!out.collectorErrors.length&&!out.coverageGaps.length)
+        out.status=smoke?'controlled_smoke_completed':out.controlledSelectionEligible?'controlled_completed':'controlled_not_qualified';
+    }
   }
   try{
     await setup();phase='active';out.status='running';out.epochMs=Date.now();
     out.endAtMs=smoke?out.epochMs+60000:Math.max(...fixtures.map(f=>f.endAtMs));
     out.startOffsets=fixtures.map(f=>({group:f.group,ms:out.epochMs-f.startAtMs}));
     assert.ok(smoke||out.startOffsets.every(x=>x.ms<90000),'preparation leaves at least 18.5 minutes of full offered workload');
+    if(controlledMode){
+      const {prepareControlledMix}=await import('./s5-load-controlled-mix.mjs');
+      controlled=prepareControlledMix({fixtures,actors,out,report,Connection,q,perform,save});
+      report.mode='packaged-controlled-multiroom-http-realtime';
+      Object.assign(report.workload,{naturalItemsOnly:false,controlledScenario:controlled.plan.scenario,
+        controlledPlanSha256:controlled.plan.sha256,itemCatalog:['ink','parry','correction'],
+        itemAttemptIntervalMs:null,controlledSupplyIntervalMs:25000,
+        movesPerActor:controlled.plan.movesPerActor,selectionScope:controlled.plan.scope});
+      report.limitations=report.limitations.filter(x=>!x.startsWith('Natural grants, RNG, rules')&&!x.startsWith('Different jobs have independent natural')
+        &&!x.startsWith('Ordinary movement, item and Kion offers use one bounded'));
+      report.limitations.push(...controlled.evidence.limitations);
+      report.limitations.push('Fixed attack/defense scripts use the production item/reaction lanes while ordinary movement uses its distinct movement lane. Additional STATE refreshes around each controlled assignment are identical planned traffic in both conditions; this is not an exact human UI schedule.');
+      controlledTask=track(controlled.run().catch(error=>{fail('controlled-mix',error);return {failed:true};}));
+    }
     for(const a of actors){a.nextMove=out.epochMs+1000+a.i*Math.floor(8000/players);
-      a.nextItem=out.epochMs+4000+a.i*Math.floor(5000/players);a.nextKion=out.epochMs+10000+a.i*30000;}
+      a.nextItem=out.epochMs+4000+a.i*Math.floor(5000/players);a.nextKion=out.epochMs+10000+a.i*30000;a.controlledMoveOffers=0;}
     let lastSave=0,lastProgress=0;
     while(Date.now()<out.endAtMs){
       const now=Date.now();
+      if(controlled?.failed)throw controlled.failed;
       for(const a of actors){
         if(now>=a.f.endAtMs)continue;
-        background(a,reaction(a),'reaction');
-        for(const [field,period,kind,action]of [['nextMove',8000,'move',move],['nextItem',5000,'item',item],['nextKion',players*30000,'kion',sendKion]]){
+        if(!controlledMode)background(a,reaction(a),'reaction');
+        const schedule=[['nextMove',8000,'move',move],...(!controlledMode?[['nextItem',5000,'item',item]]:[]),['nextKion',players*30000,'kion',sendKion]];
+        for(const [field,period,kind,action]of schedule){
+          if(controlled&&kind==='move'&&a.controlledMoveOffers>=controlled.plan.movesPerActor)continue;
           if(now<a[field])continue;const scheduled=a[field];a[field]+=period;
+          if(controlled&&kind==='move')a.controlledMoveOffers++;
           const row=offer(a,kind,scheduled);
           if(a.pending){row.skipped='lane-busy';continue;}
           a.pending=true;
@@ -616,6 +654,8 @@ export async function dualRooms({fixtures,report,callRpc,admin,until,q,sqlAsync,
         http:out.http.length,commands:out.commands.length,errors:out.errors.length,memoryMiB:out.memory.at(-1)?.current/1048576}));lastProgress=now;}
       await sleep(80);
     }
+    if(controlledTask)await controlledTask;
+    if(controlled?.failed)throw controlled.failed;
     out.workloadEndedAtMs=Date.now();phase=smoke?'smoke-tail':'terminal';
     if(!smoke){
       await until(async()=>{await Promise.all(actors.map(a=>readRoom(a,'terminal')));return actors.every(a=>a.room.phase==='finished');},'all rooms naturally finish',25000);
@@ -635,6 +675,7 @@ export async function dualRooms({fixtures,report,callRpc,admin,until,q,sqlAsync,
   }catch(error){fail('driver',error);out.status='failed';throw error;}
   finally{
     quiescing=true;
+    controlled?.cancel();
     for(const a of actors){for(const id of [a.heartbeat,a.fallback])clearInterval(id);for(const id of [a.dueTimer,a.kionTimer])clearTimeout(id);}
     // Stop new invalidations, but retain received frames while already accepted
     // commands/readers complete. Otherwise a last Kion can look undelivered.
@@ -644,11 +685,16 @@ export async function dualRooms({fixtures,report,callRpc,admin,until,q,sqlAsync,
     await sleep(3000);
     stopped=true;for(const a of actors)a.abort?.abort();
     await Promise.allSettled([...tasks]);
+    if(controlled){
+      try{await controlled.finalize();}catch(error){fail('controlled-final-audit',error);}
+      finally{try{await controlled.close();}catch(error){fail('controlled-fixture-close',error);}}
+    }
     await Promise.allSettled(actors.flatMap(a=>[a.channel,a.kionChannel].filter(Boolean).map(c=>a.user.client.removeChannel(c))));
     if(maintenance)try{await maintenance.stop();}catch(error){fail('maintenance-cleanup',error);}
     phase='idle-tail';await sleep(smoke?3000:10000);
     collectorsStopped=true;await Promise.allSettled(collectorTasks);if(observer)await observer.close();loopLag.disable();
     out.endedAtMs=Date.now();summarize();save();
   }
-  return {status:out.status,failures:out.errors.length+out.collectorErrors.length,coverage:out.coverage,selectionEligible:out.selectionEligible};
+  return {status:out.status,failures:out.errors.length+out.collectorErrors.length,coverage:out.coverage,selectionEligible:out.selectionEligible,
+    ...(controlledMode?{qualificationScope:out.selectionScope,naturalSelectionEligible:false,controlledSelectionEligible:out.controlledSelectionEligible}:{})};
 }

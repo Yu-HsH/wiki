@@ -1,0 +1,3 @@
+# Preserve exact CRLF/LF function source bytes from PostgreSQL definitions.
+apply/*.sql -text
+rollback/*.sql -text

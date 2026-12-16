@@ -36,6 +36,13 @@ assert.ok(["--include-pgss-text=true", "--include-pgss-text=false"].includes(arg
 const dbLevel = cell ? Number(args[2].slice(-2)) : 77;
 const topology=process.env.S5_TOPOLOGY||'';
 const dualRoomsMode=process.env.S5_DUAL_ROOMS==='1';
+const releasePackageManifest=process.env.S5_RELEASE_PACKAGE_MANIFEST||'';
+if(releasePackageManifest){
+  assert.equal(releasePackageManifest,'server-proposals/s5-memory-latency-release-20261216/manifest.json');
+  assert.equal(process.env.S5_DUAL_CONTROLLED,'1');assert.ok(dualRoomsMode);
+  assert.equal(process.env.S5_DUAL_ARM,'readonly_sql');assert.equal(process.env.S5_FORCED_FRAME,'1');
+}
+assert.ok(!process.env.S5_DUAL_CONTROLLED||releasePackageManifest,'Controlled data requires the verified release package');
 assert.ok(!process.env.S5_DUAL_ROOMS||dualRoomsMode,'S5_DUAL_ROOMS must be 1 when present');
 if(dualRoomsMode){
   assert.deepEqual(args,['--local-only','--load=C','--db=78']);
@@ -138,6 +145,15 @@ const image = JSON.parse(docker(["image", "inspect", info.Image, "--format", "{{
 assert.ok(image.RepoDigests?.includes(info.Config.Image.slice(0, info.Config.Image.lastIndexOf(":")) + "@" + EXPECTED_IMAGE_ID));
 report.runtime = { image: info.Config.Image, digest: EXPECTED_IMAGE_ID, imageId: info.Image,
   cpuCount: os.cpus().length, hostMemoryBytes: os.totalmem(), platform: process.platform, node: process.version };
+let assertInstalledReleasePackage,releaseManifest;
+if(releasePackageManifest){
+  const packageTools=await import('./s5-release-package.mjs');
+  ({assertInstalledReleasePackage}=packageTools);releaseManifest=packageTools.loadReleasePackage().manifest;
+  report.releasePackage=assertInstalledReleasePackage(container);
+  assert.equal(report.releasePackage.state,'installed');assert.equal(report.releasePackage.metadataVerified,true);
+  assert.equal(report.releasePackage.verifiedFunctionCount,16);
+  assert.equal(report.releasePackage.migrationCount,79);assert.equal(report.releasePackage.lastMigration,'20261216124839');
+}
 
 let databaseUser = "postgres";
 const psqlArgs = () => ["exec", "-i", "--user", "postgres", "--env",
@@ -155,8 +171,8 @@ sql(`DO $guard$ BEGIN
 END $guard$;`);
 assert.equal(sql("SELECT count(*) FROM ink_product.rooms;"), "0", "Fresh dedicated DB required");
 report.migrations = json("SELECT jsonb_agg(version ORDER BY version) FROM supabase_migrations.schema_migrations;");
-assert.equal(report.migrations.length, dbLevel);
-assert.equal(report.migrations.at(-1), dbLevel===77?"20261201094219":"20261210160548");
+assert.equal(report.migrations.length, report.releasePackage?.migrationCount??dbLevel);
+assert.equal(report.migrations.at(-1), report.releasePackage?.lastMigration??(dbLevel===77?"20261201094219":"20261210160548"));
 assert.equal(sql("SELECT to_regprocedure('ink_product.touch_match_presence_v1(uuid,uuid,bigint)') IS NOT NULL;"), "t");
 report.settings = json(`SELECT jsonb_object_agg(name,jsonb_build_object('setting',setting,'unit',unit,'source',source))
   FROM pg_settings WHERE name IN ('server_version','shared_buffers','effective_cache_size','work_mem','jit','max_connections',
@@ -479,14 +495,23 @@ async function verifyLostLinkClosure(f) {
   const unchangedSources={
     ...(dbLevel===77?{'ink_s5_lost_link_candidates_v1':'7d58a61ac6407e09b78ee7bb903cc8bb'}:{}),
     'ink_s5_lost_link_plan_v2':'08751a97c45e8e8a7f3b406cb5984a45',
-    'ink_s5_phase1_auto_candidates_v1':'90884c8fb42e2340697bfe47fe796e13',
+    ...(releaseManifest?{}:{'ink_s5_phase1_auto_candidates_v1':'90884c8fb42e2340697bfe47fe796e13'}),
     ...(integrated?{}:{'ink_s5_phase1_auto_execute_v1':'cb35b4951e0bdecec272f0d7eba8353a'}),
     'ink_s5_phase1_roulette_v1':'895d8bd9b322a0605541930402d6d1e2',
   };
   if(dbLevel===78) assert.equal(witness.sources.find(v=>v.name==='ink_product_engine.ink_s5_lost_link_candidates_v1')?.sha256,
     'c30ea545041f47125b68e4a29487d3172caaf8bd17ffd1b0165c95546f28c6d4');
-  if(integrated) assert.equal(witness.sources.find(v=>v.name==='ink_product_engine.ink_s5_phase1_auto_execute_v1')?.sha256,
+  if(integrated&&!releaseManifest) assert.equal(witness.sources.find(v=>v.name==='ink_product_engine.ink_s5_phase1_auto_execute_v1')?.sha256,
     'dc03ac0b778787b1784e812dc91eeb4ad24faece4547128e877f4acc7069f044');
+  if(releaseManifest){
+    for(const name of ['ink_s5_phase1_auto_candidates_v1','ink_s5_phase1_auto_execute_v1']){
+      const matches=releaseManifest.functions.filter(x=>x.signature.startsWith('ink_product_engine.'+name+'('));
+      assert.equal(matches.length,1,'Exact changed release function must exist in the verified manifest');
+      assert.equal(witness.sources.find(v=>v.name==='ink_product_engine.'+name)?.sha256,matches[0].after.sha256,
+        name+' installed package definition');
+    }
+    witness.releasePackageSha256=report.releasePackage.packageSha256;
+  }
   for(const [name,md5] of Object.entries(unchangedSources))
     assert.equal(witness.sources.find(value=>value.name==='ink_product_engine.'+name)?.md5,md5,name+' original definition');
   assert.ok(witness.sources.filter(value=>value.name.includes('ink_s5_lost_link_')).every(value=>value.volatility==='s'));
@@ -842,7 +867,28 @@ try {
   assert.equal(report.setupWitness.freeWiki,true);assert.equal(report.setupWitness.phase,'waiting');
   assert.equal(report.setupWitness.session,null);assert.equal(report.setupWitness.candidateDocuments,0);
   createHttpProbe();await settingsProbes(fixtureState,dualRoomsMode?'before-dual-install':'before-browser');
-  if(dualRoomsMode){
+  if(dualRoomsMode&&releasePackageManifest){
+    const {dualRooms}=await import('./s5-load-dual-rooms.mjs');
+    report.dualIntegration={arm:process.env.S5_DUAL_ARM,topology,pool:Number(process.env.S5_REST_POOL),
+      seconds:Number(process.env.S5_DUAL_SECONDS||1200),fixtures:fixtures.map(f=>({group:f.group,...f.evidence})),
+      selected:false,restored:false,externalPackageRestorationRequired:true,
+      installScope:'Forward package already installed by the workflow; no experiment switch or install in this driver.'};
+    const before=assertInstalledReleasePackage(container);
+    assert.deepEqual(before,report.releasePackage);report.dualIntegration.packageBefore=before;
+    report.dualIntegration.selected=true;save();
+    try{
+      const result=await dualRooms({fixtures,report,callRpc,admin,until,q,sqlAsync,jsonAsync,save,Connection,container,command});
+      report.dualIntegration.outcome={status:result.status,failures:result.failures,selectionEligible:result.selectionEligible,
+        qualificationScope:result.qualificationScope,naturalSelectionEligible:false,
+        controlledSelectionEligible:result.controlledSelectionEligible};
+      await settingsProbes(fixtureState,'after-observation');report.status=result.status;
+      if(result.failures||(report.dualIntegration.seconds===1200&&!result.controlledSelectionEligible))process.exitCode=1;
+    }finally{
+      const after=assertInstalledReleasePackage(container);
+      assert.deepEqual(after,before,'Controlled workload must retain exact package definitions, metadata and migration history');
+      report.dualIntegration.packageAfter=after;report.dualIntegration.packageUnchanged=true;save();
+    }
+  }else if(dualRoomsMode){
     const {rouletteSwitch}=await import('./s5-load-roulette-switch.mjs');
     const {dualRooms}=await import('./s5-load-dual-rooms.mjs');
     const connection=new Connection('dual-rooms-switch');let switcher,primary;

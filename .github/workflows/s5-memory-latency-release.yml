@@ -1,0 +1,167 @@
+name: S5 selected memory and latency package
+
+on:
+  push:
+    branches: [investigate/s5-db78-load-20261211]
+    paths:
+      - '.github/workflows/s5-memory-latency-release.yml'
+      - 'server-proposals/s5-memory-latency-release-20261216/**'
+      - 'scripts/s5-release-package*'
+      - 'scripts/s5-load-controlled-*.mjs'
+      - 'scripts/s5-load-dual-rooms.mjs'
+      - 'scripts/s5-mixed-profile-ci.mjs'
+      - 'scripts/s5-mixed-maintenance.mjs'
+      - 'scripts/verify-s5-duel-v4-browser-ci.mjs'
+      - 'scripts/verify-s5-sustained-play-check.mjs'
+      - 'docs/agent/S5-RELEASE-PACKAGE-2026-12-16.md'
+
+permissions:
+  contents: read
+
+jobs:
+  isolated:
+    if: contains(github.event.head_commit.message, '[s5-release-')
+    name: ${{ matrix.cell }} selected package
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        include: >-
+          ${{ fromJSON(
+            contains(github.event.head_commit.message, '[s5-release-long]') &&
+            '[{"cell":"P4L","mode":"controlled","pool":"4","seconds":"1200"},
+              {"cell":"P6L","mode":"controlled","pool":"6","seconds":"1200"},
+              {"cell":"B8L","mode":"sustained","pool":"6"}]' ||
+            contains(github.event.head_commit.message, '[s5-release-browser]') &&
+            '[{"cell":"BSF","mode":"browser","pool":"6"}]' ||
+            contains(github.event.head_commit.message, '[s5-release-package]') &&
+            '[{"cell":"PCK","mode":"package","pool":"6"}]' ||
+            '[{"cell":"PCK","mode":"package","pool":"6"},
+              {"cell":"BSF","mode":"browser","pool":"6"},
+              {"cell":"P4S","mode":"controlled","pool":"4","seconds":"60"},
+              {"cell":"P6S","mode":"controlled","pool":"6","seconds":"60"}]'
+          ) }}
+    env:
+      CI: 'true'
+      SUPABASE_TELEMETRY_DISABLED: '1'
+      S5_INTEGRATED: '1'
+      LOAD_DB: '78'
+      LOAD_CELL: ${{ (matrix.mode == 'browser' || matrix.mode == 'sustained') && 'J' || 'C' }}
+      S5_BUFFER_TRIAL: '224'
+      S5_REST_POOL: ${{ matrix.pool }}
+      S5_RELEASE_PACKAGE_MANIFEST: 'server-proposals/s5-memory-latency-release-20261216/manifest.json'
+      S5_PACKAGE_NEGATIVE_PROBES: ${{ matrix.mode == 'package' && '1' || '' }}
+      S5_VALIDATION_DB_VARIANT: 'memory-latency-release'
+      S5_DUAL_ROOMS: ${{ matrix.mode == 'controlled' && '1' || '' }}
+      S5_DUAL_CONTROLLED: ${{ matrix.mode == 'controlled' && '1' || '' }}
+      S5_DUAL_SECONDS: ${{ matrix.seconds || '' }}
+      S5_DUAL_ARM: ${{ matrix.mode == 'controlled' && 'readonly_sql' || '' }}
+      S5_TOPOLOGY: ${{ matrix.mode == 'controlled' && '8x2' || '' }}
+      S5_DISPATCH_CORE: ${{ matrix.mode == 'controlled' && '1' || '' }}
+      S5_ROULETTE_READONLY: ${{ matrix.mode == 'controlled' && '1' || '' }}
+      S5_SHARED_SQL: ${{ matrix.mode == 'controlled' && '1' || '' }}
+      S5_FORCED_FRAME: ${{ matrix.mode == 'controlled' && '1' || '' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Check source and choose the exact main browser frontend
+        shell: bash
+        run: |
+          set -euo pipefail
+          node scripts/s5-roulette-db78-rehearsal.mjs --check-only
+          for file in scripts/s5-release-package*.mjs scripts/s5-load-controlled-*.mjs scripts/s5-load-dual-rooms.mjs scripts/s5-mixed-profile-ci.mjs scripts/s5-mixed-maintenance.mjs scripts/verify-s5-duel-v4-browser-ci.mjs scripts/verify-s5-sustained-play-check.mjs; do node --check "$file"; done
+          test "$(git hash-object components/group-items-jungle/GroupItemsJungle.jsx)" = '89725060d76e9d2bb0d27add1343a5086bf6eba6'
+          if [[ "$LOAD_CELL" == J ]]; then
+            git apply scripts/s5-load-main.patch
+            test "$(git hash-object components/group-items-jungle/GroupItemsJungle.jsx)" = '55b5d6f6b6f9a19a1a29e44c65a2838d40332c3d'
+          fi
+      - name: Start a disposable local DB77 stack
+        shell: bash
+        run: |
+          set -euo pipefail
+          startup_log="$(mktemp)"
+          trap 'rm -f "$startup_log"' EXIT
+          if ! npx --no-install supabase start --yes --exclude vector 2>&1 | tee "$startup_log"; then
+            if rg -q 'failed to bind host port .*:5432[0-9]/tcp: address already in use|Bus error \(core dumped\)' "$startup_log"; then
+              echo '::warning::Disposable stack startup failed before any experiment; retrying startup once.'
+              npx --no-install supabase stop --no-backup
+              sleep 30
+              npx --no-install supabase start --yes --exclude vector
+            else
+              exit 1
+            fi
+          fi
+      - name: Establish the pinned DB78 baseline and resource limits
+        run: |
+          docker exec -i --user postgres supabase_db_wiki-packet13-r2-clean158 \
+            psql -Xw -U postgres -d postgres -v pr63_ci_database=postgres < scripts/open-pr63-ci-admission.psql
+          node scripts/s5-load-stack.mjs --local-only 78
+      - name: Apply the selected release migration with limited postgres privileges
+        id: package
+        run: node scripts/s5-release-package.mjs apply --local-only
+      - name: Verify the actual installed package
+        run: node scripts/s5-release-package.mjs verify --local-only
+      - name: Exercise current database regression suites against the package
+        if: matrix.mode == 'package'
+        run: |
+          mkdir -p test-results/s5-release-package
+          set -o pipefail
+          npx --no-install supabase test db --local 2>&1 | tee test-results/s5-release-package/pgtap.log
+      - name: Verify client tests and the main frontend build
+        if: matrix.mode == 'browser'
+        run: |
+          mkdir -p test-results/s5-release-package
+          set -o pipefail
+          npm test 2>&1 | tee test-results/s5-release-package/npm-test.log
+          npm run build 2>&1 | tee test-results/s5-release-package/build.log
+      - name: Install Chromium for actual browser gameplay
+        if: matrix.mode == 'browser' || matrix.mode == 'sustained'
+        run: npx --no-install playwright install --with-deps chromium
+      - name: Execute the selected workload once
+        shell: bash
+        env:
+          RELEASE_MODE: ${{ matrix.mode }}
+        run: |
+          set -euo pipefail
+          mkdir -p test-results/s5-release-package
+          case "$RELEASE_MODE" in
+            package) node scripts/s5-release-package.mjs verify --local-only ;;
+            browser) node scripts/verify-s5-duel-v4-browser-ci.mjs --release-package 2>&1 | tee test-results/s5-release-package/browser.log ;;
+            sustained) node scripts/verify-s5-duel-v4-browser-ci.mjs --release-package --sustained 8 2>&1 | tee test-results/s5-release-package/browser-sustained.log ;;
+            controlled) node scripts/s5-mixed-profile-ci.mjs --local-only --load=C --db=78 2>&1 | tee test-results/s5-release-package/controlled.log ;;
+            *) exit 1 ;;
+          esac
+      - name: Recalculate controlled work from the raw ledger
+        if: always() && matrix.mode == 'controlled' && steps.package.outcome == 'success'
+        run: |
+          node scripts/s5-load-controlled-audit.mjs test-results/s5-load-browser/report.json > test-results/s5-release-package/controlled-audit.json
+      - name: Verify installed definitions after the workload
+        if: always() && steps.package.outcome == 'success'
+        run: node scripts/s5-release-package.mjs verify --local-only
+      - name: Restore through a new reverse migration and verify exact catalog and privileges
+        if: always() && steps.package.outcome == 'success'
+        run: node scripts/s5-release-package.mjs restore --local-only
+      - name: Preserve results and failures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ matrix.cell }}
+          path: |
+            test-results/s5-release-package/**
+            test-results/s5-load-*/**
+            test-results/s5-v4-browser/**
+            test-results/s5-v4-sustained-8/**
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Remove the disposable local stack
+        if: always()
+        run: npx --no-install supabase stop --no-backup

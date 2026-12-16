@@ -1,0 +1,2251 @@
+{
+  "version": 1,
+  "projectRef": "ctdpyrmitljgrcgfvndn",
+  "sourceCommit": "51832f29c2c443380fc94a0b61048998d5123dfc",
+  "readOnlyCapturedDateKST": "2026-12-16",
+  "baselineHistoryVersions": [
+    "20260730170602",
+    "20260804004535",
+    "20260807003609",
+    "20260813072952",
+    "20260814090000",
+    "20260814091000",
+    "20260814092000",
+    "20260814093000",
+    "20260814094000",
+    "20260814103000",
+    "20260814113000",
+    "20260814123000",
+    "20260903090000",
+    "20260904090000",
+    "20260904100000",
+    "20260928090000",
+    "20260929090000",
+    "20260930090000",
+    "20260930100000",
+    "20261001090000",
+    "20261001100000",
+    "20261002090000",
+    "20261002100000",
+    "20261003090000",
+    "20261003100000",
+    "20261004090000",
+    "20261004100000",
+    "20261004110000",
+    "20261006000302",
+    "20261006000303",
+    "20261006002015",
+    "20261006003000",
+    "20261009030624",
+    "20261009032309",
+    "20261009033227",
+    "20261009051855",
+    "20261014052928",
+    "20261014073626",
+    "20261014103131",
+    "20261015061829",
+    "20261015062624",
+    "20261015233503",
+    "20261030032252",
+    "20261030034358",
+    "20261030044026",
+    "20261102080000",
+    "20261102081000",
+    "20261102082000",
+    "20261102090000",
+    "20261103090000",
+    "20261103100000",
+    "20261104090000",
+    "20261104100000",
+    "20261109022138",
+    "20261109031938",
+    "20261110011334",
+    "20261110033150",
+    "20261110080546",
+    "20261111010620",
+    "20261120024414",
+    "20261120104117",
+    "20261120113035",
+    "20261120113647",
+    "20261120114137",
+    "20261125133226",
+    "20261125133230",
+    "20261126002251",
+    "20261126043359",
+    "20261126142000",
+    "20261126142100",
+    "20261127013759",
+    "20261127014804",
+    "20261127093952",
+    "20261128055613",
+    "20261128075609",
+    "20261129150457",
+    "20261201094219",
+    "20261210160548"
+  ],
+  "baselineHistorySha256": "949489aefd53b986f83e0ad3196f10244f0a5295e1a886fa6de481842d0a0ac5",
+  "ownerMemberships": [
+    {
+      "set": false,
+      "role": "ink_product_owner",
+      "admin": true,
+      "member": "postgres",
+      "grantor": "supabase_admin",
+      "inherit": false
+    }
+  ],
+  "triggers": [
+    {
+      "name": "ink_s5_bind_pending_v2",
+      "table": "ink_grants_v1",
+      "schema": "ink_product_engine",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER ink_s5_bind_pending_v2 AFTER INSERT ON ink_product_engine.ink_grants_v1 FOR EACH ROW EXECUTE FUNCTION ink_product_engine.ink_s5_bind_pending_v2()"
+    },
+    {
+      "name": "ink_s5_close_modifier_units_v2",
+      "table": "ink_grants_v1",
+      "schema": "ink_product_engine",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER ink_s5_close_modifier_units_v2 AFTER UPDATE OF consumed_at ON ink_product_engine.ink_grants_v1 FOR EACH ROW WHEN (((old.consumed_at IS NULL) AND (new.consumed_at IS NOT NULL))) EXECUTE FUNCTION ink_product_engine.ink_s5_close_modifier_units_v2()"
+    }
+  ],
+  "targets": [
+    {
+      "signature": "ink_product_engine.ink_s4_dispatch_v1_grant(uuid,uuid,jsonb,text,uuid,text,jsonb)",
+      "definition": "CREATE OR REPLACE FUNCTION ink_product_engine.ink_s4_dispatch_v1_grant(p_session uuid, p_request uuid, p_binding jsonb, p_scope text, p_actor uuid, p_operation text, p_payload jsonb)\n RETURNS jsonb\n LANGUAGE plpgsql\n SET search_path TO ''\nAS $function$\r\nDECLARE\r\n  v_session ink_product_engine.ink_sessions_v1%ROWTYPE;\r\n  v_member ink_product_engine.ink_members_v1%ROWTYPE;\r\n  v_previous ink_product_engine.ink_receipts_v1%ROWTYPE;\r\n  v_grant ink_product_engine.ink_grants_v1%ROWTYPE;\r\n  v_child ink_product_engine.ink_attack_children_v1%ROWTYPE;\r\n  v_payload jsonb;\r\n  v_receipt uuid := p_request;\r\n  v_now timestamptz;\r\n  v_due_at timestamptz;\r\n  v_item text;\r\n  v_grant_id uuid;\r\n  v_child_id uuid;\r\n  v_targets uuid[];\r\n  v_target uuid;\r\n  v_target_epoch bigint;\r\n  v_expected_inventory bigint;\r\n  v_root uuid;\r\n  v_enhancement uuid;\r\n  v_weakening uuid;\r\n  v_tier text;\r\n  v_code text;\r\n  v_s4_accepted boolean := false;\r\n  v_trap text;\r\n  v_detail jsonb := '{}'::jsonb;\r\n  v_children jsonb := '[]'::jsonb;\r\n  v_response jsonb;\r\n  v_due record;\r\n  v_closed_count integer := 0;\r\n  v_revision bigint;\r\n  v_supply_count integer := 0;\r\n  v_progress bigint;\r\n  v_requested_right uuid;\r\n  v_due_at_input boolean;\r\n  v_after_expiry boolean;\r\n  v_prior_action text;\r\n  v_order_code text;\r\nBEGIN\r\n  IF p_session IS NULL OR p_request IS NULL OR p_actor IS NULL\r\n      OR p_scope IS NULL OR p_scope NOT IN ('player','worker') THEN\r\n    RETURN pg_catalog.jsonb_build_object('ok',false,'code','SESSION_NOT_AVAILABLE');\r\n  END IF;\r\n  IF pg_catalog.current_setting('transaction_isolation') <> 'read committed' THEN\r\n    RETURN pg_catalog.jsonb_build_object('ok',false,'code','UNSUPPORTED_ISOLATION');\r\n  END IF;\r\n\r\n  SELECT s.* INTO v_session FROM ink_product_engine.ink_sessions_v1 s\r\n    WHERE s.session_id=p_session AND ink_product_engine.ink_s4_matches_v1(s)\r\n      AND (p_scope='worker' OR EXISTS (\r\n        SELECT 1 FROM ink_product_engine.ink_members_v1 m WHERE m.session_id=s.session_id\r\n          AND m.user_id=p_actor AND m.member_role='player'))\r\n    FOR UPDATE OF s;\r\n  IF NOT FOUND THEN RETURN pg_catalog.jsonb_build_object('ok',false,'code','SESSION_NOT_AVAILABLE'); END IF;\r\n  v_now := ink_product.dispatch_now_v1(p_session);\r\n  IF p_binding IS DISTINCT FROM ink_product_engine.ink_s4_client_binding_v1() THEN\r\n    RETURN pg_catalog.jsonb_build_object('ok',false,'code','BINDING_MISMATCH');\r\n  END IF;\r\n  IF p_operation IS NULL OR pg_catalog.btrim(p_operation)='' OR pg_catalog.length(p_operation)>32 OR p_payload IS NULL\r\n      OR pg_catalog.octet_length(p_payload::text)>8192 THEN\r\n    RETURN pg_catalog.jsonb_build_object('ok',false,'code','INVALID_INPUT');\r\n  END IF;\r\n\r\n  v_payload := pg_catalog.jsonb_build_object('operation',p_operation,'payload',p_payload);\r\n  SELECT * INTO v_previous FROM ink_product_engine.ink_receipts_v1\r\n    WHERE session_id=p_session AND principal_scope=p_scope AND principal_id=p_actor AND request_id=p_request;\r\n  IF FOUND THEN\r\n    IF v_previous.canonical_payload IS DISTINCT FROM v_payload\r\n      OR v_previous.payload_fingerprint IS DISTINCT FROM pg_catalog.sha256(pg_catalog.convert_to(v_payload::text,'UTF8'))\r\n      OR v_previous.binding_digest IS DISTINCT FROM v_session.policy_digest THEN\r\n      RETURN pg_catalog.jsonb_build_object('ok',false,'code','REQUEST_PAYLOAD_CONFLICT');\r\n    END IF;\r\n    RETURN v_previous.private_response;\r\n  END IF;\r\n  IF NOT pg_catalog.isfinite(v_now) OR EXISTS (\r\n    SELECT 1 FROM ink_product_engine.ink_receipts_v1 WHERE session_id=p_session AND authority_received_at>v_now\r\n  ) THEN\r\n    -- Keep the strict server decision. LOG survives transaction rollback.\r\n    -- Never emit actor credentials, request payloads, or article titles.\r\n    RAISE LOG 'S5_AUTHORITY_TIME_REGRESSION fn=% session=% request=% scope=% txid=% pid=% dispatch_at=% last_receipt_at=% wall_at=% statement_at=%',\r\n      'ink_s4_dispatch_v1_grant', p_session, p_request, p_scope,\r\n      pg_catalog.txid_current_if_assigned(), pg_catalog.pg_backend_pid(), v_now,\r\n      (SELECT max(r.authority_received_at) FROM ink_product_engine.ink_receipts_v1 r WHERE r.session_id=p_session),\r\n      pg_catalog.clock_timestamp(), pg_catalog.statement_timestamp();\r\n    RETURN pg_catalog.jsonb_build_object('ok',false,'code','AUTHORITY_TIME_REGRESSION');\r\n  END IF;\r\n\r\n  IF (p_scope='player' AND p_operation NOT IN ('attack','parry','protect','resume','normal_link','bookmark_install','bookmark_return','censor','correction','undo','trap_options','trap_install','lost_link','search','link_index','enhancement','weakening','thunder','thief','roulette','cannon','search_execute','joker_claim','reward_claim','reward_discard'))\r\n      OR (p_scope='worker' AND (p_operation<>'advance' OR p_payload<>'{}'::jsonb)) THEN\r\n    RETURN pg_catalog.jsonb_build_object('ok',false,'code','UNSUPPORTED_OPERATION');\r\n  END IF;\r\n\r\n  IF p_operation='resume' AND p_payload IS DISTINCT FROM '{}'::jsonb THEN\r\n    RETURN pg_catalog.jsonb_build_object('ok',false,'code','INVALID_INPUT');\r\n  END IF;\r\n\r\n  -- Use due_at for logical resolution even if the worker wakes late. Root order is immutable.\r\n  FOR v_due IN\r\n    SELECT c.child_id,r.due_at FROM ink_product_engine.ink_attack_children_v1 c\r\n      JOIN ink_product_engine.ink_attack_roots_v1 r USING (session_id,root_id)\r\n    WHERE c.session_id=p_session AND c.state='pending' AND r.due_at<=v_now\r\n    ORDER BY r.due_at,r.acceptance_seq,c.target_participant_id\r\n  LOOP\r\n    PERFORM ink_product_engine.ink_s4_resolve_v1(p_session,v_due.child_id,v_due.due_at,false,v_receipt);\r\n    v_closed_count := v_closed_count+1;\r\n  END LOOP;\r\n\r\n  PERFORM ink_product_engine.ink_s4_expire_traps_v1(p_session,v_now,v_receipt);\r\n\r\n  -- Record the authenticated caller's presence only after identity, replay and due settlement.\r\n  IF v_session.lifecycle_state='playing' THEN\r\n    IF p_scope='player' THEN\r\n      INSERT INTO ink_product_engine.ink_s3_presence_v1(session_id,participant_id,owner_epoch,observed_at)\r\n      SELECT session_id,participant_id,owner_epoch,v_now FROM ink_product_engine.ink_members_v1\r\n        WHERE session_id=p_session AND user_id=p_actor AND member_role='player' AND player_status='playing'\r\n      ON CONFLICT (session_id,participant_id,owner_epoch) DO UPDATE SET observed_at=EXCLUDED.observed_at;\r\n    END IF;\r\n    v_supply_count := ink_product_engine.ink_s3_tick_v1(p_session,v_now,v_receipt,false);\r\n  END IF;\r\n\r\n  <<input>>\r\n  BEGIN\r\n    IF p_scope='worker' THEN\r\n      v_code := 'ADVANCED';\r\n      v_detail := pg_catalog.jsonb_build_object('settledCount',v_closed_count,'supplyDecisions',v_supply_count);\r\n      EXIT input;\r\n    END IF;\r\n    SELECT * INTO STRICT v_member FROM ink_product_engine.ink_members_v1\r\n      WHERE session_id=p_session AND user_id=p_actor AND member_role='player';\r\n    IF pg_catalog.jsonb_typeof(p_payload) IS DISTINCT FROM 'object' THEN\r\n      v_code := 'INVALID_INPUT'; EXIT input;\r\n    END IF;\r\n\r\n    -- P6 adds only the verified supply boundary to the existing post-expiry allowance.\r\n    SELECT EXISTS (SELECT 1 FROM ink_product_engine.ink_attack_children_v1 c\r\n      JOIN ink_product_engine.ink_attack_roots_v1 r USING(session_id,root_id)\r\n      WHERE c.session_id=p_session AND r.due_at=v_now AND c.resolved_logical_at=v_now) INTO v_due_at_input;\r\n    v_after_expiry := p_operation IN ('parry','protect') OR (\r\n      p_operation IN ('attack','bookmark_install','bookmark_return') AND EXISTS (\r\n        SELECT 1 FROM ink_product_engine.ink_supply_rounds_v1 d WHERE d.session_id=p_session\r\n          AND d.selected_round>0 AND d.logical_due_at=v_now AND d.decision_at=v_now\r\n      ));\r\n    SELECT operation INTO v_prior_action FROM ink_product_engine.ink_receipts_v1\r\n      WHERE session_id=p_session AND principal_scope='player' AND authority_received_at=v_now\r\n        AND outcome_code IN ('ATTACK_ACCEPTED','PARRY_ACCEPTED','PARRY_FAILED','PROTECTION_ACTIVE',\r\n          'PARRY_CLOSED','MOVED','BOOKMARK_INSTALLED','CORRECTION_APPLIED','TRAP_INSTALLED','TRAP_STOPPED')\r\n      ORDER BY committed_at DESC,receipt_id DESC LIMIT 1;\r\n    IF v_prior_action IS NOT NULL AND NOT (v_prior_action IN ('attack','censor') AND p_operation IN ('attack','censor'))\r\n        AND NOT (v_due_at_input AND v_after_expiry) THEN\r\n      v_order_code := 'UNSUPPORTED_SAME_TIMESTAMP_ORDER';\r\n    ELSIF v_due_at_input AND NOT v_after_expiry THEN\r\n      v_order_code := 'UNSUPPORTED_SAME_TIME_NEW_ACTION';\r\n    END IF;\r\n\r\n    IF p_operation NOT IN ('correction','resume') AND EXISTS (\r\n      SELECT 1 FROM ink_product_engine.ink_s4_effects_v1 WHERE session_id=p_session AND participant_id=v_member.participant_id\r\n      AND owner_epoch=v_member.owner_epoch AND kind='stun' AND closed_at IS NULL AND starts_at<=v_now AND v_now<expires_at\r\n      AND (progress_version IS NULL OR (progress_version,page_id,revision_id)=\r\n        (v_member.progress_version,v_member.current_page_id,v_member.current_revision_id))\r\n    ) THEN v_code := 'STUNNED'; EXIT input; END IF;\r\n    IF p_operation NOT IN ('normal_link','correction','resume','trap_options')\r\n      AND ink_product_engine.ink_s5_enabled_v1(p_session) AND ink_product_engine.ink_s5_is_sealed_v1(v_member,v_now)\r\n    THEN v_code := 'ITEM_SEALED'; EXIT input; END IF;\r\n    IF p_operation IN('reward_claim','reward_discard')AND ink_product_engine.ink_s5_phase2_enabled_v1(p_session)THEN\r\n      v_detail:=ink_product_engine.ink_s5_phase2_reward_v1(v_member,p_operation,p_payload,v_now,v_receipt);\r\n      v_s4_accepted:=(v_detail->>'accepted')::boolean;v_code:=v_detail->>'code';v_detail:=v_detail-ARRAY['accepted','code'];EXIT input;END IF;\r\n    IF p_operation IN ('lost_link','search','link_index','enhancement','weakening','thunder','thief','roulette','cannon','search_execute','joker_claim') THEN\r\n      IF v_session.lifecycle_state<>'playing' OR v_member.player_status<>'playing' THEN v_code := 'PARTICIPANT_READ_ONLY'; EXIT input; END IF;\r\n      IF v_order_code IS NOT NULL THEN v_code := v_order_code; EXIT input; END IF;\r\n      BEGIN\r\n        v_detail := ink_product_engine.ink_s5_apply_v1(v_member,p_operation,p_payload,v_now,v_receipt);\r\n      EXCEPTION WHEN invalid_text_representation OR numeric_value_out_of_range THEN\r\n        v_code := 'INVALID_INPUT'; EXIT input;\r\n      END;\r\n      v_s4_accepted := (v_detail->>'accepted')::boolean;\r\n      v_code := v_detail->>'code'; v_detail := v_detail-ARRAY['accepted','code']; EXIT input;\r\n    END IF;\r\n    IF p_operation IN ('censor','correction','undo','trap_options','trap_install','bookmark_install') THEN\r\n      IF v_session.lifecycle_state<>'playing' OR v_member.player_status<>'playing' THEN v_code := 'PARTICIPANT_READ_ONLY'; EXIT input; END IF;\r\n      IF v_order_code IS NOT NULL THEN v_code := v_order_code; EXIT input; END IF;\r\n      BEGIN\r\n        v_detail := ink_product_engine.ink_s4_apply_v1(p_session,v_member,p_operation,p_payload,v_now,v_receipt);\r\n      EXCEPTION WHEN invalid_text_representation OR numeric_value_out_of_range THEN\r\n        v_code := 'INVALID_INPUT'; EXIT input;\r\n      END;\r\n      v_s4_accepted := coalesce((v_detail->>'accepted')::boolean,false);\r\n      v_code := v_detail->>'code'; v_detail := v_detail-ARRAY['accepted','code']; EXIT input;\r\n    END IF;\r\n    IF p_operation IN ('resume','normal_link','bookmark_return') THEN\r\n      IF v_session.lifecycle_state<>'playing' OR v_member.player_status<>'playing' THEN\r\n        v_code := 'PARTICIPANT_READ_ONLY'; EXIT input;\r\n      END IF;\r\n      IF p_operation='resume' THEN\r\n        v_code := 'RESUMED';\r\n        EXIT input;\r\n      END IF;\r\n      IF v_order_code IS NOT NULL THEN v_code := v_order_code; EXIT input; END IF;\r\n\r\n      -- A move names a candidate only. The authoritative current page and revision remain on the member row.\r\n      IF pg_catalog.jsonb_typeof(p_payload->'expectedProgressVersion') IS DISTINCT FROM 'string'\r\n        OR (p_payload->>'expectedProgressVersion') !~ '^(0|[1-9][0-9]{0,18})$' THEN\r\n        v_code := 'INVALID_INPUT'; EXIT input;\r\n      END IF;\r\n      BEGIN\r\n        v_progress := (p_payload->>'expectedProgressVersion')::bigint;\r\n        IF p_operation='normal_link' THEN\r\n          IF p_payload-ARRAY['expectedProgressVersion','expectedPageId','expectedRevisionId','targetPageId']<>'{}'::jsonb\r\n            OR pg_catalog.jsonb_typeof(p_payload->'expectedPageId') IS DISTINCT FROM 'string'\r\n            OR pg_catalog.jsonb_typeof(p_payload->'expectedRevisionId') IS DISTINCT FROM 'string'\r\n            OR pg_catalog.jsonb_typeof(p_payload->'targetPageId') IS DISTINCT FROM 'string' THEN\r\n            v_code := 'INVALID_INPUT'; EXIT input;\r\n          END IF;\r\n          IF (p_payload->>'expectedPageId',p_payload->>'expectedRevisionId') IS DISTINCT FROM\r\n             (v_member.current_page_id,v_member.current_revision_id) THEN\r\n            v_code := 'STALE_DOCUMENT'; EXIT input;\r\n          END IF;\r\n          IF v_progress IS DISTINCT FROM v_member.progress_version THEN v_code := 'STALE_PROGRESS'; EXIT input; END IF;\r\n          IF ((p_payload->>'targetPageId') IN (SELECT ink_product.course_exits(p_session,v_member.current_page_id,v_member.current_revision_id))) IS TRUE THEN\r\n            IF ink_product_engine.ink_s5_trap_sealed_v1(p_session,v_member,p_payload->>'targetPageId',v_now) THEN\r\n              v_code := 'TRAP_SEALED_LINK'; EXIT input;\r\n            END IF;\r\n            IF ink_product_engine.ink_s4_censored_v1(p_session,v_member,p_payload->>'targetPageId',v_now) THEN\r\n              v_code := 'CENSORED_LINK'; EXIT input;\r\n            END IF;\r\n            v_trap := ink_product_engine.ink_s4_trap_hit_v1(p_session,v_member,p_payload->>'targetPageId',v_now,v_receipt);\r\n            IF v_trap='sealed' THEN\r\n              SELECT jsonb_build_object('trapOutcome','sealed','sealEffectId',e.effect_id) INTO STRICT v_detail\r\n              FROM ink_product_engine.ink_s4_effects_v1 e\r\n              WHERE e.session_id=p_session AND e.kind='trap_seal' AND e.opened_receipt_id=v_receipt;\r\n              v_code := 'TRAP_STOPPED'; EXIT input;\r\n            END IF;\r\n            IF v_trap='stopped' THEN v_code := 'TRAP_STOPPED'; EXIT input; END IF;\r\n          END IF;\r\n          v_detail := ink_product_engine.ink_s3_move_v1(p_session,'normal_link',p_payload->>'targetPageId',NULL,\r\n            v_progress,v_now,v_receipt);\r\n          IF v_trap IN ('blocked','arrival') THEN\r\n            IF v_detail->>'code'<>'MOVED' THEN RAISE EXCEPTION 'S4 trap movement must roll back'; END IF;\r\n            v_detail := v_detail || jsonb_build_object('trapOutcome',v_trap);\r\n            IF v_trap='arrival' THEN\r\n              v_detail := v_detail || jsonb_build_object('stunEventSeq',ink_product_engine.ink_s4_trap_arrival_v1(p_session,v_member,v_now,v_receipt)::text);\r\n            END IF;\r\n          END IF;\r\n        ELSIF p_operation='bookmark_return' THEN\r\n          IF p_payload-ARRAY['expectedProgressVersion','rightId']<>'{}'::jsonb\r\n            OR pg_catalog.jsonb_typeof(p_payload->'rightId') IS DISTINCT FROM 'string' THEN\r\n            v_code := 'INVALID_INPUT'; EXIT input;\r\n          END IF;\r\n          v_requested_right := (p_payload->>'rightId')::uuid;\r\n          v_detail := ink_product_engine.ink_s3_move_v1(p_session,'bookmark_return',NULL,v_requested_right,\r\n            v_progress,v_now,v_receipt);\r\n        END IF;\r\n      EXCEPTION WHEN invalid_text_representation OR numeric_value_out_of_range THEN\r\n        v_code := 'INVALID_INPUT'; EXIT input;\r\n      END;\r\n      v_code := v_detail->>'code';\r\n      v_detail := v_detail-'code';\r\n      EXIT input;\r\n    END IF;\r\n\r\n    -- Version-scoped combat admission mirrors S2 and shares settlement and debit helpers.\r\n    IF pg_catalog.jsonb_typeof(p_payload) IS DISTINCT FROM 'object'\r\n       OR pg_catalog.jsonb_typeof(p_payload->'grantId') IS DISTINCT FROM 'string' THEN\r\n      v_code := 'INVALID_INPUT'; EXIT input;\r\n    END IF;\r\n    BEGIN\r\n      v_grant_id := (p_payload->>'grantId')::uuid;\r\n      IF p_operation='parry' THEN\r\n        IF p_payload - ARRAY['grantId','childId'] <> '{}'::jsonb\r\n            OR pg_catalog.jsonb_typeof(p_payload->'childId') IS DISTINCT FROM 'string' THEN\r\n          v_code := 'INVALID_INPUT'; EXIT input;\r\n        END IF;\r\n        v_child_id := (p_payload->>'childId')::uuid;\r\n      ELSE\r\n        IF pg_catalog.jsonb_typeof(p_payload->'expectedInventoryVersion') IS DISTINCT FROM 'string'\r\n            OR (p_payload->>'expectedInventoryVersion') !~ '^(0|[1-9][0-9]{0,18})$' THEN\r\n          v_code := 'INVALID_INPUT'; EXIT input;\r\n        END IF;\r\n        v_expected_inventory := (p_payload->>'expectedInventoryVersion')::bigint;\r\n        IF p_operation='attack' THEN\r\n          IF p_payload - ARRAY['grantId','expectedInventoryVersion','targetParticipantIds'] <> '{}'::jsonb\r\n              OR pg_catalog.jsonb_typeof(p_payload->'targetParticipantIds') IS DISTINCT FROM 'array' THEN\r\n            v_code := 'INVALID_INPUT'; EXIT input;\r\n          END IF;\r\n          IF pg_catalog.jsonb_array_length(p_payload->'targetParticipantIds') NOT BETWEEN 1 AND 2\r\n             OR EXISTS (SELECT 1 FROM pg_catalog.jsonb_array_elements(p_payload->'targetParticipantIds') AS e(value)\r\n                         WHERE pg_catalog.jsonb_typeof(e.value) <> 'string') THEN\r\n            v_code := 'INVALID_TARGETS'; EXIT input;\r\n          END IF;\r\n          SELECT pg_catalog.array_agg(value::uuid ORDER BY position) INTO v_targets\r\n            FROM pg_catalog.jsonb_array_elements_text(p_payload->'targetParticipantIds') WITH ORDINALITY AS e(value,position);\r\n        ELSIF p_payload - ARRAY['grantId','expectedInventoryVersion'] <> '{}'::jsonb THEN\r\n          v_code := 'INVALID_INPUT'; EXIT input;\r\n        END IF;\r\n      END IF;\r\n    EXCEPTION WHEN invalid_text_representation OR numeric_value_out_of_range THEN\r\n      v_code := 'INVALID_INPUT'; EXIT input;\r\n    END;\r\n\r\n    IF p_operation='parry' THEN\r\n      SELECT c.* INTO v_child FROM ink_product_engine.ink_attack_children_v1 c\r\n        WHERE c.session_id=p_session AND c.child_id=v_child_id\r\n          AND c.target_participant_id=v_member.participant_id AND c.target_epoch=v_member.owner_epoch;\r\n      IF NOT FOUND THEN v_code := 'WARNING_NOT_OWNED'; EXIT input; END IF;\r\n      IF v_child.state<>'pending' THEN v_code := 'PARRY_CLOSED'; EXIT input; END IF;\r\n      IF v_child.parry_attempt_receipt_id IS NOT NULL THEN v_code := 'PARRY_ALREADY_ATTEMPTED'; EXIT input; END IF;\r\n    END IF;\r\n    IF v_session.lifecycle_state<>'playing' OR v_member.player_status<>'playing' THEN\r\n      v_code := 'PARTICIPANT_READ_ONLY'; EXIT input;\r\n    END IF;\r\n\r\n    IF v_order_code IS NOT NULL THEN v_code := v_order_code; EXIT input; END IF;\r\n\r\n    IF p_operation<>'parry' AND v_member.inventory_version<>v_expected_inventory THEN\r\n      v_code := 'STALE_INVENTORY'; EXIT input;\r\n    END IF;\r\n    v_item := CASE p_operation WHEN 'attack' THEN 'ink' WHEN 'parry' THEN 'parry' ELSE 'shield' END;\r\n    SELECT * INTO v_grant FROM ink_product_engine.ink_grants_v1\r\n      WHERE session_id=p_session AND grant_id=v_grant_id AND owner_participant_id=v_member.participant_id\r\n        AND owner_epoch=v_member.owner_epoch AND consumed_at IS NULL;\r\n    IF NOT FOUND THEN v_code := 'GRANT_NOT_OWNED'; EXIT input; END IF;\r\n    IF v_grant.item_id<>v_item THEN v_code := 'WRONG_ITEM_KIND'; EXIT input; END IF;\r\n\r\n    IF p_operation IN ('parry','protect') AND ink_product_engine.ink_s5_enabled_v1(p_session) THEN\r\n      v_tier := ink_product_engine.ink_s5_grant_tier_v2(p_session,v_grant.grant_id,v_grant.base_tier);\r\n      IF p_operation='parry' AND v_tier='enhanced' AND NOT EXISTS (\r\n        SELECT FROM ink_product_engine.ink_attack_roots_v1 root\r\n        JOIN ink_product_engine.ink_grants_v1 g USING(session_id,grant_id)\r\n        WHERE (root.session_id,root.root_id)=(p_session,v_child.root_id) AND g.item_id IN ('ink','censor','thunder')\r\n      ) THEN v_code := 'S5_REFLECTION_TIER_UNAVAILABLE'; EXIT input; END IF;\r\n    END IF;\r\n    IF p_operation='attack' THEN\r\n      IF (SELECT count(DISTINCT target) FROM pg_catalog.unnest(v_targets) AS a(target)) <> pg_catalog.cardinality(v_targets)\r\n         OR v_member.participant_id=ANY(v_targets)\r\n         OR (SELECT count(*) FROM ink_product_engine.ink_members_v1 WHERE session_id=p_session\r\n             AND participant_id=ANY(v_targets) AND member_role='player' AND player_status='playing') <> pg_catalog.cardinality(v_targets) THEN\r\n        v_code := 'INVALID_TARGETS'; EXIT input;\r\n      END IF;\r\n\r\n      SELECT right_id INTO v_enhancement FROM ink_product_engine.ink_rights_v1\r\n        WHERE session_id=p_session AND owner_participant_id=v_member.participant_id AND owner_epoch=v_member.owner_epoch\r\n          AND kind='enhancement' AND closed_at IS NULL AND installed_at<=v_now AND remaining_charges=1;\r\n      SELECT right_id INTO v_weakening FROM ink_product_engine.ink_rights_v1\r\n        WHERE session_id=p_session AND owner_participant_id=v_member.participant_id AND owner_epoch=v_member.owner_epoch\r\n          AND kind='weakening' AND closed_at IS NULL AND installed_at<=v_now AND remaining_charges=1;\r\n      v_tier := CASE WHEN v_enhancement IS NOT NULL AND v_weakening IS NULL THEN 'enhanced'\r\n                     WHEN v_weakening IS NOT NULL AND v_enhancement IS NULL THEN 'weakened'\r\n                     ELSE v_grant.base_tier END;\r\n      IF ink_product_engine.ink_s5_enabled_v1(p_session) THEN\r\n        v_tier := ink_product_engine.ink_s5_grant_tier_v2(p_session,v_grant.grant_id,v_tier);\r\n      END IF;\r\n      v_root := pg_catalog.gen_random_uuid();\r\n      v_due_at := v_now+ink_product_engine.ink_s5_warning_window_v1(p_session);\r\n      INSERT INTO ink_product_engine.ink_attack_roots_v1 (\r\n        session_id,root_id,source_participant_id,source_epoch,grant_id,acceptance_seq,\r\n        accepted_at,due_at,base_tier,effective_tier,acceptance_receipt_id\r\n      ) VALUES (p_session,v_root,v_member.participant_id,v_member.owner_epoch,v_grant_id,\r\n        v_session.next_acceptance_seq,v_now,v_due_at,v_grant.base_tier,v_tier,v_receipt);\r\n      UPDATE ink_product_engine.ink_sessions_v1 SET next_acceptance_seq=next_acceptance_seq+1 WHERE session_id=p_session;\r\n      PERFORM ink_product_engine.ink_s2_spend_grant_v1(v_grant,v_now,v_receipt,v_root);\r\n      IF v_enhancement IS NOT NULL THEN\r\n        PERFORM ink_product_engine.ink_s2_spend_right_v1(p_session,v_enhancement,v_now,v_receipt,v_root);\r\n      END IF;\r\n      IF v_weakening IS NOT NULL THEN\r\n        PERFORM ink_product_engine.ink_s2_spend_right_v1(p_session,v_weakening,v_now,v_receipt,v_root);\r\n      END IF;\r\n      FOREACH v_target IN ARRAY v_targets LOOP\r\n        SELECT owner_epoch INTO STRICT v_target_epoch FROM ink_product_engine.ink_members_v1\r\n          WHERE session_id=p_session AND participant_id=v_target;\r\n        v_child_id := pg_catalog.gen_random_uuid();\r\n        INSERT INTO ink_product_engine.ink_attack_children_v1\r\n          (session_id,child_id,root_id,target_participant_id,target_epoch,state,warning_event_seq)\r\n        VALUES (p_session,v_child_id,v_root,v_target,v_target_epoch,'pending',\r\n          ink_product_engine.ink_s2_next_event_v1(p_session,v_target));\r\n        v_children := v_children || pg_catalog.jsonb_build_array(pg_catalog.jsonb_build_object(\r\n          'childId',v_child_id,'targetParticipantId',v_target));\r\n      END LOOP;\r\n      v_code := 'ATTACK_ACCEPTED';\r\n      v_detail := pg_catalog.jsonb_build_object('rootId',v_root,'children',v_children,'dueAt',v_due_at,\r\n        'acceptanceSeq',v_session.next_acceptance_seq::text,'tier',v_tier);\r\n    ELSIF p_operation='parry' THEN\r\n      PERFORM ink_product_engine.ink_s2_spend_grant_v1(v_grant,v_now,v_receipt,v_child.root_id);\r\n      UPDATE ink_product_engine.ink_attack_children_v1 SET parry_attempt_receipt_id=v_receipt,\r\n        reflection_tier=CASE WHEN v_tier='enhanced' THEN 'enhanced' END\r\n        WHERE session_id=p_session AND child_id=v_child_id;\r\n      v_detail := pg_catalog.jsonb_build_object('childId',v_child_id);\r\n      IF v_tier='weakened' THEN\r\n        PERFORM ink_product_engine.ink_s5_parry_block_v1(p_session,v_child,v_now,v_receipt);\r\n        v_code := 'PARRY_ACCEPTED';\r\n        v_detail := v_detail || jsonb_build_object('outcome','blocked','effectiveTier','weakened');\r\n      ELSIF v_session.init_canonical_payload->>'variant'='parry_failure' THEN\r\n        PERFORM ink_product_engine.ink_s2_next_event_v1(p_session,v_member.participant_id);\r\n        v_code := 'PARRY_FAILED';\r\n      ELSE\r\n        v_code := 'PARRY_ACCEPTED';\r\n        v_detail := v_detail || pg_catalog.jsonb_build_object('outcome',\r\n          ink_product_engine.ink_s4_resolve_v1(p_session,v_child_id,v_now,true,v_receipt));\r\n      END IF;\r\n    ELSE\r\n      IF EXISTS (SELECT 1 FROM ink_product_engine.ink_rights_v1 WHERE session_id=p_session\r\n        AND owner_participant_id=v_member.participant_id AND owner_epoch=v_member.owner_epoch\r\n        AND kind='protection' AND closed_at IS NULL AND remaining_charges=1 AND v_now<expires_at) THEN\r\n        v_code := 'UNSUPPORTED_PROTECTION_REPLACEMENT'; EXIT input;\r\n      END IF;\r\n      UPDATE ink_product_engine.ink_rights_v1 SET closed_at=expires_at,close_reason='expired'\r\n        WHERE session_id=p_session AND owner_participant_id=v_member.participant_id\r\n          AND kind='protection' AND closed_at IS NULL AND expires_at<=v_now;\r\n      PERFORM ink_product_engine.ink_s2_spend_grant_v1(v_grant,v_now,v_receipt,NULL);\r\n      INSERT INTO ink_product_engine.ink_rights_v1 (session_id,right_id,owner_participant_id,owner_epoch,kind,\r\n        source_grant_id,right_version,installed_at,expires_at,remaining_charges)\r\n      VALUES (p_session,pg_catalog.gen_random_uuid(),v_member.participant_id,v_member.owner_epoch,'protection',\r\n        v_grant_id,1,v_now,CASE WHEN v_tier='enhanced' THEN 'infinity'::timestamptz\r\n        ELSE v_now+CASE WHEN v_tier='weakened' THEN interval '4 seconds' ELSE interval '8 seconds' END END,1);\r\n      v_code := 'PROTECTION_ACTIVE';\r\n    END IF;\r\n  END input;\r\n\r\n  UPDATE ink_product_engine.ink_sessions_v1 SET state_revision=state_revision+1\r\n    WHERE session_id=p_session RETURNING state_revision INTO STRICT v_revision;\r\n  v_response := pg_catalog.jsonb_build_object(\r\n    'ok',v_s4_accepted OR v_code IN ('ATTACK_ACCEPTED','PARRY_ACCEPTED','PARRY_FAILED','PROTECTION_ACTIVE','ADVANCED','RESUMED','MOVED','BOOKMARK_INSTALLED'),\r\n    'code',v_code,'operation',p_operation,'requestId',p_request,'receiptId',v_receipt,\r\n    'authorityReceivedAt',v_now,'stateRevision',v_revision::text) || v_detail;\r\n  PERFORM ink_product_engine.ink_s3_record_v1(p_session,v_receipt,p_scope,p_actor,p_request,p_operation,v_payload,v_now,v_response);\r\n  RETURN v_response;\r\nEND;\r\n$function$\n",
+      "sha256": "6f73cbdcefd52931aca3119f6e6ace3c5a389e9a2ecd5b9a8ad296e40aaa1ad9",
+      "contract": {
+        "owner": "ink_product_owner",
+        "language": "plpgsql",
+        "identityArguments": "p_session uuid, p_request uuid, p_binding jsonb, p_scope text, p_actor uuid, p_operation text, p_payload jsonb",
+        "result": "jsonb",
+        "acl": "{ink_product_owner=X/ink_product_owner}",
+        "kind": "f",
+        "securityDefiner": false,
+        "volatility": "v",
+        "strict": false,
+        "leakproof": false,
+        "parallel": "u",
+        "cost": 100,
+        "rows": 0,
+        "config": [
+          "search_path=\"\""
+        ],
+        "argNames": [
+          "p_session",
+          "p_request",
+          "p_binding",
+          "p_scope",
+          "p_actor",
+          "p_operation",
+          "p_payload"
+        ],
+        "argumentDefaults": 0,
+        "variadic": "0",
+        "returnsSet": false,
+        "clientExecute": {
+          "anon": false,
+          "authenticated": false,
+          "service_role": false
+        }
+      }
+    },
+    {
+      "signature": "ink_product_engine.ink_s5_apply_v1_grant(ink_product_engine.ink_members_v1,text,jsonb,timestamptz,uuid)",
+      "definition": "CREATE OR REPLACE FUNCTION ink_product_engine.ink_s5_apply_v1_grant(p_member ink_product_engine.ink_members_v1, p_operation text, p_payload jsonb, p_at timestamp with time zone, p_receipt uuid)\n RETURNS jsonb\n LANGUAGE plpgsql\n SET search_path TO ''\nAS $function$\r\nDECLARE\r\n  v_session uuid := p_member.session_id;\r\n  v_grant ink_product_engine.ink_grants_v1;\r\n  v_target ink_product_engine.ink_members_v1;\r\n  v_base_keys text[] := ARRAY['grantId','expectedInventoryVersion'];\r\n  v_attack boolean := p_operation IN ('lost_link','weakening','thunder');\r\n  v_nav boolean := p_operation IN ('search','link_index','search_execute');\r\n  v_extra boolean := p_operation IN ('search_execute','joker_claim');\r\n  v_tier text;\r\n  v_result jsonb;\r\nBEGIN\r\n IF ink_product_engine.ink_s5_phase2_enabled_v1(p_member.session_id)AND p_operation IN('search','search_execute')THEN RETURN ink_product_engine.ink_s5_phase2_search_v1(p_member,p_operation,p_payload,p_at,p_receipt);END IF;\r\n  IF NOT ink_product_engine.ink_s5_enabled_v1(v_session) THEN\r\n    RETURN jsonb_build_object('accepted',false,'code','S5_TEST_BINDING_REQUIRED');\r\n  END IF;\r\n  IF NOT v_extra THEN\r\n    IF p_payload - (v_base_keys || CASE\r\n        WHEN p_operation IN ('lost_link','weakening','thunder','thief','cannon') THEN ARRAY['targetParticipantId']\r\n        WHEN p_operation='enhancement' THEN ARRAY['targetGrantIds']\r\n        WHEN v_nav THEN ARRAY['expectedProgressVersion','expectedSnapshotId'] ELSE ARRAY[]::text[] END) <> '{}'::jsonb\r\n      OR jsonb_typeof(p_payload->'grantId') IS DISTINCT FROM 'string'\r\n      OR jsonb_typeof(p_payload->'expectedInventoryVersion') IS DISTINCT FROM 'string'\r\n      OR (p_payload->>'expectedInventoryVersion') !~ '^(0|[1-9][0-9]{0,18})$' THEN\r\n      RETURN jsonb_build_object('accepted',false,'code','INVALID_INPUT');\r\n    END IF;\r\n    IF (p_payload->>'expectedInventoryVersion')::bigint<>p_member.inventory_version THEN\r\n      RETURN jsonb_build_object('accepted',false,'code','STALE_INVENTORY');\r\n    END IF;\r\n    SELECT * INTO v_grant FROM ink_product_engine.ink_grants_v1 g\r\n    WHERE (g.session_id,g.owner_participant_id,g.owner_epoch)=(v_session,p_member.participant_id,p_member.owner_epoch)\r\n      AND g.grant_id=(p_payload->>'grantId')::uuid AND g.consumed_at IS NULL;\r\n    IF NOT FOUND THEN RETURN jsonb_build_object('accepted',false,'code','GRANT_NOT_OWNED'); END IF;\r\n    IF v_grant.item_id<>p_operation THEN RETURN jsonb_build_object('accepted',false,'code','WRONG_ITEM_KIND'); END IF;\r\n    IF p_operation IN ('lost_link','weakening','thunder','thief','cannon') THEN\r\n      IF jsonb_typeof(p_payload->'targetParticipantId') IS DISTINCT FROM 'string' THEN\r\n        RETURN jsonb_build_object('accepted',false,'code','INVALID_INPUT');\r\n      END IF;\r\n      SELECT * INTO v_target FROM ink_product_engine.ink_members_v1 m\r\n      WHERE m.session_id=v_session AND m.participant_id=(p_payload->>'targetParticipantId')::uuid\r\n        AND m.participant_id<>p_member.participant_id AND m.player_status='playing' AND m.member_role='player';\r\n      IF NOT FOUND THEN RETURN jsonb_build_object('accepted',false,'code','TARGET_NOT_AVAILABLE'); END IF;\r\n    END IF;\r\n    v_tier := ink_product_engine.ink_s5_grant_tier_v2(v_session,v_grant.grant_id,v_grant.base_tier);\r\n  END IF;\r\n\r\n  IF p_operation='enhancement' THEN\r\n    v_result := ink_product_engine.ink_s5_enhancement_v2(p_member,v_grant.grant_id,p_payload,v_tier,p_at,p_receipt);\r\n  ELSIF v_attack THEN\r\n    v_result := ink_product_engine.ink_s5_attack_v1(v_session,p_member,v_target,p_operation,p_payload,p_at,p_receipt,v_tier,false);\r\n    IF v_result->>'accepted' IS DISTINCT FROM 'true' THEN RETURN v_result; END IF;\r\n    -- The grant debit can reference a root, so create a validated attack root first.\r\n    v_result := ink_product_engine.ink_s5_attack_v1(v_session,p_member,v_target,p_operation,p_payload,p_at,p_receipt,v_tier,true);\r\n  ELSIF v_nav THEN\r\n    v_result := ink_product_engine.ink_s5_navigation_v1(v_session,p_member,v_target,p_operation,p_payload,p_at,p_receipt,v_tier,false);\r\n  ELSE\r\n    v_result := ink_product_engine.ink_s5_joker_v1(v_session,p_member,v_target,p_operation,p_payload,p_at,p_receipt,v_tier,false);\r\n  END IF;\r\n  IF v_result->>'accepted' IS DISTINCT FROM 'true' THEN RETURN v_result; END IF;\r\n  IF NOT v_extra THEN\r\n    PERFORM ink_product_engine.ink_s2_spend_grant_v1(v_grant,p_at,p_receipt,(v_result->>'rootId')::uuid);\r\n  END IF;\r\n  IF v_nav THEN\r\n    v_result := ink_product_engine.ink_s5_navigation_v1(v_session,p_member,v_target,p_operation,p_payload,p_at,p_receipt,v_tier,true);\r\n  ELSIF NOT v_attack AND p_operation<>'enhancement' THEN\r\n    v_result := ink_product_engine.ink_s5_joker_v1(v_session,p_member,v_target,p_operation,p_payload,p_at,p_receipt,v_tier,true);\r\n  END IF;\r\n  IF v_result->>'accepted' IS DISTINCT FROM 'true' THEN RAISE EXCEPTION 'S5 apply diverged from admission'; END IF;\r\n  RETURN v_result || jsonb_build_object('tier',v_tier,'s5TestOnly',true);\r\nEND;\r\n$function$\n",
+      "sha256": "44848d1e45c60094c65d4d405aa68e9c4cfa931c7e353422743d09c80bd875a5",
+      "contract": {
+        "owner": "ink_product_owner",
+        "language": "plpgsql",
+        "identityArguments": "p_member ink_product_engine.ink_members_v1, p_operation text, p_payload jsonb, p_at timestamp with time zone, p_receipt uuid",
+        "result": "jsonb",
+        "acl": "{ink_product_owner=X/ink_product_owner}",
+        "kind": "f",
+        "securityDefiner": false,
+        "volatility": "v",
+        "strict": false,
+        "leakproof": false,
+        "parallel": "u",
+        "cost": 100,
+        "rows": 0,
+        "config": [
+          "search_path=\"\""
+        ],
+        "argNames": [
+          "p_member",
+          "p_operation",
+          "p_payload",
+          "p_at",
+          "p_receipt"
+        ],
+        "argumentDefaults": 0,
+        "variadic": "0",
+        "returnsSet": false,
+        "clientExecute": {
+          "anon": false,
+          "authenticated": false,
+          "service_role": false
+        }
+      }
+    },
+    {
+      "signature": "ink_product_engine.ink_s5_enabled_v1(uuid)",
+      "definition": "CREATE OR REPLACE FUNCTION ink_product_engine.ink_s5_enabled_v1(p_session uuid)\n RETURNS boolean\n LANGUAGE sql\n STABLE\n SET search_path TO ''\nAS $function$\r\n  SELECT EXISTS (SELECT FROM ink_product.rooms r WHERE r.session_id=p_session\r\n    AND r.binding->>'rulesVersion'='ink-s5-test-v1'\r\n    AND r.binding->>'catalogVersion'='ink-s5-test-v1'\r\n    AND r.binding->>'modePolicyVersion'='wikipedia-s5-test-v1')\r\n$function$\n",
+      "sha256": "2b663db446e3cf37e836fa09cd3b40e89a7a90275ee162d9098de20a8c692757",
+      "contract": {
+        "owner": "ink_product_owner",
+        "language": "sql",
+        "identityArguments": "p_session uuid",
+        "result": "boolean",
+        "acl": "{ink_product_owner=X/ink_product_owner}",
+        "kind": "f",
+        "securityDefiner": false,
+        "volatility": "s",
+        "strict": false,
+        "leakproof": false,
+        "parallel": "u",
+        "cost": 100,
+        "rows": 0,
+        "config": [
+          "search_path=\"\""
+        ],
+        "argNames": [
+          "p_session"
+        ],
+        "argumentDefaults": 0,
+        "variadic": "0",
+        "returnsSet": false,
+        "clientExecute": {
+          "anon": false,
+          "authenticated": false,
+          "service_role": false
+        }
+      }
+    },
+    {
+      "signature": "ink_product_engine.ink_s5_phase1_auto_candidates_v1(ink_product_engine.ink_members_v1,uuid,integer,text[],timestamptz)",
+      "definition": "CREATE OR REPLACE FUNCTION ink_product_engine.ink_s5_phase1_auto_candidates_v1(p_member ink_product_engine.ink_members_v1, p_parent uuid, p_ordinal integer, p_excluded text[], p_at timestamp with time zone)\n RETURNS jsonb\n LANGUAGE plpgsql\n SET search_path TO ''\nAS $function$\r\nDECLARE item text; target uuid; targets uuid[]; reply jsonb; result jsonb:='[]';\r\nBEGIN\r\n IF ink_product_engine.ink_s5_phase2_enabled_v1(p_member.session_id)THEN p_excluded:=array_append(p_excluded,'search');END IF;\r\n FOREACH item IN ARRAY ARRAY['ink','censor','trap','lost_link','parry','shield','correction','bookmark','undo','search','link_index'] LOOP\r\n  IF item=ANY(p_excluded) THEN CONTINUE; END IF;\r\n  IF item IN('ink','censor','trap','lost_link') THEN\r\n   SELECT array_agg(e.participant_id ORDER BY e.participant_id) INTO targets FROM ink_product_engine.ink_members_v1 e\r\n   WHERE e.session_id=p_member.session_id AND e.participant_id<>p_member.participant_id AND e.player_status='playing' AND e.member_role='player';\r\n  ELSE targets:=ARRAY[NULL::uuid]; END IF;\r\n  FOREACH target IN ARRAY coalesce(targets,ARRAY[]::uuid[]) LOOP\r\n   reply:=NULL;\r\n   BEGIN\r\n    reply:=ink_product_engine.ink_s5_phase1_auto_execute_v1(p_member,item,target,p_parent,p_ordinal,p_at);\r\n    RAISE EXCEPTION USING ERRCODE='P1A01',MESSAGE='ROLLBACK_AUTO_ELIGIBILITY_PROBE';\r\n   EXCEPTION WHEN SQLSTATE 'P1A01' THEN NULL;\r\n   END;\r\n   IF reply->>'ok'='true' THEN result:=result||jsonb_build_array(jsonb_build_object('itemId',item,'targetParticipantId',target)); END IF;\r\n  END LOOP;\r\n END LOOP;\r\n RETURN result;\r\nEND $function$\n",
+      "sha256": "5b94c9c6e8d730be6d294bf3880e9f6cf4be253ec6c0f14723c591a10ad53ded",
+      "contract": {
+        "owner": "ink_product_owner",
+        "language": "plpgsql",
+        "identityArguments": "p_member ink_product_engine.ink_members_v1, p_parent uuid, p_ordinal integer, p_excluded text[], p_at timestamp with time zone",
+        "result": "jsonb",
+        "acl": "{ink_product_owner=X/ink_product_owner}",
+        "kind": "f",
+        "securityDefiner": false,
+        "volatility": "v",
+        "strict": false,
+        "leakproof": false,
+        "parallel": "u",
+        "cost": 100,
+        "rows": 0,
+        "config": [
+          "search_path=\"\""
+        ],
+        "argNames": [
+          "p_member",
+          "p_parent",
+          "p_ordinal",
+          "p_excluded",
+          "p_at"
+        ],
+        "argumentDefaults": 0,
+        "variadic": "0",
+        "returnsSet": false,
+        "clientExecute": {
+          "anon": false,
+          "authenticated": false,
+          "service_role": false
+        }
+      }
+    },
+    {
+      "signature": "ink_product_engine.ink_s5_phase1_auto_dispatch_v1(timestamptz,uuid,uuid,jsonb,text,uuid,text,jsonb)",
+      "definition": "CREATE OR REPLACE FUNCTION ink_product_engine.ink_s5_phase1_auto_dispatch_v1(p_parent_at timestamp with time zone, p_session uuid, p_request uuid, p_binding jsonb, p_scope text, p_actor uuid, p_operation text, p_payload jsonb)\n RETURNS jsonb\n LANGUAGE plpgsql\n SET search_path TO ''\nAS $function$\r\nDECLARE\r\n  v_session ink_product_engine.ink_sessions_v1%ROWTYPE;\r\n  v_member ink_product_engine.ink_members_v1%ROWTYPE;\r\n  v_previous ink_product_engine.ink_receipts_v1%ROWTYPE;\r\n  v_grant ink_product_engine.ink_grants_v1%ROWTYPE;\r\n  v_child ink_product_engine.ink_attack_children_v1%ROWTYPE;\r\n  v_payload jsonb;\r\n  v_receipt uuid := p_request;\r\n  v_now timestamptz;\r\n  v_due_at timestamptz;\r\n  v_item text;\r\n  v_grant_id uuid;\r\n  v_child_id uuid;\r\n  v_targets uuid[];\r\n  v_target uuid;\r\n  v_target_epoch bigint;\r\n  v_expected_inventory bigint;\r\n  v_root uuid;\r\n  v_enhancement uuid;\r\n  v_weakening uuid;\r\n  v_tier text;\r\n  v_code text;\r\n  v_s4_accepted boolean := false;\r\n  v_trap text;\r\n  v_detail jsonb := '{}'::jsonb;\r\n  v_children jsonb := '[]'::jsonb;\r\n  v_response jsonb;\r\n  v_due record;\r\n  v_closed_count integer := 0;\r\n  v_revision bigint;\r\n  v_supply_count integer := 0;\r\n  v_progress bigint;\r\n  v_requested_right uuid;\r\n  v_due_at_input boolean;\r\n  v_after_expiry boolean;\r\n  v_prior_action text;\r\n  v_order_code text;\r\nBEGIN\r\n  IF NOT ink_product_engine.ink_s5_phase1_enabled_v1(p_session) OR p_scope<>'player'\r\n   OR p_operation NOT IN('attack','censor','trap_install','lost_link','parry','protect','correction','bookmark_install','undo','search','link_index')\r\n   THEN RAISE EXCEPTION 'INVALID_PHASE1_AUTO_DISPATCH'; END IF;\r\n  IF p_session IS NULL OR p_request IS NULL OR p_actor IS NULL\r\n      OR p_scope IS NULL OR p_scope NOT IN ('player','worker') THEN\r\n    RETURN pg_catalog.jsonb_build_object('ok',false,'code','SESSION_NOT_AVAILABLE');\r\n  END IF;\r\n  IF pg_catalog.current_setting('transaction_isolation') <> 'read committed' THEN\r\n    RETURN pg_catalog.jsonb_build_object('ok',false,'code','UNSUPPORTED_ISOLATION');\r\n  END IF;\r\n\r\n  SELECT s.* INTO v_session FROM ink_product_engine.ink_sessions_v1 s\r\n    WHERE s.session_id=p_session AND ink_product_engine.ink_s4_matches_v1(s)\r\n      AND (p_scope='worker' OR EXISTS (\r\n        SELECT 1 FROM ink_product_engine.ink_members_v1 m WHERE m.session_id=s.session_id\r\n          AND m.user_id=p_actor AND m.member_role='player'))\r\n    FOR UPDATE OF s;\r\n  IF NOT FOUND THEN RETURN pg_catalog.jsonb_build_object('ok',false,'code','SESSION_NOT_AVAILABLE'); END IF;\r\n  v_now := p_parent_at;\r\n  IF p_binding IS DISTINCT FROM ink_product_engine.ink_s4_client_binding_v1() THEN\r\n    RETURN pg_catalog.jsonb_build_object('ok',false,'code','BINDING_MISMATCH');\r\n  END IF;\r\n  IF p_operation IS NULL OR pg_catalog.btrim(p_operation)='' OR pg_catalog.length(p_operation)>32 OR p_payload IS NULL\r\n      OR pg_catalog.octet_length(p_payload::text)>8192 THEN\r\n    RETURN pg_catalog.jsonb_build_object('ok',false,'code','INVALID_INPUT');\r\n  END IF;\r\n\r\n  v_payload := pg_catalog.jsonb_build_object('operation',p_operation,'payload',p_payload);\r\n  SELECT * INTO v_previous FROM ink_product_engine.ink_receipts_v1\r\n    WHERE session_id=p_session AND principal_scope=p_scope AND principal_id=p_actor AND request_id=p_request;\r\n  IF FOUND THEN\r\n    IF v_previous.canonical_payload IS DISTINCT FROM v_payload\r\n      OR v_previous.payload_fingerprint IS DISTINCT FROM pg_catalog.sha256(pg_catalog.convert_to(v_payload::text,'UTF8'))\r\n      OR v_previous.binding_digest IS DISTINCT FROM v_session.policy_digest THEN\r\n      RETURN pg_catalog.jsonb_build_object('ok',false,'code','REQUEST_PAYLOAD_CONFLICT');\r\n    END IF;\r\n    RETURN v_previous.private_response;\r\n  END IF;\r\n  IF NOT pg_catalog.isfinite(v_now) OR EXISTS (\r\n    SELECT 1 FROM ink_product_engine.ink_receipts_v1 WHERE session_id=p_session AND authority_received_at>v_now\r\n  ) THEN\r\n    -- Keep the strict server decision. LOG survives transaction rollback.\r\n    -- Never emit actor credentials, request payloads, or article titles.\r\n    RAISE LOG 'S5_AUTHORITY_TIME_REGRESSION fn=% session=% request=% scope=% txid=% pid=% dispatch_at=% last_receipt_at=% wall_at=% statement_at=%',\r\n      'ink_s5_phase1_auto_dispatch_v1', p_session, p_request, p_scope,\r\n      pg_catalog.txid_current_if_assigned(), pg_catalog.pg_backend_pid(), v_now,\r\n      (SELECT max(r.authority_received_at) FROM ink_product_engine.ink_receipts_v1 r WHERE r.session_id=p_session),\r\n      pg_catalog.clock_timestamp(), pg_catalog.statement_timestamp();\r\n    RETURN pg_catalog.jsonb_build_object('ok',false,'code','AUTHORITY_TIME_REGRESSION');\r\n  END IF;\r\n\r\n  IF (p_scope='player' AND p_operation NOT IN ('attack','parry','protect','resume','normal_link','bookmark_install','bookmark_return','censor','correction','undo','trap_options','trap_install','lost_link','search','link_index','enhancement','weakening','thunder','thief','roulette','cannon','search_execute','joker_claim'))\r\n      OR (p_scope='worker' AND (p_operation<>'advance' OR p_payload<>'{}'::jsonb)) THEN\r\n    RETURN pg_catalog.jsonb_build_object('ok',false,'code','UNSUPPORTED_OPERATION');\r\n  END IF;\r\n\r\n  IF p_operation='resume' AND p_payload IS DISTINCT FROM '{}'::jsonb THEN\r\n    RETURN pg_catalog.jsonb_build_object('ok',false,'code','INVALID_INPUT');\r\n  END IF;\r\n\r\n  -- Use due_at for logical resolution even if the worker wakes late. Root order is immutable.\r\n  FOR v_due IN\r\n    SELECT c.child_id,r.due_at FROM ink_product_engine.ink_attack_children_v1 c\r\n      JOIN ink_product_engine.ink_attack_roots_v1 r USING (session_id,root_id)\r\n    WHERE c.session_id=p_session AND c.state='pending' AND r.due_at<=v_now\r\n    ORDER BY r.due_at,r.acceptance_seq,c.target_participant_id\r\n  LOOP\r\n    PERFORM ink_product_engine.ink_s4_resolve_v1(p_session,v_due.child_id,v_due.due_at,false,v_receipt);\r\n    v_closed_count := v_closed_count+1;\r\n  END LOOP;\r\n\r\n  PERFORM ink_product_engine.ink_s4_expire_traps_v1(p_session,v_now,v_receipt);\r\n\r\n  -- Record the authenticated caller's presence only after identity, replay and due settlement.\r\n  IF v_session.lifecycle_state='playing' THEN\r\n    IF p_scope='player' THEN\r\n      INSERT INTO ink_product_engine.ink_s3_presence_v1(session_id,participant_id,owner_epoch,observed_at)\r\n      SELECT session_id,participant_id,owner_epoch,v_now FROM ink_product_engine.ink_members_v1\r\n        WHERE session_id=p_session AND user_id=p_actor AND member_role='player' AND player_status='playing'\r\n      ON CONFLICT (session_id,participant_id,owner_epoch) DO UPDATE SET observed_at=EXCLUDED.observed_at;\r\n    END IF;\r\n    v_supply_count := ink_product_engine.ink_s3_tick_v1(p_session,v_now,v_receipt,false);\r\n  END IF;\r\n\r\n  <<input>>\r\n  BEGIN\r\n    IF p_scope='worker' THEN\r\n      v_code := 'ADVANCED';\r\n      v_detail := pg_catalog.jsonb_build_object('settledCount',v_closed_count,'supplyDecisions',v_supply_count);\r\n      EXIT input;\r\n    END IF;\r\n    SELECT * INTO STRICT v_member FROM ink_product_engine.ink_members_v1\r\n      WHERE session_id=p_session AND user_id=p_actor AND member_role='player';\r\n    IF pg_catalog.jsonb_typeof(p_payload) IS DISTINCT FROM 'object' THEN\r\n      v_code := 'INVALID_INPUT'; EXIT input;\r\n    END IF;\r\n\r\n    -- P6 adds only the verified supply boundary to the existing post-expiry allowance.\r\n    SELECT EXISTS (SELECT 1 FROM ink_product_engine.ink_attack_children_v1 c\r\n      JOIN ink_product_engine.ink_attack_roots_v1 r USING(session_id,root_id)\r\n      WHERE c.session_id=p_session AND r.due_at=v_now AND c.resolved_logical_at=v_now) INTO v_due_at_input;\r\n    v_after_expiry := p_operation IN ('parry','protect') OR (\r\n      p_operation IN ('attack','bookmark_install','bookmark_return') AND EXISTS (\r\n        SELECT 1 FROM ink_product_engine.ink_supply_rounds_v1 d WHERE d.session_id=p_session\r\n          AND d.selected_round>0 AND d.logical_due_at=v_now AND d.decision_at=v_now\r\n      ));\r\n    SELECT operation INTO v_prior_action FROM ink_product_engine.ink_receipts_v1\r\n      WHERE session_id=p_session AND principal_scope='player' AND authority_received_at=v_now\r\n        AND outcome_code IN ('ATTACK_ACCEPTED','PARRY_ACCEPTED','PARRY_FAILED','PROTECTION_ACTIVE',\r\n          'PARRY_CLOSED','MOVED','BOOKMARK_INSTALLED','CORRECTION_APPLIED','TRAP_INSTALLED','TRAP_STOPPED')\r\n      ORDER BY committed_at DESC,receipt_id DESC LIMIT 1;\r\n    IF v_prior_action IS NOT NULL AND NOT (v_prior_action IN ('attack','censor') AND p_operation IN ('attack','censor'))\r\n        AND NOT (v_due_at_input AND v_after_expiry) THEN\r\n      v_order_code := 'UNSUPPORTED_SAME_TIMESTAMP_ORDER';\r\n    ELSIF v_due_at_input AND NOT v_after_expiry THEN\r\n      v_order_code := 'UNSUPPORTED_SAME_TIME_NEW_ACTION';\r\n    END IF;\r\n\r\n    -- The approved 1-2 effects form one server-owned batch at the parent timestamp.\r\n    -- Keep target, stun, grant, defense and expiry checks; separate manual actions still use R14.\r\n    v_order_code := NULL;\r\n    IF p_operation NOT IN ('correction','resume') AND EXISTS (\r\n      SELECT 1 FROM ink_product_engine.ink_s4_effects_v1 WHERE session_id=p_session AND participant_id=v_member.participant_id\r\n      AND owner_epoch=v_member.owner_epoch AND kind='stun' AND closed_at IS NULL AND starts_at<=v_now AND v_now<expires_at\r\n      AND (progress_version IS NULL OR (progress_version,page_id,revision_id)=\r\n        (v_member.progress_version,v_member.current_page_id,v_member.current_revision_id))\r\n    ) THEN v_code := 'STUNNED'; EXIT input; END IF;\r\n    IF p_operation NOT IN ('normal_link','correction','resume','trap_options')\r\n      AND ink_product_engine.ink_s5_enabled_v1(p_session) AND ink_product_engine.ink_s5_is_sealed_v1(v_member,v_now)\r\n    THEN v_code := 'ITEM_SEALED'; EXIT input; END IF;\r\n    IF p_operation IN ('lost_link','search','link_index','enhancement','weakening','thunder','thief','roulette','cannon','search_execute','joker_claim') THEN\r\n      IF v_session.lifecycle_state<>'playing' OR v_member.player_status<>'playing' THEN v_code := 'PARTICIPANT_READ_ONLY'; EXIT input; END IF;\r\n      IF v_order_code IS NOT NULL THEN v_code := v_order_code; EXIT input; END IF;\r\n      BEGIN\r\n        v_detail := ink_product_engine.ink_s5_apply_v1(v_member,p_operation,p_payload,v_now,v_receipt);\r\n      EXCEPTION WHEN invalid_text_representation OR numeric_value_out_of_range THEN\r\n        v_code := 'INVALID_INPUT'; EXIT input;\r\n      END;\r\n      v_s4_accepted := (v_detail->>'accepted')::boolean;\r\n      v_code := v_detail->>'code'; v_detail := v_detail-ARRAY['accepted','code']; EXIT input;\r\n    END IF;\r\n    IF p_operation IN ('censor','correction','undo','trap_options','trap_install','bookmark_install') THEN\r\n      IF v_session.lifecycle_state<>'playing' OR v_member.player_status<>'playing' THEN v_code := 'PARTICIPANT_READ_ONLY'; EXIT input; END IF;\r\n      IF v_order_code IS NOT NULL THEN v_code := v_order_code; EXIT input; END IF;\r\n      BEGIN\r\n        v_detail := ink_product_engine.ink_s4_apply_v1(p_session,v_member,p_operation,p_payload,v_now,v_receipt);\r\n      EXCEPTION WHEN invalid_text_representation OR numeric_value_out_of_range THEN\r\n        v_code := 'INVALID_INPUT'; EXIT input;\r\n      END;\r\n      v_s4_accepted := coalesce((v_detail->>'accepted')::boolean,false);\r\n      v_code := v_detail->>'code'; v_detail := v_detail-ARRAY['accepted','code']; EXIT input;\r\n    END IF;\r\n    IF p_operation IN ('resume','normal_link','bookmark_return') THEN\r\n      IF v_session.lifecycle_state<>'playing' OR v_member.player_status<>'playing' THEN\r\n        v_code := 'PARTICIPANT_READ_ONLY'; EXIT input;\r\n      END IF;\r\n      IF p_operation='resume' THEN\r\n        v_code := 'RESUMED';\r\n        EXIT input;\r\n      END IF;\r\n      IF v_order_code IS NOT NULL THEN v_code := v_order_code; EXIT input; END IF;\r\n\r\n      -- A move names a candidate only. The authoritative current page and revision remain on the member row.\r\n      IF pg_catalog.jsonb_typeof(p_payload->'expectedProgressVersion') IS DISTINCT FROM 'string'\r\n        OR (p_payload->>'expectedProgressVersion') !~ '^(0|[1-9][0-9]{0,18})$' THEN\r\n        v_code := 'INVALID_INPUT'; EXIT input;\r\n      END IF;\r\n      BEGIN\r\n        v_progress := (p_payload->>'expectedProgressVersion')::bigint;\r\n        IF p_operation='normal_link' THEN\r\n          IF p_payload-ARRAY['expectedProgressVersion','expectedPageId','expectedRevisionId','targetPageId']<>'{}'::jsonb\r\n            OR pg_catalog.jsonb_typeof(p_payload->'expectedPageId') IS DISTINCT FROM 'string'\r\n            OR pg_catalog.jsonb_typeof(p_payload->'expectedRevisionId') IS DISTINCT FROM 'string'\r\n            OR pg_catalog.jsonb_typeof(p_payload->'targetPageId') IS DISTINCT FROM 'string' THEN\r\n            v_code := 'INVALID_INPUT'; EXIT input;\r\n          END IF;\r\n          IF (p_payload->>'expectedPageId',p_payload->>'expectedRevisionId') IS DISTINCT FROM\r\n             (v_member.current_page_id,v_member.current_revision_id) THEN\r\n            v_code := 'STALE_DOCUMENT'; EXIT input;\r\n          END IF;\r\n          IF v_progress IS DISTINCT FROM v_member.progress_version THEN v_code := 'STALE_PROGRESS'; EXIT input; END IF;\r\n          IF ((p_payload->>'targetPageId') IN (SELECT ink_product.course_exits(p_session,v_member.current_page_id,v_member.current_revision_id))) IS TRUE THEN\r\n            IF ink_product_engine.ink_s5_trap_sealed_v1(p_session,v_member,p_payload->>'targetPageId',v_now) THEN\r\n              v_code := 'TRAP_SEALED_LINK'; EXIT input;\r\n            END IF;\r\n            IF ink_product_engine.ink_s4_censored_v1(p_session,v_member,p_payload->>'targetPageId',v_now) THEN\r\n              v_code := 'CENSORED_LINK'; EXIT input;\r\n            END IF;\r\n            v_trap := ink_product_engine.ink_s4_trap_hit_v1(p_session,v_member,p_payload->>'targetPageId',v_now,v_receipt);\r\n            IF v_trap='sealed' THEN\r\n              SELECT jsonb_build_object('trapOutcome','sealed','sealEffectId',e.effect_id) INTO STRICT v_detail\r\n              FROM ink_product_engine.ink_s4_effects_v1 e\r\n              WHERE e.session_id=p_session AND e.kind='trap_seal' AND e.opened_receipt_id=v_receipt;\r\n              v_code := 'TRAP_STOPPED'; EXIT input;\r\n            END IF;\r\n            IF v_trap='stopped' THEN v_code := 'TRAP_STOPPED'; EXIT input; END IF;\r\n          END IF;\r\n          v_detail := ink_product_engine.ink_s3_move_v1(p_session,'normal_link',p_payload->>'targetPageId',NULL,\r\n            v_progress,v_now,v_receipt);\r\n          IF v_trap IN ('blocked','arrival') THEN\r\n            IF v_detail->>'code'<>'MOVED' THEN RAISE EXCEPTION 'S4 trap movement must roll back'; END IF;\r\n            v_detail := v_detail || jsonb_build_object('trapOutcome',v_trap);\r\n            IF v_trap='arrival' THEN\r\n              v_detail := v_detail || jsonb_build_object('stunEventSeq',ink_product_engine.ink_s4_trap_arrival_v1(p_session,v_member,v_now,v_receipt)::text);\r\n            END IF;\r\n          END IF;\r\n        ELSIF p_operation='bookmark_return' THEN\r\n          IF p_payload-ARRAY['expectedProgressVersion','rightId']<>'{}'::jsonb\r\n            OR pg_catalog.jsonb_typeof(p_payload->'rightId') IS DISTINCT FROM 'string' THEN\r\n            v_code := 'INVALID_INPUT'; EXIT input;\r\n          END IF;\r\n          v_requested_right := (p_payload->>'rightId')::uuid;\r\n          v_detail := ink_product_engine.ink_s3_move_v1(p_session,'bookmark_return',NULL,v_requested_right,\r\n            v_progress,v_now,v_receipt);\r\n        END IF;\r\n      EXCEPTION WHEN invalid_text_representation OR numeric_value_out_of_range THEN\r\n        v_code := 'INVALID_INPUT'; EXIT input;\r\n      END;\r\n      v_code := v_detail->>'code';\r\n      v_detail := v_detail-'code';\r\n      EXIT input;\r\n    END IF;\r\n\r\n    -- Version-scoped combat admission mirrors S2 and shares settlement and debit helpers.\r\n    IF pg_catalog.jsonb_typeof(p_payload) IS DISTINCT FROM 'object'\r\n       OR pg_catalog.jsonb_typeof(p_payload->'grantId') IS DISTINCT FROM 'string' THEN\r\n      v_code := 'INVALID_INPUT'; EXIT input;\r\n    END IF;\r\n    BEGIN\r\n      v_grant_id := (p_payload->>'grantId')::uuid;\r\n      IF p_operation='parry' THEN\r\n        IF p_payload - ARRAY['grantId','childId'] <> '{}'::jsonb\r\n            OR pg_catalog.jsonb_typeof(p_payload->'childId') IS DISTINCT FROM 'string' THEN\r\n          v_code := 'INVALID_INPUT'; EXIT input;\r\n        END IF;\r\n        v_child_id := (p_payload->>'childId')::uuid;\r\n      ELSE\r\n        IF pg_catalog.jsonb_typeof(p_payload->'expectedInventoryVersion') IS DISTINCT FROM 'string'\r\n            OR (p_payload->>'expectedInventoryVersion') !~ '^(0|[1-9][0-9]{0,18})$' THEN\r\n          v_code := 'INVALID_INPUT'; EXIT input;\r\n        END IF;\r\n        v_expected_inventory := (p_payload->>'expectedInventoryVersion')::bigint;\r\n        IF p_operation='attack' THEN\r\n          IF p_payload - ARRAY['grantId','expectedInventoryVersion','targetParticipantIds'] <> '{}'::jsonb\r\n              OR pg_catalog.jsonb_typeof(p_payload->'targetParticipantIds') IS DISTINCT FROM 'array' THEN\r\n            v_code := 'INVALID_INPUT'; EXIT input;\r\n          END IF;\r\n          IF pg_catalog.jsonb_array_length(p_payload->'targetParticipantIds') NOT BETWEEN 1 AND 2\r\n             OR EXISTS (SELECT 1 FROM pg_catalog.jsonb_array_elements(p_payload->'targetParticipantIds') AS e(value)\r\n                         WHERE pg_catalog.jsonb_typeof(e.value) <> 'string') THEN\r\n            v_code := 'INVALID_TARGETS'; EXIT input;\r\n          END IF;\r\n          SELECT pg_catalog.array_agg(value::uuid ORDER BY position) INTO v_targets\r\n            FROM pg_catalog.jsonb_array_elements_text(p_payload->'targetParticipantIds') WITH ORDINALITY AS e(value,position);\r\n        ELSIF p_payload - ARRAY['grantId','expectedInventoryVersion'] <> '{}'::jsonb THEN\r\n          v_code := 'INVALID_INPUT'; EXIT input;\r\n        END IF;\r\n      END IF;\r\n    EXCEPTION WHEN invalid_text_representation OR numeric_value_out_of_range THEN\r\n      v_code := 'INVALID_INPUT'; EXIT input;\r\n    END;\r\n\r\n    IF p_operation='parry' THEN\r\n      SELECT c.* INTO v_child FROM ink_product_engine.ink_attack_children_v1 c\r\n        WHERE c.session_id=p_session AND c.child_id=v_child_id\r\n          AND c.target_participant_id=v_member.participant_id AND c.target_epoch=v_member.owner_epoch;\r\n      IF NOT FOUND THEN v_code := 'WARNING_NOT_OWNED'; EXIT input; END IF;\r\n      IF v_child.state<>'pending' THEN v_code := 'PARRY_CLOSED'; EXIT input; END IF;\r\n      IF v_child.parry_attempt_receipt_id IS NOT NULL THEN v_code := 'PARRY_ALREADY_ATTEMPTED'; EXIT input; END IF;\r\n    END IF;\r\n    IF v_session.lifecycle_state<>'playing' OR v_member.player_status<>'playing' THEN\r\n      v_code := 'PARTICIPANT_READ_ONLY'; EXIT input;\r\n    END IF;\r\n\r\n    IF v_order_code IS NOT NULL THEN v_code := v_order_code; EXIT input; END IF;\r\n\r\n    IF p_operation<>'parry' AND v_member.inventory_version<>v_expected_inventory THEN\r\n      v_code := 'STALE_INVENTORY'; EXIT input;\r\n    END IF;\r\n    v_item := CASE p_operation WHEN 'attack' THEN 'ink' WHEN 'parry' THEN 'parry' ELSE 'shield' END;\r\n    SELECT * INTO v_grant FROM ink_product_engine.ink_grants_v1\r\n      WHERE session_id=p_session AND grant_id=v_grant_id AND owner_participant_id=v_member.participant_id\r\n        AND owner_epoch=v_member.owner_epoch AND consumed_at IS NULL;\r\n    IF NOT FOUND THEN v_code := 'GRANT_NOT_OWNED'; EXIT input; END IF;\r\n    IF v_grant.item_id<>v_item THEN v_code := 'WRONG_ITEM_KIND'; EXIT input; END IF;\r\n\r\n    IF p_operation IN ('parry','protect') AND ink_product_engine.ink_s5_enabled_v1(p_session) THEN\r\n      v_tier := ink_product_engine.ink_s5_grant_tier_v2(p_session,v_grant.grant_id,v_grant.base_tier);\r\n      IF p_operation='parry' AND v_tier='enhanced' AND NOT EXISTS (\r\n        SELECT FROM ink_product_engine.ink_attack_roots_v1 root\r\n        JOIN ink_product_engine.ink_grants_v1 g USING(session_id,grant_id)\r\n        WHERE (root.session_id,root.root_id)=(p_session,v_child.root_id) AND g.item_id IN ('ink','censor','thunder')\r\n      ) THEN v_code := 'S5_REFLECTION_TIER_UNAVAILABLE'; EXIT input; END IF;\r\n    END IF;\r\n    IF p_operation='attack' THEN\r\n      IF (SELECT count(DISTINCT target) FROM pg_catalog.unnest(v_targets) AS a(target)) <> pg_catalog.cardinality(v_targets)\r\n         OR v_member.participant_id=ANY(v_targets)\r\n         OR (SELECT count(*) FROM ink_product_engine.ink_members_v1 WHERE session_id=p_session\r\n             AND participant_id=ANY(v_targets) AND member_role='player' AND player_status='playing') <> pg_catalog.cardinality(v_targets) THEN\r\n        v_code := 'INVALID_TARGETS'; EXIT input;\r\n      END IF;\r\n\r\n      SELECT right_id INTO v_enhancement FROM ink_product_engine.ink_rights_v1\r\n        WHERE session_id=p_session AND owner_participant_id=v_member.participant_id AND owner_epoch=v_member.owner_epoch\r\n          AND kind='enhancement' AND closed_at IS NULL AND installed_at<=v_now AND remaining_charges=1;\r\n      SELECT right_id INTO v_weakening FROM ink_product_engine.ink_rights_v1\r\n        WHERE session_id=p_session AND owner_participant_id=v_member.participant_id AND owner_epoch=v_member.owner_epoch\r\n          AND kind='weakening' AND closed_at IS NULL AND installed_at<=v_now AND remaining_charges=1;\r\n      v_tier := CASE WHEN v_enhancement IS NOT NULL AND v_weakening IS NULL THEN 'enhanced'\r\n                     WHEN v_weakening IS NOT NULL AND v_enhancement IS NULL THEN 'weakened'\r\n                     ELSE v_grant.base_tier END;\r\n      IF ink_product_engine.ink_s5_enabled_v1(p_session) THEN\r\n        v_tier := ink_product_engine.ink_s5_grant_tier_v2(p_session,v_grant.grant_id,v_tier);\r\n      END IF;\r\n      v_root := pg_catalog.gen_random_uuid();\r\n      v_due_at := v_now+ink_product_engine.ink_s5_warning_window_v1(p_session);\r\n      INSERT INTO ink_product_engine.ink_attack_roots_v1 (\r\n        session_id,root_id,source_participant_id,source_epoch,grant_id,acceptance_seq,\r\n        accepted_at,due_at,base_tier,effective_tier,acceptance_receipt_id\r\n      ) VALUES (p_session,v_root,v_member.participant_id,v_member.owner_epoch,v_grant_id,\r\n        v_session.next_acceptance_seq,v_now,v_due_at,v_grant.base_tier,v_tier,v_receipt);\r\n      UPDATE ink_product_engine.ink_sessions_v1 SET next_acceptance_seq=next_acceptance_seq+1 WHERE session_id=p_session;\r\n      PERFORM ink_product_engine.ink_s2_spend_grant_v1(v_grant,v_now,v_receipt,v_root);\r\n      IF v_enhancement IS NOT NULL THEN\r\n        PERFORM ink_product_engine.ink_s2_spend_right_v1(p_session,v_enhancement,v_now,v_receipt,v_root);\r\n      END IF;\r\n      IF v_weakening IS NOT NULL THEN\r\n        PERFORM ink_product_engine.ink_s2_spend_right_v1(p_session,v_weakening,v_now,v_receipt,v_root);\r\n      END IF;\r\n      FOREACH v_target IN ARRAY v_targets LOOP\r\n        SELECT owner_epoch INTO STRICT v_target_epoch FROM ink_product_engine.ink_members_v1\r\n          WHERE session_id=p_session AND participant_id=v_target;\r\n        v_child_id := pg_catalog.gen_random_uuid();\r\n        INSERT INTO ink_product_engine.ink_attack_children_v1\r\n          (session_id,child_id,root_id,target_participant_id,target_epoch,state,warning_event_seq)\r\n        VALUES (p_session,v_child_id,v_root,v_target,v_target_epoch,'pending',\r\n          ink_product_engine.ink_s2_next_event_v1(p_session,v_target));\r\n        v_children := v_children || pg_catalog.jsonb_build_array(pg_catalog.jsonb_build_object(\r\n          'childId',v_child_id,'targetParticipantId',v_target));\r\n      END LOOP;\r\n      v_code := 'ATTACK_ACCEPTED';\r\n      v_detail := pg_catalog.jsonb_build_object('rootId',v_root,'children',v_children,'dueAt',v_due_at,\r\n        'acceptanceSeq',v_session.next_acceptance_seq::text,'tier',v_tier);\r\n    ELSIF p_operation='parry' THEN\r\n      PERFORM ink_product_engine.ink_s2_spend_grant_v1(v_grant,v_now,v_receipt,v_child.root_id);\r\n      UPDATE ink_product_engine.ink_attack_children_v1 SET parry_attempt_receipt_id=v_receipt,\r\n        reflection_tier=CASE WHEN v_tier='enhanced' THEN 'enhanced' END\r\n        WHERE session_id=p_session AND child_id=v_child_id;\r\n      v_detail := pg_catalog.jsonb_build_object('childId',v_child_id);\r\n      IF v_tier='weakened' THEN\r\n        PERFORM ink_product_engine.ink_s5_parry_block_v1(p_session,v_child,v_now,v_receipt);\r\n        v_code := 'PARRY_ACCEPTED';\r\n        v_detail := v_detail || jsonb_build_object('outcome','blocked','effectiveTier','weakened');\r\n      ELSIF v_session.init_canonical_payload->>'variant'='parry_failure' THEN\r\n        PERFORM ink_product_engine.ink_s2_next_event_v1(p_session,v_member.participant_id);\r\n        v_code := 'PARRY_FAILED';\r\n      ELSE\r\n        v_code := 'PARRY_ACCEPTED';\r\n        v_detail := v_detail || pg_catalog.jsonb_build_object('outcome',\r\n          ink_product_engine.ink_s4_resolve_v1(p_session,v_child_id,v_now,true,v_receipt));\r\n      END IF;\r\n    ELSE\r\n      IF EXISTS (SELECT 1 FROM ink_product_engine.ink_rights_v1 WHERE session_id=p_session\r\n        AND owner_participant_id=v_member.participant_id AND owner_epoch=v_member.owner_epoch\r\n        AND kind='protection' AND closed_at IS NULL AND remaining_charges=1 AND v_now<expires_at) THEN\r\n        v_code := 'UNSUPPORTED_PROTECTION_REPLACEMENT'; EXIT input;\r\n      END IF;\r\n      UPDATE ink_product_engine.ink_rights_v1 SET closed_at=expires_at,close_reason='expired'\r\n        WHERE session_id=p_session AND owner_participant_id=v_member.participant_id\r\n          AND kind='protection' AND closed_at IS NULL AND expires_at<=v_now;\r\n      PERFORM ink_product_engine.ink_s2_spend_grant_v1(v_grant,v_now,v_receipt,NULL);\r\n      INSERT INTO ink_product_engine.ink_rights_v1 (session_id,right_id,owner_participant_id,owner_epoch,kind,\r\n        source_grant_id,right_version,installed_at,expires_at,remaining_charges)\r\n      VALUES (p_session,pg_catalog.gen_random_uuid(),v_member.participant_id,v_member.owner_epoch,'protection',\r\n        v_grant_id,1,v_now,CASE WHEN v_tier='enhanced' THEN 'infinity'::timestamptz\r\n        ELSE v_now+CASE WHEN v_tier='weakened' THEN interval '4 seconds' ELSE interval '8 seconds' END END,1);\r\n      v_code := 'PROTECTION_ACTIVE';\r\n    END IF;\r\n  END input;\r\n\r\n  UPDATE ink_product_engine.ink_sessions_v1 SET state_revision=state_revision+1\r\n    WHERE session_id=p_session RETURNING state_revision INTO STRICT v_revision;\r\n  v_response := pg_catalog.jsonb_build_object(\r\n    'ok',v_s4_accepted OR v_code IN ('ATTACK_ACCEPTED','PARRY_ACCEPTED','PARRY_FAILED','PROTECTION_ACTIVE','ADVANCED','RESUMED','MOVED','BOOKMARK_INSTALLED'),\r\n    'code',v_code,'operation',p_operation,'requestId',p_request,'receiptId',v_receipt,\r\n    'authorityReceivedAt',v_now,'stateRevision',v_revision::text) || v_detail;\r\n  PERFORM ink_product_engine.ink_s3_record_v1(p_session,v_receipt,p_scope,p_actor,p_request,p_operation,v_payload,v_now,v_response);\r\n  RETURN v_response;\r\nEND;\r\n$function$\n",
+      "sha256": "f0bccb44d33d130788062fec51eb07d2b3cabeaed74c91a8e7f388caff0ea1aa",
+      "contract": {
+        "owner": "ink_product_owner",
+        "language": "plpgsql",
+        "identityArguments": "p_parent_at timestamp with time zone, p_session uuid, p_request uuid, p_binding jsonb, p_scope text, p_actor uuid, p_operation text, p_payload jsonb",
+        "result": "jsonb",
+        "acl": "{ink_product_owner=X/ink_product_owner}",
+        "kind": "f",
+        "securityDefiner": false,
+        "volatility": "v",
+        "strict": false,
+        "leakproof": false,
+        "parallel": "u",
+        "cost": 100,
+        "rows": 0,
+        "config": [
+          "search_path=\"\""
+        ],
+        "argNames": [
+          "p_parent_at",
+          "p_session",
+          "p_request",
+          "p_binding",
+          "p_scope",
+          "p_actor",
+          "p_operation",
+          "p_payload"
+        ],
+        "argumentDefaults": 0,
+        "variadic": "0",
+        "returnsSet": false,
+        "clientExecute": {
+          "anon": false,
+          "authenticated": false,
+          "service_role": false
+        }
+      }
+    },
+    {
+      "signature": "ink_product_engine.ink_s5_phase1_auto_execute_v1(ink_product_engine.ink_members_v1,text,uuid,uuid,integer,timestamptz)",
+      "definition": "CREATE OR REPLACE FUNCTION ink_product_engine.ink_s5_phase1_auto_execute_v1(p_member ink_product_engine.ink_members_v1, p_item text, p_target uuid, p_parent uuid, p_ordinal integer, p_at timestamp with time zone)\n RETURNS jsonb\n LANGUAGE plpgsql\n SET search_path TO ''\nAS $function$\r\nDECLARE m ink_product_engine.ink_members_v1; v_virtual_grant uuid:=gen_random_uuid(); request uuid:=gen_random_uuid();\r\n slots smallint[]; payload jsonb; operation text; reply jsonb; options jsonb; child uuid;\r\nBEGIN\r\n IF p_item NOT IN('ink','censor','trap','lost_link','parry','shield','correction','bookmark','undo','search','link_index')\r\n  OR NOT ink_product_engine.ink_s5_phase1_enabled_v1(p_member.session_id) THEN RAISE EXCEPTION 'AUTO_ITEM_FORBIDDEN'; END IF;\r\n SELECT * INTO STRICT m FROM ink_product_engine.ink_members_v1 e WHERE (e.session_id,e.participant_id,e.owner_epoch)=\r\n  (p_member.session_id,p_member.participant_id,p_member.owner_epoch) AND e.player_status='playing';\r\n slots:=ink_product_engine.ink_s5_joker_free_slots_v1(m);\r\n IF cardinality(slots)=0 THEN RETURN jsonb_build_object('ok',false,'code','AUTO_NO_TEMPORARY_SLOT'); END IF;\r\n INSERT INTO ink_product_engine.ink_grants_v1(session_id,grant_id,owner_participant_id,owner_epoch,item_id,base_tier,slot_index,granted_at)\r\n VALUES(m.session_id,v_virtual_grant,m.participant_id,m.owner_epoch,p_item,'normal',slots[1],p_at);\r\n UPDATE ink_product_engine.ink_members_v1 SET inventory_version=inventory_version+1\r\n WHERE session_id=m.session_id AND participant_id=m.participant_id RETURNING * INTO m;\r\n operation:=CASE p_item WHEN 'ink' THEN 'attack' WHEN 'shield' THEN 'protect' WHEN 'bookmark' THEN 'bookmark_install'\r\n  WHEN 'trap' THEN 'trap_install' ELSE p_item END;\r\n payload:=jsonb_build_object('grantId',v_virtual_grant,'expectedInventoryVersion',m.inventory_version::text);\r\n IF p_item IN('ink','censor') THEN payload:=payload||jsonb_build_object('targetParticipantIds',ARRAY[p_target]);\r\n ELSIF p_item='lost_link' THEN payload:=payload||jsonb_build_object('targetParticipantId',p_target);\r\n ELSIF p_item='trap' THEN\r\n  options:=ink_product_engine.ink_s4_trap_choices_v1(m.session_id,m,p_target,v_virtual_grant,p_at);\r\n  IF jsonb_array_length(options)=0 THEN RETURN jsonb_build_object('ok',false,'code','AUTO_TRAP_UNAVAILABLE'); END IF;\r\n  payload:=payload||jsonb_build_object('targetParticipantId',p_target,'selectionToken',options->0->>'selectionToken');\r\n ELSIF p_item IN('bookmark','undo') THEN payload:=payload||jsonb_build_object('expectedProgressVersion',m.progress_version::text);\r\n ELSIF p_item IN('search','link_index') THEN\r\n  payload:=payload||jsonb_build_object('expectedProgressVersion',m.progress_version::text,\r\n   'expectedSnapshotId',(ink_product.course_document(m.session_id,m.current_page_id)).id);\r\n ELSIF p_item='parry' THEN\r\n  SELECT c.child_id INTO child FROM ink_product_engine.ink_attack_children_v1 c JOIN ink_product_engine.ink_attack_roots_v1 a USING(session_id,root_id)\r\n  WHERE c.session_id=m.session_id AND c.target_participant_id=m.participant_id AND c.target_epoch=m.owner_epoch\r\n   AND c.state='pending' AND c.parry_attempt_receipt_id IS NULL AND a.accepted_at<=p_at AND a.due_at>p_at ORDER BY a.due_at,c.child_id LIMIT 1;\r\n  IF child IS NULL THEN RETURN jsonb_build_object('ok',false,'code','AUTO_PARRY_UNAVAILABLE'); END IF;\r\n  payload:=jsonb_build_object('grantId',v_virtual_grant,'childId',child);\r\n END IF;\r\n reply:=ink_product_engine.ink_s5_phase1_auto_dispatch_v1(p_at,m.session_id,request,ink_product_engine.ink_s4_client_binding_v1(),'player',m.user_id,operation,payload);\r\n IF reply->>'ok'='true' THEN\r\n  IF EXISTS(SELECT FROM ink_product_engine.ink_grants_v1 g WHERE g.session_id=m.session_id AND g.grant_id=v_virtual_grant AND g.consumed_at IS NULL)\r\n   THEN RAISE EXCEPTION 'AUTO_GRANT_NOT_CONSUMED'; END IF;\r\n  INSERT INTO ink_product_engine.ink_s5_phase1_auto_v1 VALUES(m.session_id,p_parent,p_ordinal,request,v_virtual_grant,p_item,p_target,reply);\r\n END IF;\r\n RETURN reply;\r\nEND $function$\n",
+      "sha256": "00dc7033bc4bc4ff0dd0e54bd15c38f9b6686460c4372940f4588de063787a40",
+      "contract": {
+        "owner": "ink_product_owner",
+        "language": "plpgsql",
+        "identityArguments": "p_member ink_product_engine.ink_members_v1, p_item text, p_target uuid, p_parent uuid, p_ordinal integer, p_at timestamp with time zone",
+        "result": "jsonb",
+        "acl": "{ink_product_owner=X/ink_product_owner}",
+        "kind": "f",
+        "securityDefiner": false,
+        "volatility": "v",
+        "strict": false,
+        "leakproof": false,
+        "parallel": "u",
+        "cost": 100,
+        "rows": 0,
+        "config": [
+          "search_path=\"\""
+        ],
+        "argNames": [
+          "p_member",
+          "p_item",
+          "p_target",
+          "p_parent",
+          "p_ordinal",
+          "p_at"
+        ],
+        "argumentDefaults": 0,
+        "variadic": "0",
+        "returnsSet": false,
+        "clientExecute": {
+          "anon": false,
+          "authenticated": false,
+          "service_role": false
+        }
+      }
+    },
+    {
+      "signature": "ink_product_engine.ink_s5_phase1_enabled_v1(uuid)",
+      "definition": "CREATE OR REPLACE FUNCTION ink_product_engine.ink_s5_phase1_enabled_v1(p_session uuid)\n RETURNS boolean\n LANGUAGE sql\n STABLE\n SET search_path TO ''\nAS $function$\r\n SELECT EXISTS(SELECT FROM ink_product.rooms r JOIN ink_product.s5_phase1_policies_v1 p USING(binding)\r\n WHERE r.session_id=p_session AND r.binding->>'schemaVersion'='candidate-v3')\r\n $function$\n",
+      "sha256": "8ccabdf13ccc5b1e6ef33735e50aaed93a68fe38b7e53981704cd70dc329201e",
+      "contract": {
+        "owner": "ink_product_owner",
+        "language": "sql",
+        "identityArguments": "p_session uuid",
+        "result": "boolean",
+        "acl": "{ink_product_owner=X/ink_product_owner}",
+        "kind": "f",
+        "securityDefiner": false,
+        "volatility": "s",
+        "strict": false,
+        "leakproof": false,
+        "parallel": "u",
+        "cost": 100,
+        "rows": 0,
+        "config": [
+          "search_path=\"\""
+        ],
+        "argNames": [
+          "p_session"
+        ],
+        "argumentDefaults": 0,
+        "variadic": "0",
+        "returnsSet": false,
+        "clientExecute": {
+          "anon": false,
+          "authenticated": false,
+          "service_role": false
+        }
+      }
+    },
+    {
+      "signature": "ink_product_engine.ink_s5_phase2_enabled_v1(uuid)",
+      "definition": "CREATE OR REPLACE FUNCTION ink_product_engine.ink_s5_phase2_enabled_v1(p_session uuid)\n RETURNS boolean\n LANGUAGE sql\n STABLE\n SET search_path TO ''\nAS $function$\r\n SELECT EXISTS(SELECT FROM ink_product.rooms r JOIN ink_product.s5_phase2_policies_v1 p USING(binding) WHERE r.session_id=p_session AND r.binding->>'schemaVersion'='candidate-v3')$function$\n",
+      "sha256": "9c82b33a21f1f7043acd4a3a5afc6da8b064d5442117be4d04ca2652e884de34",
+      "contract": {
+        "owner": "ink_product_owner",
+        "language": "sql",
+        "identityArguments": "p_session uuid",
+        "result": "boolean",
+        "acl": "{ink_product_owner=X/ink_product_owner}",
+        "kind": "f",
+        "securityDefiner": false,
+        "volatility": "s",
+        "strict": false,
+        "leakproof": false,
+        "parallel": "u",
+        "cost": 100,
+        "rows": 0,
+        "config": [
+          "search_path=\"\""
+        ],
+        "argNames": [
+          "p_session"
+        ],
+        "argumentDefaults": 0,
+        "variadic": "0",
+        "returnsSet": false,
+        "clientExecute": {
+          "anon": false,
+          "authenticated": false,
+          "service_role": false
+        }
+      }
+    },
+    {
+      "signature": "ink_product_engine.ink_s5_phase2_trap_v1(uuid,ink_product_engine.ink_members_v1,text,jsonb,timestamptz,uuid,text)",
+      "definition": "CREATE OR REPLACE FUNCTION ink_product_engine.ink_s5_phase2_trap_v1(p_session uuid, p_member ink_product_engine.ink_members_v1, p_operation text, p_payload jsonb, p_at timestamp with time zone, p_receipt uuid, p_tier text)\n RETURNS jsonb\n LANGUAGE plpgsql\n SET search_path TO ''\nAS $function$\r\nDECLARE v_target ink_product_engine.ink_members_v1%ROWTYPE; v_options jsonb; v_destination text; v_trap uuid;\r\nBEGIN\r\n  IF NOT ink_product_engine.ink_s4_fixture_id_v1(p_session)\r\n    OR jsonb_typeof(p_payload->'targetParticipantId') IS DISTINCT FROM 'string'\r\n    OR (p_operation='trap_install' AND (jsonb_typeof(p_payload->'selectionToken') IS DISTINCT FROM 'string'\r\n      OR p_payload-ARRAY['grantId','expectedInventoryVersion','targetParticipantId','selectionToken']<>'{}'::jsonb))\r\n    OR (p_operation='trap_options' AND p_payload-ARRAY['grantId','expectedInventoryVersion','targetParticipantId']<>'{}'::jsonb)\r\n  THEN RETURN jsonb_build_object('accepted',false,'code','INVALID_INPUT'); END IF;\r\n  IF p_tier NOT IN ('normal','weakened') AND NOT (\r\n    p_tier='enhanced' AND ink_product_engine.ink_s5_enabled_v1(p_session)) THEN\r\n    RETURN jsonb_build_object('accepted',false,'code','UNSUPPORTED_TRAP_VARIANT');\r\n  END IF;\r\n  SELECT * INTO v_target FROM ink_product_engine.ink_members_v1 WHERE session_id=p_session\r\n    AND participant_id=(p_payload->>'targetParticipantId')::uuid AND member_role='player'\r\n    AND player_status='playing' AND participant_id<>p_member.participant_id;\r\n  IF NOT FOUND THEN RETURN jsonb_build_object('accepted',false,'code','TARGET_NOT_AVAILABLE'); END IF;\r\n  v_options := ink_product_engine.ink_s4_trap_choices_v1(p_session,p_member,v_target.participant_id,\r\n    (p_payload->>'grantId')::uuid,p_at);\r\n  IF p_operation='trap_options' THEN\r\n    RETURN jsonb_build_object('accepted',true,'code','TRAP_OPTIONS','options',v_options);\r\n  END IF;\r\n  SELECT option->>'pageId' INTO v_destination FROM jsonb_array_elements(v_options || ink_product_engine.ink_s4_trap_choices_v1(p_session,p_member,\r\n      v_target.participant_id,(p_payload->>'grantId')::uuid,p_at-interval '10 seconds')) option\r\n    WHERE option->>'selectionToken'=p_payload->>'selectionToken';\r\n  IF v_destination IS NULL THEN RETURN jsonb_build_object('accepted',false,'code','TRAP_SELECTION_STALE'); END IF;\r\n  IF EXISTS (SELECT 1 FROM ink_product_engine.ink_s4_traps_v1 WHERE session_id=p_session AND participant_id=v_target.participant_id\r\n    AND owner_epoch=v_target.owner_epoch AND page_id=v_target.current_page_id AND revision_id=v_target.current_revision_id AND destination=v_destination AND closed_at IS NULL) THEN\r\n    RETURN jsonb_build_object('accepted',false,'code','TRAP_ALREADY_ARMED');\r\n  END IF;\r\n  IF ink_product_engine.ink_s4_censored_v1(p_session,v_target,v_destination,p_at) THEN\r\n    RETURN jsonb_build_object('accepted',false,'code','CENSORED_LINK');\r\n  END IF;\r\n  IF ink_product_engine.ink_s5_trap_sealed_v1(p_session,v_target,v_destination,p_at) THEN\r\n    RETURN jsonb_build_object('accepted',false,'code','TRAP_SEALED_LINK');\r\n  END IF;\r\n  -- TEST_ONLY: a visit-bound seal must leave a route out of the current page.\r\n  IF p_tier='enhanced' AND NOT EXISTS (\r\n    SELECT FROM ink_product.course_exits(p_session,v_target.current_page_id,v_target.current_revision_id) exit(page_id)\r\n    WHERE exit.page_id<>v_destination\r\n      AND NOT ink_product_engine.ink_s5_trap_sealed_v1(p_session,v_target,exit.page_id,p_at)\r\n      AND NOT ink_product_engine.ink_s4_censored_v1(p_session,v_target,exit.page_id,p_at)\r\n      AND NOT EXISTS(SELECT FROM ink_product_engine.ink_s4_traps_v1 x WHERE x.session_id=p_session AND x.participant_id=v_target.participant_id AND x.owner_epoch=v_target.owner_epoch AND x.page_id=v_target.current_page_id AND x.revision_id=v_target.current_revision_id AND x.destination=exit.page_id AND x.tier='enhanced' AND x.closed_at IS NULL)\r\n  ) THEN RETURN jsonb_build_object('accepted',false,'code','TRAP_LAST_EXIT'); END IF;\r\n  v_trap := gen_random_uuid();\r\n  INSERT INTO ink_product_engine.ink_s4_traps_v1(session_id,trap_id,source_grant_id,participant_id,owner_epoch,\r\n    progress_version,page_id,revision_id,destination,tier,installed_at,expires_at,installed_receipt_id,phase2_contract)\r\n  VALUES(p_session,v_trap,(p_payload->>'grantId')::uuid,v_target.participant_id,v_target.owner_epoch,\r\n    v_target.progress_version,v_target.current_page_id,v_target.current_revision_id,v_destination,p_tier,\r\n    p_at,timestamptz '9999-12-31 23:59:59+00',p_receipt,true);\r\n  PERFORM ink_product_engine.ink_s2_next_event_v1(p_session,v_target.participant_id);\r\n  RETURN jsonb_build_object('accepted',true,'code','TRAP_INSTALLED','trapId',v_trap);\r\nEXCEPTION WHEN invalid_text_representation THEN\r\n  RETURN jsonb_build_object('accepted',false,'code','INVALID_INPUT');\r\nEND\r\n$function$\n",
+      "sha256": "8254e13f1eaa4e897dafd8accdb0373c4ca3afa01442a8929631b37bc5d277a5",
+      "contract": {
+        "owner": "ink_product_owner",
+        "language": "plpgsql",
+        "identityArguments": "p_session uuid, p_member ink_product_engine.ink_members_v1, p_operation text, p_payload jsonb, p_at timestamp with time zone, p_receipt uuid, p_tier text",
+        "result": "jsonb",
+        "acl": "{ink_product_owner=X/ink_product_owner}",
+        "kind": "f",
+        "securityDefiner": false,
+        "volatility": "v",
+        "strict": false,
+        "leakproof": false,
+        "parallel": "u",
+        "cost": 100,
+        "rows": 0,
+        "config": [
+          "search_path=\"\""
+        ],
+        "argNames": [
+          "p_session",
+          "p_member",
+          "p_operation",
+          "p_payload",
+          "p_at",
+          "p_receipt",
+          "p_tier"
+        ],
+        "argumentDefaults": 0,
+        "variadic": "0",
+        "returnsSet": false,
+        "clientExecute": {
+          "anon": false,
+          "authenticated": false,
+          "service_role": false
+        }
+      }
+    },
+    {
+      "signature": "ink_product_engine.ink_s5_phase3_enabled_v1(uuid)",
+      "definition": "CREATE OR REPLACE FUNCTION ink_product_engine.ink_s5_phase3_enabled_v1(p_session uuid)\n RETURNS boolean\n LANGUAGE sql\n STABLE\n SET search_path TO ''\nAS $function$\r\n SELECT EXISTS(SELECT FROM ink_product.rooms r JOIN ink_product.s5_phase3_policies_v1 p USING(binding)WHERE r.session_id=p_session)$function$\n",
+      "sha256": "20fff0ab136ff63ab9383025150be807ec21539b3c7f9b793413d2792844004f",
+      "contract": {
+        "owner": "ink_product_owner",
+        "language": "sql",
+        "identityArguments": "p_session uuid",
+        "result": "boolean",
+        "acl": "{ink_product_owner=X/ink_product_owner}",
+        "kind": "f",
+        "securityDefiner": false,
+        "volatility": "s",
+        "strict": false,
+        "leakproof": false,
+        "parallel": "u",
+        "cost": 100,
+        "rows": 0,
+        "config": [
+          "search_path=\"\""
+        ],
+        "argNames": [
+          "p_session"
+        ],
+        "argumentDefaults": 0,
+        "variadic": "0",
+        "returnsSet": false,
+        "clientExecute": {
+          "anon": false,
+          "authenticated": false,
+          "service_role": false
+        }
+      }
+    },
+    {
+      "signature": "ink_product.read_match_state_v1_grant(uuid,uuid)",
+      "definition": "CREATE OR REPLACE FUNCTION ink_product.read_match_state_v1_grant(p_room uuid, p_actor uuid)\n RETURNS jsonb\n LANGUAGE plpgsql\n SET search_path TO ''\nAS $function$\r\nDECLARE r ink_product.rooms; m ink_product.members; s ink_product.wiki_snapshots; b jsonb; key text; effects jsonb; w jsonb; e ink_product_engine.ink_members_v1; now_at timestamptz := clock_timestamp();\r\nBEGIN\r\n  IF p_actor IS DISTINCT FROM ink_product.request_actor_v1() THEN RAISE EXCEPTION 'PRODUCT_ACTOR_MISMATCH'; END IF;\r\n  SELECT * INTO STRICT r FROM ink_product.rooms WHERE id=p_room AND phase='playing';\r\n  SELECT * INTO STRICT m FROM ink_product.members WHERE room_id=r.id AND actor_id=p_actor AND status='playing';\r\n  SELECT * INTO STRICT s FROM ink_product.wiki_snapshots WHERE id=m.snapshot_id;\r\n  IF ink_product_engine.ink_s5_phase2_enabled_v1(r.session_id) THEN\r\n    PERFORM ink_product.touch_match_presence_v1(r.session_id,m.participant_id,m.owner_epoch);\r\n  ELSE\r\n  INSERT INTO ink_product_engine.ink_s3_presence_v1 VALUES (r.session_id,m.participant_id,m.owner_epoch,clock_timestamp())\r\n    ON CONFLICT (session_id,participant_id,owner_epoch) DO UPDATE SET observed_at=EXCLUDED.observed_at\r\n    WHERE ink_product_engine.ink_s3_presence_v1.observed_at<EXCLUDED.observed_at-interval '2 seconds';\r\n  END IF;\r\n  b := ink_product_engine.get_group_item_s4_state_v1(r.session_id,ink_product_engine.ink_s4_client_binding_v1(),0);\r\n  b := jsonb_set(b,'{self}',(b->'self') || jsonb_build_object('currentPageId',s.page_id,'currentRevisionId',s.revision_id,'currentSnapshotId',s.id));\r\n  IF ink_product_engine.ink_s5_enabled_v1(r.session_id) THEN\r\n    SELECT * INTO STRICT e FROM ink_product_engine.ink_members_v1 WHERE session_id=r.session_id AND user_id=p_actor;\r\n    b := jsonb_set(b,'{inventory}',(SELECT coalesce(jsonb_agg(i.value || jsonb_build_object('baseTier',g.base_tier,\r\n        'modifierKinds',ink_product_engine.ink_s5_grant_modifiers_v2(r.session_id,g.grant_id),\r\n        'effectiveTier',ink_product_engine.ink_s5_grant_tier_v2(r.session_id,g.grant_id,g.base_tier)) ORDER BY i.ordinality),'[]')\r\n      FROM jsonb_array_elements(b->'inventory') WITH ORDINALITY AS i(value,ordinality)\r\n      JOIN ink_product_engine.ink_grants_v1 g ON g.session_id=r.session_id AND g.grant_id=(i.value->>'grantId')::uuid));\r\n    b := jsonb_set(b,'{results}',(SELECT coalesce(jsonb_agg(i.value || jsonb_build_object('defenseKind',CASE\r\n        WHEN c.outcome='reflected' OR (c.outcome='blocked' AND c.resolution_receipt_id=c.parry_attempt_receipt_id) THEN 'parry'\r\n        WHEN c.outcome IN ('blocked','reflection_blocked') THEN 'protection' END) ORDER BY i.ordinality),'[]')\r\n      FROM jsonb_array_elements(b->'results') WITH ORDINALITY AS i(value,ordinality)\r\n      JOIN ink_product_engine.ink_attack_children_v1 c ON c.session_id=r.session_id AND c.child_id=(i.value->>'childId')::uuid));\r\n    b := b || jsonb_build_object('s5TestOnly',true,'s5ModifierPolicy','grant-v2','modifiers',ink_product_engine.ink_s5_modifier_state_v1(e,now_at))\r\n      || jsonb_build_object('lastForcedMove',(SELECT jsonb_build_object('moveId',mv.move_id,'operation',mv.operation,\r\n        'receiptStep',mv.receipt_step,'pageId',mv.to_page_id,'revisionId',mv.to_revision_id,'progressVersion',mv.version_after::text)\r\n        FROM ink_product_engine.ink_moves_v1 mv WHERE (mv.session_id,mv.actor_participant_id,mv.actor_epoch,mv.version_after)=\r\n          (r.session_id,e.participant_id,e.owner_epoch,e.progress_version) AND mv.operation IN ('lost_link','cannon')))\r\n      || ink_product_engine.ink_s5_navigation_state_v1(r.session_id,e,now_at)\r\n      || ink_product_engine.ink_s5_joker_state_v1(r.session_id,e);\r\n  END IF;\r\n  IF ink_product_engine.ink_s5_phase2_enabled_v1(r.session_id)THEN b:=b||jsonb_build_object('phase2Policy',true,'search',ink_product_engine.ink_s5_phase2_search_state_v1(e,now_at));END IF;\r\n  RETURN b;\r\nEND $function$\n",
+      "sha256": "f6fe6cc48ff09294bee9ca394dbc0f14509e6a15b914f10b66cc13501ea8d707",
+      "contract": {
+        "owner": "ink_product_owner",
+        "language": "plpgsql",
+        "identityArguments": "p_room uuid, p_actor uuid",
+        "result": "jsonb",
+        "acl": "{ink_product_owner=X/ink_product_owner}",
+        "kind": "f",
+        "securityDefiner": false,
+        "volatility": "v",
+        "strict": false,
+        "leakproof": false,
+        "parallel": "u",
+        "cost": 100,
+        "rows": 0,
+        "config": [
+          "search_path=\"\""
+        ],
+        "argNames": [
+          "p_room",
+          "p_actor"
+        ],
+        "argumentDefaults": 0,
+        "variadic": "0",
+        "returnsSet": false,
+        "clientExecute": {
+          "anon": false,
+          "authenticated": false,
+          "service_role": false
+        }
+      }
+    },
+    {
+      "signature": "public.get_group_items_product_state_before_followup(uuid,uuid,jsonb)",
+      "definition": "CREATE OR REPLACE FUNCTION public.get_group_items_product_state_before_followup(p_room uuid, p_session uuid, p_binding jsonb)\n RETURNS jsonb\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO ''\nAS $function$\n  DECLARE r ink_product.rooms; m ink_product.members; body jsonb; v_phase2 boolean;\n  BEGIN\n    SELECT * INTO r FROM ink_product.rooms\n      WHERE id=p_room AND session_id=p_session AND binding=p_binding;\n    SELECT * INTO m FROM ink_product.members\n      WHERE room_id=r.id AND actor_id=ink_product.request_actor_v1();\n    IF m.actor_id IS NULL THEN\n      RAISE EXCEPTION 'PRODUCT_MATCH_UNAVAILABLE' USING ERRCODE='42501';\n    END IF;\n    IF r.phase='finished' OR m.status IN ('finished','left') THEN\n      body := '{\"ok\":true,\"code\":\"SESSION_TERMINAL\",\"readOnly\":true,\"canAct\":false}';\n    ELSE\n      IF m.status<>'playing'\n        OR to_regprocedure('ink_product.read_match_state_v1(uuid,uuid)') IS NULL\n      THEN RAISE EXCEPTION 'PRODUCT_MATCH_ENGINE_UNAVAILABLE' USING ERRCODE='55000'; END IF;\n\n      v_phase2 := ink_product_engine.ink_s5_phase2_enabled_v1(r.session_id);\n      IF v_phase2 THEN\n        -- For phase2, eligibility to settle due supply does not rely on\n        -- the state reader's presence upsert. Resolve any due commands first.\n        IF ink_product.advance_due_room_v1(r.id) THEN\n          SELECT * INTO r FROM ink_product.rooms\n            WHERE id=p_room AND session_id=p_session AND binding=p_binding;\n          SELECT * INTO m FROM ink_product.members\n            WHERE room_id=r.id AND actor_id=ink_product.request_actor_v1();\n        END IF;\n        IF r.phase='finished' OR m.status IN ('finished','left') THEN\n          body := '{\"ok\":true,\"code\":\"SESSION_TERMINAL\",\"readOnly\":true,\"canAct\":false}';\n        ELSE\n          EXECUTE 'SELECT ink_product.read_match_state_v1($1,$2)'\n            INTO body USING r.id,m.actor_id;\n          IF jsonb_typeof(body) IS DISTINCT FROM 'object'\n            OR body->>'code' IS DISTINCT FROM 'STATE' THEN\n            RAISE EXCEPTION 'PRODUCT_INVALID_ENGINE_STATE';\n          END IF;\n        END IF;\n      ELSE\n        -- Preserve pre-phase2 ordering for its presence-dependent supplies.\n        EXECUTE 'SELECT ink_product.read_match_state_v1($1,$2)'\n          INTO body USING r.id,m.actor_id;\n        IF jsonb_typeof(body) IS DISTINCT FROM 'object'\n          OR body->>'code' IS DISTINCT FROM 'STATE' THEN\n          RAISE EXCEPTION 'PRODUCT_INVALID_ENGINE_STATE';\n        END IF;\n        IF ink_product.advance_due_room_v1(r.id) THEN\n          SELECT * INTO r FROM ink_product.rooms\n            WHERE id=p_room AND session_id=p_session AND binding=p_binding;\n          SELECT * INTO m FROM ink_product.members\n            WHERE room_id=r.id AND actor_id=ink_product.request_actor_v1();\n          IF r.phase='finished' OR m.status IN ('finished','left') THEN\n            body := '{\"ok\":true,\"code\":\"SESSION_TERMINAL\",\"readOnly\":true,\"canAct\":false}';\n          ELSE\n            EXECUTE 'SELECT ink_product.read_match_state_v1($1,$2)'\n              INTO body USING r.id,m.actor_id;\n            IF body->>'code' IS DISTINCT FROM 'STATE' THEN\n              RAISE EXCEPTION 'PRODUCT_INVALID_ENGINE_STATE';\n            END IF;\n          END IF;\n        END IF;\n      END IF;\n    END IF;\n    RETURN jsonb_build_object('scope',ink_product.match_scope(r,m),'body',\n      body || jsonb_build_object('binding',r.binding,\n        'sessionId',r.session_id,'testOnly',false));\n  END $function$\n",
+      "sha256": "5373eefe337d7e62e2728aed339f921e4e1b71213553cff02d8766d3d5c911fa",
+      "contract": {
+        "owner": "ink_product_owner",
+        "language": "plpgsql",
+        "identityArguments": "p_room uuid, p_session uuid, p_binding jsonb",
+        "result": "jsonb",
+        "acl": "{ink_product_owner=X/ink_product_owner}",
+        "kind": "f",
+        "securityDefiner": true,
+        "volatility": "v",
+        "strict": false,
+        "leakproof": false,
+        "parallel": "u",
+        "cost": 100,
+        "rows": 0,
+        "config": [
+          "search_path=\"\""
+        ],
+        "argNames": [
+          "p_room",
+          "p_session",
+          "p_binding"
+        ],
+        "argumentDefaults": 0,
+        "variadic": "0",
+        "returnsSet": false,
+        "clientExecute": {
+          "anon": false,
+          "authenticated": false,
+          "service_role": false
+        }
+      }
+    }
+  ],
+  "dependencies": [
+    {
+      "signature": "ink_product_engine.get_group_item_s4_state_v1(uuid,jsonb,bigint)",
+      "definition": null,
+      "sha256": "4bb97eb832bca7e9bbbe969e8755253abe81d5a4db8685946508927d54de5f47",
+      "normalizedBodySha256": "21fb2218bcf79397ed8ad0485db4de2036e080de7ab58b85dc2fa6858dade22e",
+      "contract": {
+        "owner": "ink_product_owner",
+        "language": "plpgsql",
+        "identityArguments": "p_session uuid, p_binding jsonb, p_since bigint",
+        "result": "jsonb",
+        "acl": "{ink_product_owner=X/ink_product_owner}",
+        "kind": "f",
+        "securityDefiner": true,
+        "volatility": "s",
+        "strict": false,
+        "leakproof": false,
+        "parallel": "u",
+        "cost": 100,
+        "rows": 0,
+        "config": [
+          "search_path=\"\"",
+          "row_security=on",
+          "TimeZone=UTC"
+        ],
+        "argNames": [
+          "p_session",
+          "p_binding",
+          "p_since"
+        ],
+        "argumentDefaults": 0,
+        "variadic": "0",
+        "returnsSet": false,
+        "clientExecute": {
+          "anon": false,
+          "authenticated": false,
+          "service_role": false
+        }
+      }
+    },
+    {
+      "signature": "ink_product_engine.ink_s2_next_event_v1(uuid,uuid)",
+      "definition": null,
+      "sha256": "01a99d1a7122a3e26803100af7924e90a5324182d21504898945d58ad7dff8aa",
+      "normalizedBodySha256": "0e6b70a7d9a6378716787647b1e360a81dbd2a5ad4cf5424400d50d031d8ed40",
+      "contract": {
+        "owner": "ink_product_owner",
+        "language": "sql",
+        "identityArguments": "p_session uuid, p_participant uuid",
+        "result": "bigint",
+        "acl": "{ink_product_owner=X/ink_product_owner}",
+        "kind": "f",
+        "securityDefiner": false,
+        "volatility": "v",
+        "strict": false,
+        "leakproof": false,
+        "parallel": "u",
+        "cost": 100,
+        "rows": 0,
+        "config": [
+          "search_path=\"\""
+        ],
+        "argNames": [
+          "p_session",
+          "p_participant"
+        ],
+        "argumentDefaults": 0,
+        "variadic": "0",
+        "returnsSet": false,
+        "clientExecute": {
+          "anon": false,
+          "authenticated": false,
+          "service_role": false
+        }
+      }
+    },
+    {
+      "signature": "ink_product_engine.ink_s2_spend_grant_v1(ink_product_engine.ink_grants_v1,timestamptz,uuid,uuid)",
+      "definition": null,
+      "sha256": "d4147e6bdc3fc446e4c7352314cc5cad2955fa3930ca7beeb54087f6606193d8",
+      "normalizedBodySha256": "83f441a7de0c686f9ce35df333d42439311ed2528a155a596242297763d0d871",
+      "contract": {
+        "owner": "ink_product_owner",
+        "language": "plpgsql",
+        "identityArguments": "p_grant ink_product_engine.ink_grants_v1, p_at timestamp with time zone, p_receipt uuid, p_root uuid",
+        "result": "void",
+        "acl": "{ink_product_owner=X/ink_product_owner}",
+        "kind": "f",
+        "securityDefiner": false,
+        "volatility": "v",
+        "strict": false,
+        "leakproof": false,
+        "parallel": "u",
+        "cost": 100,
+        "rows": 0,
+        "config": [
+          "search_path=\"\""
+        ],
+        "argNames": [
+          "p_grant",
+          "p_at",
+          "p_receipt",
+          "p_root"
+        ],
+        "argumentDefaults": 0,
+        "variadic": "0",
+        "returnsSet": false,
+        "clientExecute": {
+          "anon": false,
+          "authenticated": false,
+          "service_role": false
+        }
+      }
+    },
+    {
+      "signature": "ink_product_engine.ink_s3_assert_supply_v1(uuid,timestamptz,timestamptz)",
+      "definition": null,
+      "sha256": "83ed0ce9fc2355fa0d3c99713cd4f5ebe6eb61cd250a691daed8383f2790e1d8",
+      "normalizedBodySha256": "b6f5ac7ebf41c88564793c55f49ae279550af43ee7291c361947feb22036f603",
+      "contract": {
+        "owner": "ink_product_owner",
+        "language": "plpgsql",
+        "identityArguments": "p_session uuid, p_started timestamp with time zone, p_at timestamp with time zone",
+        "result": "void",
+        "acl": "{ink_product_owner=X/ink_product_owner}",
+        "kind": "f",
+        "securityDefiner": false,
+        "volatility": "s",
+        "strict": false,
+        "leakproof": false,
+        "parallel": "u",
+        "cost": 100,
+        "rows": 0,
+        "config": [
+          "search_path=\"\""
+        ],
+        "argNames": [
+          "p_session",
+          "p_started",
+          "p_at"
+        ],
+        "argumentDefaults": 0,
+        "variadic": "0",
+        "returnsSet": false,
+        "clientExecute": {
+          "anon": false,
+          "authenticated": false,
+          "service_role": false
+        }
+      }
+    },
+    {
+      "signature": "ink_product_engine.ink_s3_binding_v1()",
+      "definition": null,
+      "sha256": "ca0d51545b24c3e3143603f2c222fc80e35f1a08fdde5c612cc26cea01ba0758",
+      "normalizedBodySha256": "f07d071b480751086e01ee5c17b9b64e46c0fde092824904c30af00561fc0d63",
+      "contract": {
+        "owner": "ink_product_owner",
+        "language": "sql",
+        "identityArguments": "",
+        "result": "jsonb",
+        "acl": "{ink_product_owner=X/ink_product_owner}",
+        "kind": "f",
+        "securityDefiner": false,
+        "volatility": "i",
+        "strict": false,
+        "leakproof": false,
+        "parallel": "u",
+        "cost": 100,
+        "rows": 0,
+        "config": [
+          "search_path=\"\""
+        ],
+        "argNames": null,
+        "argumentDefaults": 0,
+        "variadic": "0",
+        "returnsSet": false,
+        "clientExecute": {
+          "anon": false,
+          "authenticated": false,
+          "service_role": false
+        }
+      }
+    },
+    {
+      "signature": "ink_product_engine.ink_s3_lock_v1(uuid,timestamptz)",
+      "definition": null,
+      "sha256": "f459fe287b16154704731c0bda047ca7dc3ddea32c6d6b290c91ff7e0fd9ef62",
+      "normalizedBodySha256": "e38b6f9cf669ee24e06ea2b4474cbf2632135f4da2e5e7f7e870c8e822981707",
+      "contract": {
+        "owner": "ink_product_owner",
+        "language": "plpgsql",
+        "identityArguments": "p_session uuid, p_authority_at timestamp with time zone",
+        "result": "ink_product_engine.ink_sessions_v1",
+        "acl": "{ink_product_owner=X/ink_product_owner}",
+        "kind": "f",
+        "securityDefiner": false,
+        "volatility": "v",
+        "strict": false,
+        "leakproof": false,
+        "parallel": "u",
+        "cost": 100,
+        "rows": 0,
+        "config": [
+          "search_path=\"\""
+        ],
+        "argNames": [
+          "p_session",
+          "p_authority_at"
+        ],
+        "argumentDefaults": 0,
+        "variadic": "0",
+        "returnsSet": false,
+        "clientExecute": {
+          "anon": false,
+          "authenticated": false,
+          "service_role": false
+        }
+      }
+    },
+    {
+      "signature": "ink_product_engine.ink_s3_record_v1(uuid,uuid,text,uuid,uuid,text,jsonb,timestamptz,jsonb)",
+      "definition": null,
+      "sha256": "0bde6012e33a284f243b95e78a6aa2af6240a51819ed9c4bf9e89cea1a0c4c77",
+      "normalizedBodySha256": "f40663bf688efbf0632b0f051104349de074f58c679c61ecef16c0b6e42f573c",
+      "contract": {
+        "owner": "ink_product_owner",
+        "language": "sql",
+        "identityArguments": "p_session uuid, p_receipt uuid, p_scope text, p_actor uuid, p_request uuid, p_operation text, p_payload jsonb, p_at timestamp with time zone, p_reply jsonb",
+        "result": "void",
+        "acl": "{ink_product_owner=X/ink_product_owner}",
+        "kind": "f",
+        "securityDefiner": false,
+        "volatility": "v",
+        "strict": false,
+        "leakproof": false,
+        "parallel": "u",
+        "cost": 100,
+        "rows": 0,
+        "config": [
+          "search_path=\"\""
+        ],
+        "argNames": [
+          "p_session",
+          "p_receipt",
+          "p_scope",
+          "p_actor",
+          "p_request",
+          "p_operation",
+          "p_payload",
+          "p_at",
+          "p_reply"
+        ],
+        "argumentDefaults": 0,
+        "variadic": "0",
+        "returnsSet": false,
+        "clientExecute": {
+          "anon": false,
+          "authenticated": false,
+          "service_role": false
+        }
+      }
+    },
+    {
+      "signature": "ink_product_engine.ink_s3_tick_v1(uuid,timestamptz,uuid,boolean)",
+      "definition": null,
+      "sha256": "7fdcdc8450fb3b204a8e30151bbd5c6df2d77542c33df9645abec16d01ae20b8",
+      "normalizedBodySha256": "7680d5c357d644f0b973a2a4056798c166d786b3fb22ac7388905aab86a2f70a",
+      "contract": {
+        "owner": "ink_product_owner",
+        "language": "plpgsql",
+        "identityArguments": "p_session uuid, p_at timestamp with time zone, p_receipt uuid, p_initial boolean",
+        "result": "integer",
+        "acl": "{ink_product_owner=X/ink_product_owner}",
+        "kind": "f",
+        "securityDefiner": false,
+        "volatility": "v",
+        "strict": false,
+        "leakproof": false,
+        "parallel": "u",
+        "cost": 100,
+        "rows": 0,
+        "config": [
+          "search_path=\"\""
+        ],
+        "argNames": [
+          "p_session",
+          "p_at",
+          "p_receipt",
+          "p_initial"
+        ],
+        "argumentDefaults": 0,
+        "variadic": "0",
+        "returnsSet": false,
+        "clientExecute": {
+          "anon": false,
+          "authenticated": false,
+          "service_role": false
+        }
+      }
+    },
+    {
+      "signature": "ink_product_engine.ink_s4_apply_v1_grant(uuid,ink_product_engine.ink_members_v1,text,jsonb,timestamptz,uuid)",
+      "definition": null,
+      "sha256": "8e7d49a8ce7f59ea7e5ea480a3b212b390c479727757e1c6a921846ac48e4ab9",
+      "normalizedBodySha256": "611fe1c264cd83f59262ff5ec1f7a1cf624a3621ec5d2308020eec622fc0d47b",
+      "contract": {
+        "owner": "ink_product_owner",
+        "language": "plpgsql",
+        "identityArguments": "p_session uuid, p_member ink_product_engine.ink_members_v1, p_operation text, p_payload jsonb, p_at timestamp with time zone, p_receipt uuid",
+        "result": "jsonb",
+        "acl": "{ink_product_owner=X/ink_product_owner}",
+        "kind": "f",
+        "securityDefiner": false,
+        "volatility": "v",
+        "strict": false,
+        "leakproof": false,
+        "parallel": "u",
+        "cost": 100,
+        "rows": 0,
+        "config": [
+          "search_path=\"\""
+        ],
+        "argNames": [
+          "p_session",
+          "p_member",
+          "p_operation",
+          "p_payload",
+          "p_at",
+          "p_receipt"
+        ],
+        "argumentDefaults": 0,
+        "variadic": "0",
+        "returnsSet": false,
+        "clientExecute": {
+          "anon": false,
+          "authenticated": false,
+          "service_role": false
+        }
+      }
+    },
+    {
+      "signature": "ink_product_engine.ink_s4_apply_v1(uuid,ink_product_engine.ink_members_v1,text,jsonb,timestamptz,uuid)",
+      "definition": null,
+      "sha256": "c011a9089b37df55eacf4bafe46ed0ddea35bfe31dc7a9abbaea6c1f4bbcfc2f",
+      "normalizedBodySha256": "f8662580671a44b9a4aa4c883f467b2b92b9d2d3e8ed11a62a23caa0eec0e5db",
+      "contract": {
+        "owner": "ink_product_owner",
+        "language": "sql",
+        "identityArguments": "p_session uuid, p_member ink_product_engine.ink_members_v1, p_operation text, p_payload jsonb, p_at timestamp with time zone, p_receipt uuid",
+        "result": "jsonb",
+        "acl": "{ink_product_owner=X/ink_product_owner}",
+        "kind": "f",
+        "securityDefiner": false,
+        "volatility": "v",
+        "strict": false,
+        "leakproof": false,
+        "parallel": "u",
+        "cost": 100,
+        "rows": 0,
+        "config": [
+          "search_path=\"\""
+        ],
+        "argNames": [
+          "p_session",
+          "p_member",
+          "p_operation",
+          "p_payload",
+          "p_at",
+          "p_receipt"
+        ],
+        "argumentDefaults": 0,
+        "variadic": "0",
+        "returnsSet": false,
+        "clientExecute": {
+          "anon": false,
+          "authenticated": false,
+          "service_role": false
+        }
+      }
+    },
+    {
+      "signature": "ink_product_engine.ink_s4_attack_defense_v1(uuid,ink_product_engine.ink_members_v1,text,jsonb,timestamptz,uuid,text)",
+      "definition": null,
+      "sha256": "a7961336bc5cefb4c36978f5cb180dd175fff6fb6576c9858ffd0fca7431eb9d",
+      "normalizedBodySha256": "b5d844450dfc8839bd78f326d248d09d9da23b7171eb479364142984d12ba686",
+      "contract": {
+        "owner": "ink_product_owner",
+        "language": "plpgsql",
+        "identityArguments": "p_session uuid, p_member ink_product_engine.ink_members_v1, p_operation text, p_payload jsonb, p_at timestamp with time zone, p_receipt uuid, p_tier text",
+        "result": "jsonb",
+        "acl": "{ink_product_owner=X/ink_product_owner}",
+        "kind": "f",
+        "securityDefiner": false,
+        "volatility": "v",
+        "strict": false,
+        "leakproof": false,
+        "parallel": "u",
+        "cost": 100,
+        "rows": 0,
+        "config": [
+          "search_path=\"\""
+        ],
+        "argNames": [
+          "p_session",
+          "p_member",
+          "p_operation",
+          "p_payload",
+          "p_at",
+          "p_receipt",
+          "p_tier"
+        ],
+        "argumentDefaults": 0,
+        "variadic": "0",
+        "returnsSet": false,
+        "clientExecute": {
+          "anon": false,
+          "authenticated": false,
+          "service_role": false
+        }
+      }
+    },
+    {
+      "signature": "ink_product_engine.ink_s4_censored_v1(uuid,ink_product_engine.ink_members_v1,text,timestamptz)",
+      "definition": null,
+      "sha256": "006d8a4acd4169fd51a65f5e945a0129b71704b2793efca1696c60b39e566f0e",
+      "normalizedBodySha256": "09b2afcfe7fdfdfa24d4506b6ea86361e4882a1bcf5fe4f2d08481728f8b2a71",
+      "contract": {
+        "owner": "ink_product_owner",
+        "language": "sql",
+        "identityArguments": "p_session uuid, p_member ink_product_engine.ink_members_v1, p_destination text, p_at timestamp with time zone",
+        "result": "boolean",
+        "acl": "{ink_product_owner=X/ink_product_owner}",
+        "kind": "f",
+        "securityDefiner": false,
+        "volatility": "s",
+        "strict": false,
+        "leakproof": false,
+        "parallel": "u",
+        "cost": 100,
+        "rows": 0,
+        "config": [
+          "search_path=\"\""
+        ],
+        "argNames": [
+          "p_session",
+          "p_member",
+          "p_destination",
+          "p_at"
+        ],
+        "argumentDefaults": 0,
+        "variadic": "0",
+        "returnsSet": false,
+        "clientExecute": {
+          "anon": false,
+          "authenticated": false,
+          "service_role": false
+        }
+      }
+    },
+    {
+      "signature": "ink_product_engine.ink_s4_client_binding_v1()",
+      "definition": null,
+      "sha256": "fb54bf41ffde6a52d16d1de22c2ddcf5531321dcb6b6d8f828237c62f518ff05",
+      "normalizedBodySha256": "e779fafe729ff5d4f6a5bf1e7ddb74aff6e24c749058fc8eff4051e5218a0b42",
+      "contract": {
+        "owner": "ink_product_owner",
+        "language": "sql",
+        "identityArguments": "",
+        "result": "jsonb",
+        "acl": "{ink_product_owner=X/ink_product_owner}",
+        "kind": "f",
+        "securityDefiner": false,
+        "volatility": "i",
+        "strict": false,
+        "leakproof": false,
+        "parallel": "u",
+        "cost": 100,
+        "rows": 0,
+        "config": [
+          "search_path=\"\""
+        ],
+        "argNames": null,
+        "argumentDefaults": 0,
+        "variadic": "0",
+        "returnsSet": false,
+        "clientExecute": {
+          "anon": false,
+          "authenticated": false,
+          "service_role": false
+        }
+      }
+    },
+    {
+      "signature": "ink_product_engine.ink_s4_dispatch_v1_grant(uuid,uuid,jsonb,text,uuid,text,jsonb)",
+      "definition": null,
+      "sha256": "6f73cbdcefd52931aca3119f6e6ace3c5a389e9a2ecd5b9a8ad296e40aaa1ad9",
+      "normalizedBodySha256": "bc4842041376a69a88bbc25aba020271a82993e7f5c7936993ffdf2000e7d1d6",
+      "contract": {
+        "owner": "ink_product_owner",
+        "language": "plpgsql",
+        "identityArguments": "p_session uuid, p_request uuid, p_binding jsonb, p_scope text, p_actor uuid, p_operation text, p_payload jsonb",
+        "result": "jsonb",
+        "acl": "{ink_product_owner=X/ink_product_owner}",
+        "kind": "f",
+        "securityDefiner": false,
+        "volatility": "v",
+        "strict": false,
+        "leakproof": false,
+        "parallel": "u",
+        "cost": 100,
+        "rows": 0,
+        "config": [
+          "search_path=\"\""
+        ],
+        "argNames": [
+          "p_session",
+          "p_request",
+          "p_binding",
+          "p_scope",
+          "p_actor",
+          "p_operation",
+          "p_payload"
+        ],
+        "argumentDefaults": 0,
+        "variadic": "0",
+        "returnsSet": false,
+        "clientExecute": {
+          "anon": false,
+          "authenticated": false,
+          "service_role": false
+        }
+      }
+    },
+    {
+      "signature": "ink_product_engine.ink_s4_expire_traps_v1(uuid,timestamptz,uuid)",
+      "definition": null,
+      "sha256": "b08ba3be16741b81710a721d1d793aa139b7a3d838056f9d041ece99133cd43e",
+      "normalizedBodySha256": "1d1acbff3bb654e0de9f04857ffd5f2ee699e9ba23bc4dd898b2e6be813673aa",
+      "contract": {
+        "owner": "ink_product_owner",
+        "language": "sql",
+        "identityArguments": "p_session uuid, p_at timestamp with time zone, p_receipt uuid",
+        "result": "void",
+        "acl": "{ink_product_owner=X/ink_product_owner}",
+        "kind": "f",
+        "securityDefiner": false,
+        "volatility": "v",
+        "strict": false,
+        "leakproof": false,
+        "parallel": "u",
+        "cost": 100,
+        "rows": 0,
+        "config": [
+          "search_path=\"\""
+        ],
+        "argNames": [
+          "p_session",
+          "p_at",
+          "p_receipt"
+        ],
+        "argumentDefaults": 0,
+        "variadic": "0",
+        "returnsSet": false,
+        "clientExecute": {
+          "anon": false,
+          "authenticated": false,
+          "service_role": false
+        }
+      }
+    },
+    {
+      "signature": "ink_product_engine.ink_s4_fixture_id_v1(uuid)",
+      "definition": null,
+      "sha256": "cfe71a69d3d653ffb88eceb1fa072bd4de510b315c68c9c5d79b479f619a2700",
+      "normalizedBodySha256": "c13debaffae4dbc63e5710a761353fd7ccccdf5f9cbfc17ba833d4503d76091f",
+      "contract": {
+        "owner": "ink_product_owner",
+        "language": "sql",
+        "identityArguments": "p_session uuid",
+        "result": "boolean",
+        "acl": "{ink_product_owner=X/ink_product_owner}",
+        "kind": "f",
+        "securityDefiner": false,
+        "volatility": "i",
+        "strict": true,
+        "leakproof": false,
+        "parallel": "u",
+        "cost": 100,
+        "rows": 0,
+        "config": [
+          "search_path=\"\""
+        ],
+        "argNames": [
+          "p_session"
+        ],
+        "argumentDefaults": 0,
+        "variadic": "0",
+        "returnsSet": false,
+        "clientExecute": {
+          "anon": false,
+          "authenticated": false,
+          "service_role": false
+        }
+      }
+    },
+    {
+      "signature": "ink_product_engine.ink_s4_matches_v1(ink_product_engine.ink_sessions_v1)",
+      "definition": null,
+      "sha256": "eb0f1b55924c6417e548852fab611cdde25f45e2464ed877b92bbc821f3521e0",
+      "normalizedBodySha256": "23ebffe32b6f0d7d416a2768883597c4d69f1430b3f464aca92c27d7f6fa63fe",
+      "contract": {
+        "owner": "ink_product_owner",
+        "language": "sql",
+        "identityArguments": "p_session ink_product_engine.ink_sessions_v1",
+        "result": "boolean",
+        "acl": "{ink_product_owner=X/ink_product_owner}",
+        "kind": "f",
+        "securityDefiner": false,
+        "volatility": "s",
+        "strict": false,
+        "leakproof": false,
+        "parallel": "u",
+        "cost": 100,
+        "rows": 0,
+        "config": [
+          "search_path=\"\""
+        ],
+        "argNames": [
+          "p_session"
+        ],
+        "argumentDefaults": 0,
+        "variadic": "0",
+        "returnsSet": false,
+        "clientExecute": {
+          "anon": false,
+          "authenticated": false,
+          "service_role": false
+        }
+      }
+    },
+    {
+      "signature": "ink_product_engine.ink_s4_navigation_v1(uuid,ink_product_engine.ink_members_v1,text,jsonb,timestamptz,uuid,text)",
+      "definition": null,
+      "sha256": "3bb40ddeed32c56d8e338601c937d036503fc7e44425080de301ac5880d5f1ac",
+      "normalizedBodySha256": "6b57f7e132e8480c9f2327d778afbbadd95d6e628879b239c96db9f27e48413d",
+      "contract": {
+        "owner": "ink_product_owner",
+        "language": "plpgsql",
+        "identityArguments": "p_session uuid, p_member ink_product_engine.ink_members_v1, p_operation text, p_payload jsonb, p_at timestamp with time zone, p_receipt uuid, p_tier text",
+        "result": "jsonb",
+        "acl": "{ink_product_owner=X/ink_product_owner}",
+        "kind": "f",
+        "securityDefiner": false,
+        "volatility": "v",
+        "strict": false,
+        "leakproof": false,
+        "parallel": "u",
+        "cost": 100,
+        "rows": 0,
+        "config": [
+          "search_path=\"\""
+        ],
+        "argNames": [
+          "p_session",
+          "p_member",
+          "p_operation",
+          "p_payload",
+          "p_at",
+          "p_receipt",
+          "p_tier"
+        ],
+        "argumentDefaults": 0,
+        "variadic": "0",
+        "returnsSet": false,
+        "clientExecute": {
+          "anon": false,
+          "authenticated": false,
+          "service_role": false
+        }
+      }
+    },
+    {
+      "signature": "ink_product_engine.ink_s4_trap_choices_v1(uuid,ink_product_engine.ink_members_v1,uuid,uuid,timestamptz)",
+      "definition": "CREATE OR REPLACE FUNCTION ink_product_engine.ink_s4_trap_choices_v1(p_session uuid, p_member ink_product_engine.ink_members_v1, p_target uuid, p_grant uuid, p_at timestamp with time zone)\n RETURNS jsonb\n LANGUAGE sql\n STABLE\n SET search_path TO ''\nAS $function$\r\n  SELECT coalesce(jsonb_agg(jsonb_build_object('pageId',link.destination,'selectionToken',\r\n    encode(sha256(c.private_rng_seed||sha256(convert_to(jsonb_build_array(\r\n      's4-trap-token-v1',p_session,p_member.participant_id,p_member.owner_epoch,p_grant,\r\n      m.participant_id,m.owner_epoch,m.progress_version,m.current_page_id,m.current_revision_id,\r\n      link.destination,floor(extract(epoch FROM p_at)/10))::text,'UTF8'))),'hex')) ORDER BY link.destination),'[]'::jsonb)\r\n  FROM ink_product_engine.ink_members_v1 m JOIN ink_product_engine.ink_s3_sessions_v1 c USING(session_id)\r\n  CROSS JOIN LATERAL ink_product.course_exits(p_session,m.current_page_id,m.current_revision_id) link(destination)\r\n  WHERE ink_product_engine.ink_s4_fixture_id_v1(p_session) AND m.session_id=p_session AND m.participant_id=p_target\r\n    AND m.participant_id<>p_member.participant_id AND m.member_role='player' AND m.player_status='playing'\r\n$function$\n",
+      "sha256": "3276286f5db72342ac35d818a2218956a7818cdf5ac79361091263b1640c0ea5",
+      "normalizedBodySha256": "5d5eeeffa37dcd9e365d8ebe7811fb19aaf2525a03db2e4d659835e4d54fb891",
+      "contract": {
+        "owner": "ink_product_owner",
+        "language": "sql",
+        "identityArguments": "p_session uuid, p_member ink_product_engine.ink_members_v1, p_target uuid, p_grant uuid, p_at timestamp with time zone",
+        "result": "jsonb",
+        "acl": "{ink_product_owner=X/ink_product_owner}",
+        "kind": "f",
+        "securityDefiner": false,
+        "volatility": "s",
+        "strict": false,
+        "leakproof": false,
+        "parallel": "u",
+        "cost": 100,
+        "rows": 0,
+        "config": [
+          "search_path=\"\""
+        ],
+        "argNames": [
+          "p_session",
+          "p_member",
+          "p_target",
+          "p_grant",
+          "p_at"
+        ],
+        "argumentDefaults": 0,
+        "variadic": "0",
+        "returnsSet": false,
+        "clientExecute": {
+          "anon": false,
+          "authenticated": false,
+          "service_role": false
+        }
+      }
+    },
+    {
+      "signature": "ink_product_engine.ink_s5_apply_v1(ink_product_engine.ink_members_v1,text,jsonb,timestamptz,uuid)",
+      "definition": null,
+      "sha256": "77049c18c9f853d112976014773a47bd6949d0c8caa6fe14a0e8eea7af1e6f6e",
+      "normalizedBodySha256": "14ec3266bc7e321ca5ff018aedcb9f52b3abd2c612b139b10d82d4c0bfdbc72f",
+      "contract": {
+        "owner": "ink_product_owner",
+        "language": "sql",
+        "identityArguments": "p_member ink_product_engine.ink_members_v1, p_operation text, p_payload jsonb, p_at timestamp with time zone, p_receipt uuid",
+        "result": "jsonb",
+        "acl": "{ink_product_owner=X/ink_product_owner}",
+        "kind": "f",
+        "securityDefiner": false,
+        "volatility": "v",
+        "strict": false,
+        "leakproof": false,
+        "parallel": "u",
+        "cost": 100,
+        "rows": 0,
+        "config": [
+          "search_path=\"\""
+        ],
+        "argNames": [
+          "p_member",
+          "p_operation",
+          "p_payload",
+          "p_at",
+          "p_receipt"
+        ],
+        "argumentDefaults": 0,
+        "variadic": "0",
+        "returnsSet": false,
+        "clientExecute": {
+          "anon": false,
+          "authenticated": false,
+          "service_role": false
+        }
+      }
+    },
+    {
+      "signature": "ink_product_engine.ink_s5_attack_v1_grant(uuid,ink_product_engine.ink_members_v1,ink_product_engine.ink_members_v1,text,jsonb,timestamptz,uuid,text,boolean)",
+      "definition": null,
+      "sha256": "cb2f53fb2675d144df1795bcbdceb563ab3785d04869215db1c133afbc424aa8",
+      "normalizedBodySha256": "8ed1993c643f3add1aa8b144c7bd83d3a622b3ac240b50caeaa0e7410e5ca6b1",
+      "contract": {
+        "owner": "ink_product_owner",
+        "language": "plpgsql",
+        "identityArguments": "p_session uuid, p_member ink_product_engine.ink_members_v1, p_target ink_product_engine.ink_members_v1, p_operation text, p_payload jsonb, p_at timestamp with time zone, p_receipt uuid, p_tier text, p_apply boolean",
+        "result": "jsonb",
+        "acl": "{ink_product_owner=X/ink_product_owner}",
+        "kind": "f",
+        "securityDefiner": false,
+        "volatility": "v",
+        "strict": false,
+        "leakproof": false,
+        "parallel": "u",
+        "cost": 100,
+        "rows": 0,
+        "config": [
+          "search_path=\"\""
+        ],
+        "argNames": [
+          "p_session",
+          "p_member",
+          "p_target",
+          "p_operation",
+          "p_payload",
+          "p_at",
+          "p_receipt",
+          "p_tier",
+          "p_apply"
+        ],
+        "argumentDefaults": 0,
+        "variadic": "0",
+        "returnsSet": false,
+        "clientExecute": {
+          "anon": false,
+          "authenticated": false,
+          "service_role": false
+        }
+      }
+    },
+    {
+      "signature": "ink_product_engine.ink_s5_attack_v1(uuid,ink_product_engine.ink_members_v1,ink_product_engine.ink_members_v1,text,jsonb,timestamptz,uuid,text,boolean)",
+      "definition": null,
+      "sha256": "96912384d7b03ed39c9c8dc51d31a8d4e40874337b52c346ea17844f337c3519",
+      "normalizedBodySha256": "e7af004bdf4ac5f77776d61501288bc2a24eaa93fc53d7f700a1a075ec1a366f",
+      "contract": {
+        "owner": "ink_product_owner",
+        "language": "sql",
+        "identityArguments": "p_session uuid, p_member ink_product_engine.ink_members_v1, p_target ink_product_engine.ink_members_v1, p_operation text, p_payload jsonb, p_at timestamp with time zone, p_receipt uuid, p_tier text, p_apply boolean",
+        "result": "jsonb",
+        "acl": "{ink_product_owner=X/ink_product_owner}",
+        "kind": "f",
+        "securityDefiner": false,
+        "volatility": "v",
+        "strict": false,
+        "leakproof": false,
+        "parallel": "u",
+        "cost": 100,
+        "rows": 0,
+        "config": [
+          "search_path=\"\""
+        ],
+        "argNames": [
+          "p_session",
+          "p_member",
+          "p_target",
+          "p_operation",
+          "p_payload",
+          "p_at",
+          "p_receipt",
+          "p_tier",
+          "p_apply"
+        ],
+        "argumentDefaults": 0,
+        "variadic": "0",
+        "returnsSet": false,
+        "clientExecute": {
+          "anon": false,
+          "authenticated": false,
+          "service_role": false
+        }
+      }
+    },
+    {
+      "signature": "ink_product_engine.ink_s5_bind_pending_v2()",
+      "definition": null,
+      "sha256": "4c83cde54ee2f6864a6c6985aa8260c4683e3d724dfddeba2914f72041f21778",
+      "normalizedBodySha256": "639d1160de8a098cf229a9b3fe97fa45931392f1e34293afac0d799e529155ab",
+      "contract": {
+        "owner": "ink_product_owner",
+        "language": "plpgsql",
+        "identityArguments": "",
+        "result": "trigger",
+        "acl": "{ink_product_owner=X/ink_product_owner}",
+        "kind": "f",
+        "securityDefiner": false,
+        "volatility": "v",
+        "strict": false,
+        "leakproof": false,
+        "parallel": "u",
+        "cost": 100,
+        "rows": 0,
+        "config": [
+          "search_path=\"\""
+        ],
+        "argNames": null,
+        "argumentDefaults": 0,
+        "variadic": "0",
+        "returnsSet": false,
+        "clientExecute": {
+          "anon": false,
+          "authenticated": false,
+          "service_role": false
+        }
+      }
+    },
+    {
+      "signature": "ink_product_engine.ink_s5_close_modifier_units_v2()",
+      "definition": null,
+      "sha256": "22078c31ab0d3a1a5e3d5f26021cdae50950ba1a6e03e97aa3d3cbff262d03d7",
+      "normalizedBodySha256": "876f9ad26f0b34a5a7367357ed2357a6d4f9a9614fc56d635d7c0fa9a79bd1eb",
+      "contract": {
+        "owner": "ink_product_owner",
+        "language": "plpgsql",
+        "identityArguments": "",
+        "result": "trigger",
+        "acl": "{ink_product_owner=X/ink_product_owner}",
+        "kind": "f",
+        "securityDefiner": false,
+        "volatility": "v",
+        "strict": false,
+        "leakproof": false,
+        "parallel": "u",
+        "cost": 100,
+        "rows": 0,
+        "config": [
+          "search_path=\"\""
+        ],
+        "argNames": null,
+        "argumentDefaults": 0,
+        "variadic": "0",
+        "returnsSet": false,
+        "clientExecute": {
+          "anon": false,
+          "authenticated": false,
+          "service_role": false
+        }
+      }
+    },
+    {
+      "signature": "ink_product_engine.ink_s5_enabled_v1(uuid)",
+      "definition": null,
+      "sha256": "2b663db446e3cf37e836fa09cd3b40e89a7a90275ee162d9098de20a8c692757",
+      "normalizedBodySha256": "7b758a1dcbbcf7e73731006273746872558af2e35a236094ca38959c96998499",
+      "contract": {
+        "owner": "ink_product_owner",
+        "language": "sql",
+        "identityArguments": "p_session uuid",
+        "result": "boolean",
+        "acl": "{ink_product_owner=X/ink_product_owner}",
+        "kind": "f",
+        "securityDefiner": false,
+        "volatility": "s",
+        "strict": false,
+        "leakproof": false,
+        "parallel": "u",
+        "cost": 100,
+        "rows": 0,
+        "config": [
+          "search_path=\"\""
+        ],
+        "argNames": [
+          "p_session"
+        ],
+        "argumentDefaults": 0,
+        "variadic": "0",
+        "returnsSet": false,
+        "clientExecute": {
+          "anon": false,
+          "authenticated": false,
+          "service_role": false
+        }
+      }
+    },
+    {
+      "signature": "ink_product_engine.ink_s5_grant_modifiers_v2(uuid,uuid)",
+      "definition": null,
+      "sha256": "d807d568bb0fde89332afc0672d1274629625ebc1d0cdad549779a452f40f6ff",
+      "normalizedBodySha256": "e3c7a979ba2a55c9dd1360b0fd5a01c5c10ae21722682ebf4c4f1419f9ed6e9b",
+      "contract": {
+        "owner": "ink_product_owner",
+        "language": "sql",
+        "identityArguments": "p_session uuid, p_grant uuid",
+        "result": "text[]",
+        "acl": "{ink_product_owner=X/ink_product_owner}",
+        "kind": "f",
+        "securityDefiner": false,
+        "volatility": "s",
+        "strict": false,
+        "leakproof": false,
+        "parallel": "u",
+        "cost": 100,
+        "rows": 0,
+        "config": [
+          "search_path=\"\""
+        ],
+        "argNames": [
+          "p_session",
+          "p_grant"
+        ],
+        "argumentDefaults": 0,
+        "variadic": "0",
+        "returnsSet": false,
+        "clientExecute": {
+          "anon": false,
+          "authenticated": false,
+          "service_role": false
+        }
+      }
+    },
+    {
+      "signature": "ink_product_engine.ink_s5_grant_tier_v2(uuid,uuid,text)",
+      "definition": null,
+      "sha256": "b26bb0965ded877e3c6be8d6fe865954e5eeb0d6860dc03ea94b8b0a519d49d7",
+      "normalizedBodySha256": "c039bf150ded6c2cef5e63b705cd600bcd65f3032dab4690a2c04da7ff92000b",
+      "contract": {
+        "owner": "ink_product_owner",
+        "language": "sql",
+        "identityArguments": "p_session uuid, p_grant uuid, p_base text",
+        "result": "text",
+        "acl": "{ink_product_owner=X/ink_product_owner}",
+        "kind": "f",
+        "securityDefiner": false,
+        "volatility": "s",
+        "strict": false,
+        "leakproof": false,
+        "parallel": "u",
+        "cost": 100,
+        "rows": 0,
+        "config": [
+          "search_path=\"\""
+        ],
+        "argNames": [
+          "p_session",
+          "p_grant",
+          "p_base"
+        ],
+        "argumentDefaults": 0,
+        "variadic": "0",
+        "returnsSet": false,
+        "clientExecute": {
+          "anon": false,
+          "authenticated": false,
+          "service_role": false
+        }
+      }
+    },
+    {
+      "signature": "ink_product_engine.ink_s5_is_sealed_v1(ink_product_engine.ink_members_v1,timestamptz)",
+      "definition": null,
+      "sha256": "87e7648a9eb66df3ae88dd89890037c2898ae4f7c8df8dabc9f68b05c2d2bc4f",
+      "normalizedBodySha256": "fcbf45fdb18ecfe9d55202594b912cc443e5143ca8928dc1ca1aa4143067c035",
+      "contract": {
+        "owner": "ink_product_owner",
+        "language": "sql",
+        "identityArguments": "p_member ink_product_engine.ink_members_v1, p_at timestamp with time zone",
+        "result": "boolean",
+        "acl": "{ink_product_owner=X/ink_product_owner}",
+        "kind": "f",
+        "securityDefiner": false,
+        "volatility": "s",
+        "strict": false,
+        "leakproof": false,
+        "parallel": "u",
+        "cost": 100,
+        "rows": 0,
+        "config": [
+          "search_path=\"\""
+        ],
+        "argNames": [
+          "p_member",
+          "p_at"
+        ],
+        "argumentDefaults": 0,
+        "variadic": "0",
+        "returnsSet": false,
+        "clientExecute": {
+          "anon": false,
+          "authenticated": false,
+          "service_role": false
+        }
+      }
+    },
+    {
+      "signature": "ink_product_engine.ink_s5_joker_free_slots_v1(ink_product_engine.ink_members_v1)",
+      "definition": null,
+      "sha256": "499e6f09c0527849309247120f76fce0fbedbf84539a70ef58ad4e0ec4f37cc3",
+      "normalizedBodySha256": "3251f639cd4c80e5df4f7b3364f19a1e760ecfed636c8d7cb26b394d7afd6b88",
+      "contract": {
+        "owner": "ink_product_owner",
+        "language": "sql",
+        "identityArguments": "p_member ink_product_engine.ink_members_v1",
+        "result": "smallint[]",
+        "acl": "{ink_product_owner=X/ink_product_owner}",
+        "kind": "f",
+        "securityDefiner": false,
+        "volatility": "s",
+        "strict": false,
+        "leakproof": false,
+        "parallel": "u",
+        "cost": 100,
+        "rows": 0,
+        "config": [
+          "search_path=\"\""
+        ],
+        "argNames": [
+          "p_member"
+        ],
+        "argumentDefaults": 0,
+        "variadic": "0",
+        "returnsSet": false,
+        "clientExecute": {
+          "anon": false,
+          "authenticated": false,
+          "service_role": false
+        }
+      }
+    },
+    {
+      "signature": "ink_product_engine.ink_s5_joker_v1(uuid,ink_product_engine.ink_members_v1,ink_product_engine.ink_members_v1,text,jsonb,timestamptz,uuid,text,boolean)",
+      "definition": "CREATE OR REPLACE FUNCTION ink_product_engine.ink_s5_joker_v1(p_session uuid, p_member ink_product_engine.ink_members_v1, p_target ink_product_engine.ink_members_v1, p_operation text, p_payload jsonb, p_at timestamp with time zone, p_receipt uuid, p_tier text, p_apply boolean)\n RETURNS jsonb\n LANGUAGE plpgsql\n SET search_path TO ''\nAS $function$\nDECLARE\n  v_grant uuid;\n  v_offer uuid;\n  v_chosen uuid[];\n  v_gifts jsonb;\n  v_own uuid[];\n  v_theirs uuid[];\n  v_stolen ink_product_engine.ink_grants_v1;\n  v_receiver ink_product_engine.ink_members_v1;\n  v_landing ink_product_engine.ink_members_v1;\n  v_start ink_product.wiki_snapshots;\n  v_destination ink_product.wiki_snapshots;\n  v_effect uuid;\n  v_move jsonb;\n  v_child jsonb;\n  v_tier text;\n  v_success boolean;\n  -- TEST_ONLY Q19: omit candidate grades whose use handler still rejects them.\n  v_pool text[] := ARRAY['ink','bookmark','censor','search','thunder','thief','cannon'];\n  v_first text;\n  v_second text;\nBEGIN\n IF p_operation='joker_claim'AND ink_product_engine.ink_s5_phase2_enabled_v1(p_session)THEN RETURN jsonb_build_object('accepted',false,'code','REWARD_QUEUE_REQUIRED');END IF;\n  IF p_operation='thief' AND ink_product_engine.ink_s5_phase1_enabled_v1(p_session) THEN\n    RETURN ink_product_engine.ink_s5_phase1_thief_v1(p_session,p_member,p_target,p_payload,p_at,p_receipt,p_tier,p_apply);\n  END IF;\n  IF p_operation='roulette' AND ink_product_engine.ink_s5_phase1_enabled_v1(p_session) THEN\n    RETURN ink_product_engine.ink_s5_phase1_roulette_v1(p_session,p_member,p_payload,p_at,p_receipt,p_tier,p_apply);\n  END IF;\n  IF p_operation='joker_claim' THEN\n    IF p_payload-ARRAY['offerId','candidateIds','expectedInventoryVersion']<>'{}'::jsonb\n      OR jsonb_typeof(p_payload->'offerId') IS DISTINCT FROM 'string'\n      OR jsonb_typeof(p_payload->'candidateIds') IS DISTINCT FROM 'array'\n      OR jsonb_typeof(p_payload->'expectedInventoryVersion') IS DISTINCT FROM 'string'\n      OR (p_payload->>'expectedInventoryVersion') !~ '^(0|[1-9][0-9]{0,18})$'\n    THEN RETURN jsonb_build_object('accepted',false,'code','INVALID_INPUT'); END IF;\n    IF jsonb_array_length(p_payload->'candidateIds') NOT BETWEEN 1 AND 2\n      OR EXISTS (SELECT FROM jsonb_array_elements(p_payload->'candidateIds') x(value)\n        WHERE jsonb_typeof(x.value)<>'string')\n    THEN RETURN jsonb_build_object('accepted',false,'code','INVALID_INPUT'); END IF;\n    BEGIN\n      v_offer := (p_payload->>'offerId')::uuid;\n      SELECT array_agg(x.value::uuid) INTO v_chosen FROM jsonb_array_elements_text(p_payload->'candidateIds') x(value);\n      IF (p_payload->>'expectedInventoryVersion')::bigint IS DISTINCT FROM p_member.inventory_version THEN\n        RETURN jsonb_build_object('accepted',false,'code','STALE_INVENTORY');\n      END IF;\n    EXCEPTION WHEN invalid_text_representation OR numeric_value_out_of_range THEN\n      RETURN jsonb_build_object('accepted',false,'code','INVALID_INPUT');\n    END;\n    IF (SELECT count(*) FROM ink_product_engine.ink_s5_joker_candidates_v1 c\n      WHERE (c.session_id,c.offer_id,c.participant_id,c.owner_epoch)=\n        (p_session,v_offer,p_member.participant_id,p_member.owner_epoch)\n        AND c.resolved_receipt_id IS NULL AND c.candidate_id=ANY(v_chosen))<>cardinality(v_chosen)\n    THEN RETURN jsonb_build_object('accepted',false,'code','OFFER_NOT_AVAILABLE'); END IF;\n    IF cardinality(ink_product_engine.ink_s5_joker_free_slots_v1(p_member))<cardinality(v_chosen) THEN\n      RETURN jsonb_build_object('accepted',false,'code','INVENTORY_FULL');\n    END IF;\n    IF NOT p_apply THEN RETURN jsonb_build_object('accepted',true,'code','S5_READY'); END IF;\n    v_gifts := ink_product_engine.ink_s5_deliver_candidates_v1(p_member,v_offer,v_chosen,p_at,p_receipt);\n    RETURN jsonb_build_object('accepted',true,'code','JOKER_OFFER_CLAIMED','offerId',v_offer,'grants',v_gifts,'testOnly',true);\n  END IF;\n\n  IF p_operation NOT IN ('thief','roulette','cannon') THEN\n    RETURN jsonb_build_object('accepted',false,'code','UNSUPPORTED_OPERATION');\n  END IF;\n  v_grant := (p_payload->>'grantId')::uuid;\n\n  IF p_operation='thief' THEN\n    -- TEST_ONLY Q18: both outcomes must have an eligible held grant. Armed\n    -- rights and offers are separate rows, and the played grant is excluded.\n    SELECT array_agg(g.grant_id ORDER BY g.slot_index) INTO v_own FROM ink_product_engine.ink_grants_v1 g\n      WHERE (g.session_id,g.owner_participant_id,g.owner_epoch)=(p_session,p_member.participant_id,p_member.owner_epoch)\n        AND g.consumed_at IS NULL AND g.grant_id<>v_grant;\n    SELECT array_agg(g.grant_id ORDER BY g.slot_index) INTO v_theirs FROM ink_product_engine.ink_grants_v1 g\n      WHERE (g.session_id,g.owner_participant_id,g.owner_epoch)=(p_session,p_target.participant_id,p_target.owner_epoch)\n        AND g.consumed_at IS NULL;\n    IF v_own IS NULL OR v_theirs IS NULL THEN\n      RETURN jsonb_build_object('accepted',false,'code','THIEF_NO_TRANSFERABLE_GRANT');\n    END IF;\n  ELSIF p_operation='cannon' THEN\n    -- TEST_ONLY Q21: successful landing must be a different registered frame\n    -- and cannot grant a finish. Failed return while on the start page is a no-op.\n    SELECT s.* INTO STRICT v_start FROM ink_product.rooms r JOIN ink_product.policies p USING (binding)\n      JOIN ink_product.wiki_snapshots s ON s.id=coalesce(r.selected_start_snapshot_id,p.start_snapshot_id) WHERE r.session_id=p_session;\n    v_destination := ink_product.course_document(p_session,p_target.current_page_id);\n    IF v_destination.id IS NULL OR v_destination.revision_id IS DISTINCT FROM p_target.current_revision_id\n      OR p_target.current_page_id=p_member.current_page_id\n      OR ink_product.course_is_goal(p_session,v_destination.page_id,v_destination.revision_id)\n      OR (ink_product.course_document(p_session,p_member.current_page_id)).revision_id IS DISTINCT FROM p_member.current_revision_id\n    THEN RETURN jsonb_build_object('accepted',false,'code','CANNON_DESTINATION_UNAVAILABLE'); END IF;\n  END IF;\n\n  IF NOT p_apply THEN RETURN jsonb_build_object('accepted',true,'code','S5_READY'); END IF;\n  -- Unconfirmed odds are scoped to this isolated S5 ruleset and shared by all tiers.\n  v_success := ink_product_engine.ink_s5_draw_v1(p_session,p_receipt,p_operation||':outcome',10000)\n    < CASE WHEN p_operation='roulette' THEN 4000 ELSE 5000 END;\n\n  IF p_operation='thief' THEN\n    IF v_success THEN\n      v_receiver := p_member;\n      v_chosen := v_theirs;\n    ELSE\n      v_receiver := p_target;\n      v_chosen := v_own;\n    END IF;\n    SELECT g.* INTO STRICT v_stolen FROM ink_product_engine.ink_grants_v1 g WHERE g.session_id=p_session\n      AND g.grant_id=v_chosen[1+ink_product_engine.ink_s5_draw_v1(p_session,p_receipt,'thief:transfer',cardinality(v_chosen))]\n      AND g.consumed_at IS NULL;\n    -- Keep the source ownership and supply history immutable. A new grant or\n    -- pending offer represents the transfer after the source grant is spent.\n    PERFORM ink_product_engine.ink_s2_spend_grant_v1(v_stolen,p_at,p_receipt,NULL);\n    PERFORM ink_product_engine.ink_s2_next_event_v1(p_session,v_stolen.owner_participant_id);\n    v_tier := CASE WHEN v_success AND p_tier<>'normal' THEN p_tier ELSE v_stolen.base_tier END;\n    v_chosen := ARRAY[gen_random_uuid()];\n    INSERT INTO ink_product_engine.ink_s5_joker_candidates_v1\n      (session_id,offer_id,candidate_id,ordinal,participant_id,owner_epoch,item_id,base_tier,source_grant_id,offered_at)\n    VALUES (p_session,p_receipt,v_chosen[1],1,v_receiver.participant_id,v_receiver.owner_epoch,\n      v_stolen.item_id,v_tier,v_stolen.grant_id,p_at);\n    IF cardinality(ink_product_engine.ink_s5_joker_free_slots_v1(v_receiver))>0 THEN\n      v_gifts := ink_product_engine.ink_s5_deliver_candidates_v1(v_receiver,p_receipt,v_chosen,p_at,p_receipt);\n    ELSE\n      PERFORM ink_product_engine.ink_s2_next_event_v1(p_session,v_receiver.participant_id);\n    END IF;\n    RETURN jsonb_build_object('accepted',true,'code','THIEF_RESOLVED','success',v_success,'testOnly',true,\n      'offerId',p_receipt,'delivery',CASE WHEN v_gifts IS NULL THEN 'offered' ELSE 'held' END,\n      'transferredItemId',v_stolen.item_id,'receivedTier',v_tier);\n  END IF;\n\n  IF p_operation='roulette' THEN\n    IF NOT v_success THEN\n      UPDATE ink_product_engine.ink_grants_v1 SET base_tier='weakened'\n        WHERE (session_id,owner_participant_id,owner_epoch)=(p_session,p_member.participant_id,p_member.owner_epoch)\n          AND grant_id<>v_grant AND consumed_at IS NULL AND base_tier<>'weakened';\n      IF FOUND THEN\n        UPDATE ink_product_engine.ink_members_v1 SET inventory_version=inventory_version+1\n          WHERE (session_id,participant_id,owner_epoch)=(p_session,p_member.participant_id,p_member.owner_epoch);\n      END IF;\n      -- Consecutive failures do not stack flags before the next actual grant.\n      INSERT INTO ink_product_engine.ink_s5_roulette_supply_v1\n        (session_id,participant_id,owner_epoch,source_receipt_id)\n      VALUES (p_session,p_member.participant_id,p_member.owner_epoch,p_receipt)\n      ON CONFLICT (session_id,participant_id,owner_epoch) WHERE applied_grant_id IS NULL DO NOTHING;\n      PERFORM ink_product_engine.ink_s2_next_event_v1(p_session,p_member.participant_id);\n      RETURN jsonb_build_object('accepted',true,'code','ROULETTE_RESOLVED','success',false,\n        'nextSupplyWeakened',true,'testOnly',true);\n    END IF;\n    IF p_tier='enhanced' THEN\n      v_child := ink_product_engine.ink_s5_roulette_auto_v1(p_member,v_grant,p_at,p_receipt);\n    END IF;\n    v_first := v_pool[1+ink_product_engine.ink_s5_draw_v1(p_session,p_receipt,'roulette:reward:1',cardinality(v_pool))];\n    v_pool := array_remove(v_pool,v_first);\n    v_second := v_pool[1+ink_product_engine.ink_s5_draw_v1(p_session,p_receipt,'roulette:reward:2',cardinality(v_pool))];\n    v_tier := CASE WHEN p_tier='weakened' THEN 'normal' ELSE 'enhanced' END;\n    v_chosen := ARRAY[gen_random_uuid(),gen_random_uuid()];\n    INSERT INTO ink_product_engine.ink_s5_joker_candidates_v1\n      (session_id,offer_id,candidate_id,ordinal,participant_id,owner_epoch,item_id,base_tier,offered_at)\n    VALUES (p_session,p_receipt,v_chosen[1],1,p_member.participant_id,p_member.owner_epoch,v_first,v_tier,p_at),\n      (p_session,p_receipt,v_chosen[2],2,p_member.participant_id,p_member.owner_epoch,v_second,v_tier,p_at);\n    IF cardinality(ink_product_engine.ink_s5_joker_free_slots_v1(p_member))=2 THEN\n      v_gifts := ink_product_engine.ink_s5_deliver_candidates_v1(p_member,p_receipt,v_chosen,p_at,p_receipt);\n    ELSE\n      PERFORM ink_product_engine.ink_s2_next_event_v1(p_session,p_member.participant_id);\n    END IF;\n    RETURN jsonb_build_object('accepted',true,'code','ROULETTE_RESOLVED','success',true,'testOnly',true,\n      'offerId',p_receipt,'delivery',CASE WHEN v_gifts IS NULL THEN 'offered' ELSE 'held' END,\n      'automaticChild',v_child,'grants',v_gifts);\n  END IF;\n\n  IF NOT v_success THEN v_destination := v_start; END IF;\n  IF v_destination.page_id<>p_member.current_page_id THEN\n    v_move := ink_product_engine.ink_s5_force_move_v1(p_member,v_destination.page_id,'cannon',1,p_at,p_receipt);\n    IF v_move->>'moveId' IS NULL THEN RAISE EXCEPTION 'S5 cannon move must roll back'; END IF;\n  END IF;\n  IF v_success AND p_tier IN ('enhanced','weakened') THEN\n    SELECT m.* INTO STRICT v_landing FROM ink_product_engine.ink_members_v1 m WHERE m.session_id=p_session\n      AND m.participant_id=(CASE WHEN p_tier='enhanced' THEN p_target.participant_id ELSE p_member.participant_id END)\n      AND m.player_status='playing';\n    v_effect := gen_random_uuid();\n    INSERT INTO ink_product_engine.ink_s4_effects_v1 (session_id,effect_id,participant_id,owner_epoch,kind,\n      starts_at,expires_at,progress_version,page_id,revision_id,payload,opened_receipt_id)\n    VALUES (p_session,v_effect,v_landing.participant_id,v_landing.owner_epoch,'stun',\n      p_at,p_at+interval '2 seconds',v_landing.progress_version,v_landing.current_page_id,v_landing.current_revision_id,\n      jsonb_build_object('source','cannon','tier',p_tier),p_receipt);\n    PERFORM ink_product_engine.ink_s2_next_event_v1(p_session,v_landing.participant_id);\n  END IF;\n  RETURN jsonb_build_object('accepted',true,'code','CANNON_RESOLVED','success',v_success,\n    'movement',v_move,'stunEffectId',v_effect,'testOnly',true);\nEND;\n$function$\n",
+      "sha256": "c173268151a285ebcadf4a76ce8b81b67a4d656d5dad942a4ce4b2827a69718a",
+      "normalizedBodySha256": "e2270c44b34b9311e2ed831aba6be727701f1d90a4c58790cedefbb948b82f66",
+      "contract": {
+        "owner": "ink_product_owner",
+        "language": "plpgsql",
+        "identityArguments": "p_session uuid, p_member ink_product_engine.ink_members_v1, p_target ink_product_engine.ink_members_v1, p_operation text, p_payload jsonb, p_at timestamp with time zone, p_receipt uuid, p_tier text, p_apply boolean",
+        "result": "jsonb",
+        "acl": "{ink_product_owner=X/ink_product_owner}",
+        "kind": "f",
+        "securityDefiner": false,
+        "volatility": "v",
+        "strict": false,
+        "leakproof": false,
+        "parallel": "u",
+        "cost": 100,
+        "rows": 0,
+        "config": [
+          "search_path=\"\""
+        ],
+        "argNames": [
+          "p_session",
+          "p_member",
+          "p_target",
+          "p_operation",
+          "p_payload",
+          "p_at",
+          "p_receipt",
+          "p_tier",
+          "p_apply"
+        ],
+        "argumentDefaults": 0,
+        "variadic": "0",
+        "returnsSet": false,
+        "clientExecute": {
+          "anon": false,
+          "authenticated": false,
+          "service_role": false
+        }
+      }
+    },
+    {
+      "signature": "ink_product_engine.ink_s5_lost_link_candidates_v1(ink_product_engine.ink_members_v1,timestamptz)",
+      "definition": null,
+      "sha256": "c30ea545041f47125b68e4a29487d3172caaf8bd17ffd1b0165c95546f28c6d4",
+      "normalizedBodySha256": "6c5ef49ff237590b1c2772b90408dc8acb2e4509daa807801f9d1f68236adb9e",
+      "contract": {
+        "owner": "ink_product_owner",
+        "language": "sql",
+        "identityArguments": "p_member ink_product_engine.ink_members_v1, p_at timestamp with time zone",
+        "result": "text[]",
+        "acl": "{ink_product_owner=X/ink_product_owner}",
+        "kind": "f",
+        "securityDefiner": false,
+        "volatility": "s",
+        "strict": false,
+        "leakproof": false,
+        "parallel": "u",
+        "cost": 100,
+        "rows": 0,
+        "config": [
+          "search_path=\"\""
+        ],
+        "argNames": [
+          "p_member",
+          "p_at"
+        ],
+        "argumentDefaults": 0,
+        "variadic": "0",
+        "returnsSet": false,
+        "clientExecute": {
+          "anon": false,
+          "authenticated": false,
+          "service_role": false
+        }
+      }
+    },
+    {
+      "signature": "ink_product_engine.ink_s5_phase1_auto_candidates_v1(ink_product_engine.ink_members_v1,uuid,integer,text[],timestamptz)",
+      "definition": null,
+      "sha256": "5b94c9c6e8d730be6d294bf3880e9f6cf4be253ec6c0f14723c591a10ad53ded",
+      "normalizedBodySha256": "8cf2161536d2736c6136ba95e7f3a3deff32335ca6470992381b98995dfd1bda",
+      "contract": {
+        "owner": "ink_product_owner",
+        "language": "plpgsql",
+        "identityArguments": "p_member ink_product_engine.ink_members_v1, p_parent uuid, p_ordinal integer, p_excluded text[], p_at timestamp with time zone",
+        "result": "jsonb",
+        "acl": "{ink_product_owner=X/ink_product_owner}",
+        "kind": "f",
+        "securityDefiner": false,
+        "volatility": "v",
+        "strict": false,
+        "leakproof": false,
+        "parallel": "u",
+        "cost": 100,
+        "rows": 0,
+        "config": [
+          "search_path=\"\""
+        ],
+        "argNames": [
+          "p_member",
+          "p_parent",
+          "p_ordinal",
+          "p_excluded",
+          "p_at"
+        ],
+        "argumentDefaults": 0,
+        "variadic": "0",
+        "returnsSet": false,
+        "clientExecute": {
+          "anon": false,
+          "authenticated": false,
+          "service_role": false
+        }
+      }
+    },
+    {
+      "signature": "ink_product_engine.ink_s5_phase1_auto_dispatch_v1(timestamptz,uuid,uuid,jsonb,text,uuid,text,jsonb)",
+      "definition": null,
+      "sha256": "f0bccb44d33d130788062fec51eb07d2b3cabeaed74c91a8e7f388caff0ea1aa",
+      "normalizedBodySha256": "930cf825a9aa181c36e8eec2d18a305831af17970e4a6d6da33576fbda6f2b65",
+      "contract": {
+        "owner": "ink_product_owner",
+        "language": "plpgsql",
+        "identityArguments": "p_parent_at timestamp with time zone, p_session uuid, p_request uuid, p_binding jsonb, p_scope text, p_actor uuid, p_operation text, p_payload jsonb",
+        "result": "jsonb",
+        "acl": "{ink_product_owner=X/ink_product_owner}",
+        "kind": "f",
+        "securityDefiner": false,
+        "volatility": "v",
+        "strict": false,
+        "leakproof": false,
+        "parallel": "u",
+        "cost": 100,
+        "rows": 0,
+        "config": [
+          "search_path=\"\""
+        ],
+        "argNames": [
+          "p_parent_at",
+          "p_session",
+          "p_request",
+          "p_binding",
+          "p_scope",
+          "p_actor",
+          "p_operation",
+          "p_payload"
+        ],
+        "argumentDefaults": 0,
+        "variadic": "0",
+        "returnsSet": false,
+        "clientExecute": {
+          "anon": false,
+          "authenticated": false,
+          "service_role": false
+        }
+      }
+    },
+    {
+      "signature": "ink_product_engine.ink_s5_phase1_auto_execute_v1(ink_product_engine.ink_members_v1,text,uuid,uuid,integer,timestamptz)",
+      "definition": null,
+      "sha256": "00dc7033bc4bc4ff0dd0e54bd15c38f9b6686460c4372940f4588de063787a40",
+      "normalizedBodySha256": "191dd477c9501410c92cc85ec48497d92c3d23b5f783e7b4a7726ca82dd0d1fc",
+      "contract": {
+        "owner": "ink_product_owner",
+        "language": "plpgsql",
+        "identityArguments": "p_member ink_product_engine.ink_members_v1, p_item text, p_target uuid, p_parent uuid, p_ordinal integer, p_at timestamp with time zone",
+        "result": "jsonb",
+        "acl": "{ink_product_owner=X/ink_product_owner}",
+        "kind": "f",
+        "securityDefiner": false,
+        "volatility": "v",
+        "strict": false,
+        "leakproof": false,
+        "parallel": "u",
+        "cost": 100,
+        "rows": 0,
+        "config": [
+          "search_path=\"\""
+        ],
+        "argNames": [
+          "p_member",
+          "p_item",
+          "p_target",
+          "p_parent",
+          "p_ordinal",
+          "p_at"
+        ],
+        "argumentDefaults": 0,
+        "variadic": "0",
+        "returnsSet": false,
+        "clientExecute": {
+          "anon": false,
+          "authenticated": false,
+          "service_role": false
+        }
+      }
+    },
+    {
+      "signature": "ink_product_engine.ink_s5_phase1_enabled_v1(uuid)",
+      "definition": null,
+      "sha256": "8ccabdf13ccc5b1e6ef33735e50aaed93a68fe38b7e53981704cd70dc329201e",
+      "normalizedBodySha256": "d51f54ed14cb7e96d8e1b09c471242dcbf2433904990967b9db846d29a201833",
+      "contract": {
+        "owner": "ink_product_owner",
+        "language": "sql",
+        "identityArguments": "p_session uuid",
+        "result": "boolean",
+        "acl": "{ink_product_owner=X/ink_product_owner}",
+        "kind": "f",
+        "securityDefiner": false,
+        "volatility": "s",
+        "strict": false,
+        "leakproof": false,
+        "parallel": "u",
+        "cost": 100,
+        "rows": 0,
+        "config": [
+          "search_path=\"\""
+        ],
+        "argNames": [
+          "p_session"
+        ],
+        "argumentDefaults": 0,
+        "variadic": "0",
+        "returnsSet": false,
+        "clientExecute": {
+          "anon": false,
+          "authenticated": false,
+          "service_role": false
+        }
+      }
+    },
+    {
+      "signature": "ink_product_engine.ink_s5_phase1_roulette_v1(uuid,ink_product_engine.ink_members_v1,jsonb,timestamptz,uuid,text,boolean)",
+      "definition": "CREATE OR REPLACE FUNCTION ink_product_engine.ink_s5_phase1_roulette_v1(p_session uuid, p_member ink_product_engine.ink_members_v1, p_payload jsonb, p_at timestamp with time zone, p_receipt uuid, p_tier text, p_apply boolean)\n RETURNS jsonb\n LANGUAGE plpgsql\n SET search_path TO ''\nAS $function$\r\nDECLARE success boolean; candidates jsonb; selected jsonb; reply jsonb; children jsonb:='[]'; requested integer;\r\n excluded text[]:=ARRAY[]::text[]; choices uuid[]:=ARRAY[gen_random_uuid(),gen_random_uuid()];\r\n items text[]; gifts jsonb; tier text; held uuid[]; pending_created boolean;\r\n probe_grant ink_product_engine.ink_grants_v1; eligible_items text[]; selected_item text;\r\nBEGIN\r\n IF NOT p_apply THEN\r\n  IF p_tier='enhanced' AND ink_product_engine.ink_s5_draw_v1(p_session,p_receipt,'roulette:outcome',10000)<5000 THEN\r\n   -- Validate the same server-drawn plan without retaining any mutation.\r\n   -- This also works with a full bag: the played roulette temporarily frees its own slot.\r\n   BEGIN\r\n    SELECT * INTO STRICT probe_grant FROM ink_product_engine.ink_grants_v1 g WHERE g.session_id=p_session AND g.grant_id=(p_payload->>'grantId')::uuid;\r\n    PERFORM ink_product_engine.ink_s2_spend_grant_v1(probe_grant,p_at,p_receipt,NULL);\r\n    requested:=1+ink_product_engine.ink_s5_draw_v1(p_session,p_receipt,'roulette:auto-count',2);\r\n    FOR ordinal IN 1..requested LOOP\r\n     candidates:=ink_product_engine.ink_s5_phase1_auto_candidates_v1(p_member,p_receipt,ordinal,excluded,p_at);\r\n     IF jsonb_array_length(candidates)=0 THEN RAISE EXCEPTION USING ERRCODE='P1A02',MESSAGE='NO_SAFE_AUTO_PLAN'; END IF;\r\n     SELECT array_agg(DISTINCT c->>'itemId' ORDER BY c->>'itemId') INTO eligible_items FROM jsonb_array_elements(candidates)c;\r\n     selected_item:=eligible_items[1+ink_product_engine.ink_s5_draw_v1(p_session,p_receipt,'roulette:auto-item/'||ordinal,cardinality(eligible_items))];\r\n     SELECT jsonb_agg(c ORDER BY c->>'targetParticipantId') INTO candidates FROM jsonb_array_elements(candidates)c WHERE c->>'itemId'=selected_item;\r\n     selected:=candidates->ink_product_engine.ink_s5_draw_v1(p_session,p_receipt,'roulette:auto-target/'||ordinal,jsonb_array_length(candidates));\r\n     reply:=ink_product_engine.ink_s5_phase1_auto_execute_v1(p_member,selected->>'itemId',(selected->>'targetParticipantId')::uuid,p_receipt,ordinal,p_at);\r\n     IF reply->>'ok' IS DISTINCT FROM 'true' THEN RAISE EXCEPTION USING ERRCODE='P1A02',MESSAGE='AUTO_PLAN_CHANGED'; END IF;\r\n     excluded:=array_append(excluded,selected->>'itemId');\r\n    END LOOP;\r\n    RAISE EXCEPTION USING ERRCODE='P1A01',MESSAGE='ROLLBACK_AUTO_PLAN';\r\n   EXCEPTION WHEN SQLSTATE 'P1A01' THEN NULL;\r\n    WHEN SQLSTATE 'P1A02' THEN RETURN jsonb_build_object('accepted',false,'code','ROULETTE_AUTO_UNAVAILABLE');\r\n   END;\r\n  END IF;\r\n  RETURN jsonb_build_object('accepted',true,'code','S5_READY');\r\n END IF;\r\n success:=ink_product_engine.ink_s5_draw_v1(p_session,p_receipt,'roulette:outcome',10000)<5000;\r\n IF NOT success THEN\r\n  INSERT INTO ink_product_engine.ink_s5_roulette_supply_v1(session_id,participant_id,owner_epoch,source_receipt_id)\r\n  VALUES(p_session,p_member.participant_id,p_member.owner_epoch,p_receipt)\r\n  ON CONFLICT(session_id,participant_id,owner_epoch) WHERE applied_grant_id IS NULL DO NOTHING;\r\n  pending_created:=FOUND;\r\n  held:=ink_product_engine.ink_s5_modifier_eligible_v2(p_member,'weakening',(p_payload->>'grantId')::uuid);\r\n  IF cardinality(held)>0 OR pending_created THEN\r\n   PERFORM ink_product_engine.ink_s5_assign_modifier_v2(p_member,'weakening',cardinality(held)+CASE WHEN pending_created THEN 1 ELSE 0 END,held,p_at,p_receipt);\r\n  END IF;\r\n  PERFORM ink_product_engine.ink_s2_next_event_v1(p_session,p_member.participant_id);\r\n  RETURN jsonb_build_object('accepted',true,'code','ROULETTE_RESOLVED','success',false,'nextSupplyWeakened',true);\r\n END IF;\r\n IF p_tier='enhanced' THEN\r\n  requested:=1+ink_product_engine.ink_s5_draw_v1(p_session,p_receipt,'roulette:auto-count',2);\r\n  FOR ordinal IN 1..requested LOOP\r\n   candidates:=ink_product_engine.ink_s5_phase1_auto_candidates_v1(p_member,p_receipt,ordinal,excluded,p_at);\r\n   IF jsonb_array_length(candidates)=0 THEN\r\n    RAISE EXCEPTION 'ROULETTE_NO_EXECUTABLE_AUTO_EFFECT';\r\n   END IF;\r\n   SELECT array_agg(DISTINCT c->>'itemId' ORDER BY c->>'itemId') INTO eligible_items FROM jsonb_array_elements(candidates)c;\r\n   selected_item:=eligible_items[1+ink_product_engine.ink_s5_draw_v1(p_session,p_receipt,'roulette:auto-item/'||ordinal,cardinality(eligible_items))];\r\n   SELECT jsonb_agg(c ORDER BY c->>'targetParticipantId') INTO candidates FROM jsonb_array_elements(candidates)c WHERE c->>'itemId'=selected_item;\r\n   selected:=candidates->ink_product_engine.ink_s5_draw_v1(p_session,p_receipt,'roulette:auto-target/'||ordinal,jsonb_array_length(candidates));\r\n   BEGIN\r\n    reply:=ink_product_engine.ink_s5_phase1_auto_execute_v1(p_member,selected->>'itemId',(selected->>'targetParticipantId')::uuid,p_receipt,ordinal,p_at);\r\n    IF reply->>'ok' IS DISTINCT FROM 'true' THEN RAISE EXCEPTION 'AUTO_ELIGIBILITY_CHANGED'; END IF;\r\n   END;\r\n   excluded:=array_append(excluded,selected->>'itemId');\r\n   children:=children||jsonb_build_array(selected||jsonb_build_object('childId',reply->>'receiptId','code',reply->>'code'));\r\n  END LOOP;\r\n END IF;\r\n items:=ARRAY[ink_product_engine.ink_s5_phase1_reward_v1(p_session,p_receipt,1,p_tier='weakened')];\r\n items:=array_append(items,ink_product_engine.ink_s5_phase1_reward_after_v1(p_session,p_receipt,2,p_tier='weakened',items[1]));\r\n tier:=CASE WHEN p_tier='weakened' THEN 'normal' ELSE 'enhanced' END;\r\n INSERT INTO ink_product_engine.ink_s5_joker_candidates_v1(session_id,offer_id,candidate_id,ordinal,participant_id,owner_epoch,item_id,base_tier,offered_at)\r\n SELECT p_session,p_receipt,choices[n],n,p_member.participant_id,p_member.owner_epoch,items[n],tier,p_at FROM generate_series(1,2)n;\r\n IF cardinality(ink_product_engine.ink_s5_joker_free_slots_v1(p_member))=2 OR(ink_product_engine.ink_s5_phase2_enabled_v1(p_session)AND cardinality(ink_product_engine.ink_s5_joker_free_slots_v1(p_member))>0) THEN\r\n  gifts:=ink_product_engine.ink_s5_deliver_candidates_v1(p_member,p_receipt,choices,p_at,p_receipt);\r\n ELSE PERFORM ink_product_engine.ink_s2_next_event_v1(p_session,p_member.participant_id);\r\n END IF;\r\n RETURN jsonb_build_object('accepted',true,'code','ROULETTE_RESOLVED','success',true,'offerId',p_receipt,\r\n  'delivery',CASE WHEN gifts IS NULL THEN 'offered' ELSE 'held' END,'grants',gifts,\r\n  'automaticChildren',children,'automaticChild',CASE WHEN jsonb_array_length(children)>0 THEN children->0 END);\r\nEND $function$\n",
+      "sha256": "ab4b22703b7e98ffaa58b29ab7f12cfb2e73f6640ae6be3f5f84efda27f3f2cb",
+      "normalizedBodySha256": "5fd4fded1fdc83595b24b1e4d1f15ab6a9db3baaec1b87707e7867759f426e41",
+      "contract": {
+        "owner": "ink_product_owner",
+        "language": "plpgsql",
+        "identityArguments": "p_session uuid, p_member ink_product_engine.ink_members_v1, p_payload jsonb, p_at timestamp with time zone, p_receipt uuid, p_tier text, p_apply boolean",
+        "result": "jsonb",
+        "acl": "{ink_product_owner=X/ink_product_owner}",
+        "kind": "f",
+        "securityDefiner": false,
+        "volatility": "v",
+        "strict": false,
+        "leakproof": false,
+        "parallel": "u",
+        "cost": 100,
+        "rows": 0,
+        "config": [
+          "search_path=\"\""
+        ],
+        "argNames": [
+          "p_session",
+          "p_member",
+          "p_payload",
+          "p_at",
+          "p_receipt",
+          "p_tier",
+          "p_apply"
+        ],
+        "argumentDefaults": 0,
+        "variadic": "0",
+        "returnsSet": false,
+        "clientExecute": {
+          "anon": false,
+          "authenticated": false,
+          "service_role": false
+        }
+      }
+    },
+    {
+      "signature": "ink_product_engine.ink_s5_phase2_due_v1(uuid,timestamptz,timestamptz)",
+      "definition": null,
+      "sha256": "d66408f042d5c61b84da62583301c7cfb5bd8306276470ec180510c0703dfdf2",
+      "normalizedBodySha256": "df86b6dff9d5eb5ec32fd312cc891f6acef7383fcdea02cf709de353a456c05c",
+      "contract": {
+        "owner": "ink_product_owner",
+        "language": "sql",
+        "identityArguments": "p_session uuid, p_started timestamp with time zone, p_at timestamp with time zone",
+        "result": "bigint",
+        "acl": "{ink_product_owner=X/ink_product_owner}",
+        "kind": "f",
+        "securityDefiner": false,
+        "volatility": "s",
+        "strict": false,
+        "leakproof": false,
+        "parallel": "u",
+        "cost": 100,
+        "rows": 0,
+        "config": [
+          "search_path=\"\""
+        ],
+        "argNames": [
+          "p_session",
+          "p_started",
+          "p_at"
+        ],
+        "argumentDefaults": 0,
+        "variadic": "0",
+        "returnsSet": false,
+        "clientExecute": {
+          "anon": false,
+          "authenticated": false,
+          "service_role": false
+        }
+      }
+    },
+    {
+      "signature": "ink_product_engine.ink_s5_phase2_enabled_v1(uuid)",
+      "definition": null,
+      "sha256": "9c82b33a21f1f7043acd4a3a5afc6da8b064d5442117be4d04ca2652e884de34",
+      "normalizedBodySha256": "45315e2c110a922ea047a3a297263a986c5e0bcbfa71b3fc9a3476b2e31896f8",
+      "contract": {
+        "owner": "ink_product_owner",
+        "language": "sql",
+        "identityArguments": "p_session uuid",
+        "result": "boolean",
+        "acl": "{ink_product_owner=X/ink_product_owner}",
+        "kind": "f",
+        "securityDefiner": false,
+        "volatility": "s",
+        "strict": false,
+        "leakproof": false,
+        "parallel": "u",
+        "cost": 100,
+        "rows": 0,
+        "config": [
+          "search_path=\"\""
+        ],
+        "argNames": [
+          "p_session"
+        ],
+        "argumentDefaults": 0,
+        "variadic": "0",
+        "returnsSet": false,
+        "clientExecute": {
+          "anon": false,
+          "authenticated": false,
+          "service_role": false
+        }
+      }
+    },
+    {
+      "signature": "ink_product_engine.ink_s5_phase2_tick_v1(uuid,timestamptz,uuid,boolean)",
+      "definition": null,
+      "sha256": "9b40c7563e4e9b33850b34144b477f55bb6742117d0b85ba5d13bbb09d4b8f5b",
+      "normalizedBodySha256": "2f91a403e5008c96c5a6566ace627277270bbde50d88652d8582d006f65ba5cd",
+      "contract": {
+        "owner": "ink_product_owner",
+        "language": "plpgsql",
+        "identityArguments": "p_session uuid, p_at timestamp with time zone, p_receipt uuid, p_initial boolean",
+        "result": "integer",
+        "acl": "{ink_product_owner=X/ink_product_owner}",
+        "kind": "f",
+        "securityDefiner": false,
+        "volatility": "v",
+        "strict": false,
+        "leakproof": false,
+        "parallel": "u",
+        "cost": 100,
+        "rows": 0,
+        "config": [
+          "search_path=\"\""
+        ],
+        "argNames": [
+          "p_session",
+          "p_at",
+          "p_receipt",
+          "p_initial"
+        ],
+        "argumentDefaults": 0,
+        "variadic": "0",
+        "returnsSet": false,
+        "clientExecute": {
+          "anon": false,
+          "authenticated": false,
+          "service_role": false
+        }
+      }
+    },
+    {
+      "signature": "ink_product_engine.ink_s5_warning_window_v1(uuid)",
+      "definition": null,
+      "sha256": "1eab5428347179b6ecd88585f4fbc0a30ebcbb93ac6c54ca7c7846b0cc86a73b",
+      "normalizedBodySha256": "38a105044a38bc7264c4e54dfae1471bddf0e755d62aaac77e0b4f1f5139dfa8",
+      "contract": {
+        "owner": "ink_product_owner",
+        "language": "sql",
+        "identityArguments": "p_session uuid",
+        "result": "interval",
+        "acl": "{ink_product_owner=X/ink_product_owner}",
+        "kind": "f",
+        "securityDefiner": false,
+        "volatility": "s",
+        "strict": false,
+        "leakproof": false,
+        "parallel": "u",
+        "cost": 100,
+        "rows": 0,
+        "config": [
+          "search_path=\"\""
+        ],
+        "argNames": [
+          "p_session"
+        ],
+        "argumentDefaults": 0,
+        "variadic": "0",
+        "returnsSet": false,
+        "clientExecute": {
+          "anon": false,
+          "authenticated": false,
+          "service_role": false
+        }
+      }
+    },
+    {
+      "signature": "ink_product.course_document(uuid,text)",
+      "definition": null,
+      "sha256": "401138c903da97a58aec437eb5133c18340b45174199bf761e260a7392062f41",
+      "normalizedBodySha256": "847e88c13270786cfa07f1c4cf4541b18b7c272fa9e7f30b1bda175f1129ba8a",
+      "contract": {
+        "owner": "ink_product_owner",
+        "language": "sql",
+        "identityArguments": "p_session uuid, p_page text",
+        "result": "ink_product.wiki_snapshots",
+        "acl": "{ink_product_owner=X/ink_product_owner}",
+        "kind": "f",
+        "securityDefiner": false,
+        "volatility": "s",
+        "strict": true,
+        "leakproof": false,
+        "parallel": "u",
+        "cost": 100,
+        "rows": 0,
+        "config": [
+          "search_path=\"\""
+        ],
+        "argNames": [
+          "p_session",
+          "p_page"
+        ],
+        "argumentDefaults": 0,
+        "variadic": "0",
+        "returnsSet": false,
+        "clientExecute": {
+          "anon": false,
+          "authenticated": false,
+          "service_role": false
+        }
+      }
+    },
+    {
+      "signature": "ink_product.course_exits(uuid,text,text)",
+      "definition": null,
+      "sha256": "8dd6e0516ebb21484559a8ed86de482fb98cb77084fcfb9e76f97c30817dd535",
+      "normalizedBodySha256": "3864ec1a09b024ed9c3bbda25a6ea41cdcc2f71d82fce0be1475b97ff81a19c1",
+      "contract": {
+        "owner": "ink_product_owner",
+        "language": "sql",
+        "identityArguments": "p_session uuid, p_page text, p_revision text",
+        "result": "SETOF text",
+        "acl": "{ink_product_owner=X/ink_product_owner}",
+        "kind": "f",
+        "securityDefiner": false,
+        "volatility": "s",
+        "strict": true,
+        "leakproof": false,
+        "parallel": "u",
+        "cost": 100,
+        "rows": 1000,
+        "config": [
+          "search_path=\"\""
+        ],
+        "argNames": [
+          "p_session",
+          "p_page",
+          "p_revision"
+        ],
+        "argumentDefaults": 0,
+        "variadic": "0",
+        "returnsSet": true,
+        "clientExecute": {
+          "anon": false,
+          "authenticated": false,
+          "service_role": false
+        }
+      }
+    },
+    {
+      "signature": "ink_product.course_is_goal(uuid,text,text)",
+      "definition": null,
+      "sha256": "d07fe14b6375207d8bceeb64a7684fc49d3e5607e58b2b0ec6347354572041de",
+      "normalizedBodySha256": "3d38266a990db9f44bcf1968fb2739988df8a2e8ce2ce3b9e55c4b8fbff14fcf",
+      "contract": {
+        "owner": "ink_product_owner",
+        "language": "sql",
+        "identityArguments": "p_session uuid, p_page text, p_revision text",
+        "result": "boolean",
+        "acl": "{ink_product_owner=X/ink_product_owner}",
+        "kind": "f",
+        "securityDefiner": false,
+        "volatility": "s",
+        "strict": true,
+        "leakproof": false,
+        "parallel": "u",
+        "cost": 100,
+        "rows": 0,
+        "config": [
+          "search_path=\"\""
+        ],
+        "argNames": [
+          "p_session",
+          "p_page",
+          "p_revision"
+        ],
+        "argumentDefaults": 0,
+        "variadic": "0",
+        "returnsSet": false,
+        "clientExecute": {
+          "anon": false,
+          "authenticated": false,
+          "service_role": false
+        }
+      }
+    },
+    {
+      "signature": "ink_product.request_actor_v1()",
+      "definition": null,
+      "sha256": "41f16478bfd51c7a88ed696c8beae2315c44d3f1f36c9ba634f03dddb2b2e829",
+      "normalizedBodySha256": "549d012e4f98bba5b681d72cb451d05a794790db1861b4099f3d6420b9c88fe2",
+      "contract": {
+        "owner": "ink_product_owner",
+        "language": "sql",
+        "identityArguments": "",
+        "result": "uuid",
+        "acl": "{ink_product_owner=X/ink_product_owner}",
+        "kind": "f",
+        "securityDefiner": false,
+        "volatility": "s",
+        "strict": false,
+        "leakproof": false,
+        "parallel": "u",
+        "cost": 100,
+        "rows": 0,
+        "config": [
+          "search_path=\"\""
+        ],
+        "argNames": null,
+        "argumentDefaults": 0,
+        "variadic": "0",
+        "returnsSet": false,
+        "clientExecute": {
+          "anon": false,
+          "authenticated": false,
+          "service_role": false
+        }
+      }
+    },
+    {
+      "signature": "ink_product.s5_room_pages_v1(uuid)",
+      "definition": null,
+      "sha256": "79f23a3f33847518f6b5e72592266a2cad2769a1ee4536acd2dd5be4f0ab4496",
+      "normalizedBodySha256": "f008f366d5a306fc65bde946c57c9d187d686496f359492357bcdee7b82db2ad",
+      "contract": {
+        "owner": "ink_product_owner",
+        "language": "sql",
+        "identityArguments": "p_room uuid",
+        "result": "TABLE(page_id text, snapshot_id uuid)",
+        "acl": "{ink_product_owner=X/ink_product_owner}",
+        "kind": "f",
+        "securityDefiner": false,
+        "volatility": "s",
+        "strict": true,
+        "leakproof": false,
+        "parallel": "u",
+        "cost": 100,
+        "rows": 1000,
+        "config": [
+          "search_path=\"\""
+        ],
+        "argNames": [
+          "p_room",
+          "page_id",
+          "snapshot_id"
+        ],
+        "argumentDefaults": 0,
+        "variadic": "0",
+        "returnsSet": true,
+        "clientExecute": {
+          "anon": false,
+          "authenticated": false,
+          "service_role": false
+        }
+      }
+    }
+  ]
+}

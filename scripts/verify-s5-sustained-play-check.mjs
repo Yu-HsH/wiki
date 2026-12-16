@@ -510,13 +510,21 @@ async function closeTools(page) {
 }
 
 export async function verifyS5SustainedPlay({agents,room,session,apiUrl,directory,localReview=false,
-  loopDocuments,startCandidates,readRoom,inspectDatabase,finishAndRematch}) {
+  loopDocuments,startCandidates,readRoom,inspectDatabase,finishAndRematch,
+  releasePackageContract=null,verifyReleasePackage=null}) {
   const api=localApi(apiUrl),count=agents.length;
   assert.ok([3,8].includes(count));
   assert.equal(api.port,localReview?"59321":"54321");
   assert.equal(path.basename(directory),`s5-v4-sustained-${count}`);
   assert.equal(new Set(agents.map(a=>a.user.id)).size,count);
   assert.equal(new Set(agents.map(a=>a.context)).size,count);
+  if(releasePackageContract) {
+    assert.equal(localReview,false);
+    assert.equal(count,8);
+    assert.equal(process.env.S5_VALIDATION_DB_VARIANT,"memory-latency-release");
+    assert.equal(typeof verifyReleasePackage,"function",
+      "The explicit packaged gate must recheck the installed catalog, not trust a saved receipt");
+  } else assert.equal(verifyReleasePackage,null);
   assert.equal(loopDocuments.length,2);
   assert.equal(startCandidates.length,2);
   assert.ok(agents[0].lifecycle?.preflight,"Native Chromium lifecycle preflight must pass before gameplay");
@@ -864,8 +872,17 @@ export async function verifyS5SustainedPlay({agents,room,session,apiUrl,director
   try {
     const first=await inspectDatabase();evidence.database=summarizeDatabase(first);
     assert.equal(first.environment.variant,process.env.S5_VALIDATION_DB_VARIANT);
-    assert.equal(first.environment.migrationCount,75,"The stated baseline has exactly 75 migrations");
-    assert.equal(first.environment.presenceHelperExists,process.env.S5_VALIDATION_DB_VARIANT==="presence-review");
+    if(releasePackageContract) {
+      const proof=await verifyReleasePackage("sustained-before-workload");
+      assert.deepEqual(proof,releasePackageContract);
+      assert.equal(first.environment.migrationCount,proof.migrationCount);
+      assert.equal(first.environment.presenceHelperExists,true,
+        "The packaged DB78 baseline retains its accepted presence helper");
+      evidence.releasePackage={before:proof,after:null};
+    } else {
+      assert.equal(first.environment.migrationCount,75,"The stated baseline has exactly 75 migrations");
+      assert.equal(first.environment.presenceHelperExists,process.env.S5_VALIDATION_DB_VARIANT==="presence-review");
+    }
     assert.equal(first.environment.phase2Enabled,true);
     const initialRoom=await readRoom();
     assert.equal(initialRoom.freeWiki,true);
@@ -964,6 +981,11 @@ export async function verifyS5SustainedPlay({agents,room,session,apiUrl,director
     await agents[0].page.screenshot({path:path.join(directory,"sustained-ready-to-finish.png"),animations:"disabled"});
     stage="real-goal-finish-and-rematch";
     await finishAndRematch();evidence.finishAndRematch=true;
+    if(releasePackageContract) {
+      const proof=await verifyReleasePackage("sustained-after-finish-and-rematch");
+      assert.deepEqual(proof,releasePackageContract);
+      evidence.releasePackage.after=proof;
+    }
     evidence.outcome=evidence.itemUseObserved?"passed":"completed-with-natural-item-coverage-gap";
     stage="complete";
   } catch(error) {

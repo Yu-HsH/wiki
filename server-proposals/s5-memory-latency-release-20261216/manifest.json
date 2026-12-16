@@ -1,0 +1,3027 @@
+{
+  "version": 1,
+  "packageId": "s5-memory-latency-release-v1",
+  "postgresVersion": "17.6",
+  "sourceCommit": "51832f29c2c443380fc94a0b61048998d5123dfc",
+  "planCacheMode": "auto",
+  "poolDecision": "held; no pool setting in this package",
+  "frontend": "unchanged main e16028f4fdf6ab328bd10c7b0c5484f618330054",
+  "readOnlyBaselineProject": "ctdpyrmitljgrcgfvndn",
+  "history": {
+    "baseline": {
+      "versions": [
+        "20260730170602",
+        "20260804004535",
+        "20260807003609",
+        "20260813072952",
+        "20260814090000",
+        "20260814091000",
+        "20260814092000",
+        "20260814093000",
+        "20260814094000",
+        "20260814103000",
+        "20260814113000",
+        "20260814123000",
+        "20260903090000",
+        "20260904090000",
+        "20260904100000",
+        "20260928090000",
+        "20260929090000",
+        "20260930090000",
+        "20260930100000",
+        "20261001090000",
+        "20261001100000",
+        "20261002090000",
+        "20261002100000",
+        "20261003090000",
+        "20261003100000",
+        "20261004090000",
+        "20261004100000",
+        "20261004110000",
+        "20261006000302",
+        "20261006000303",
+        "20261006002015",
+        "20261006003000",
+        "20261009030624",
+        "20261009032309",
+        "20261009033227",
+        "20261009051855",
+        "20261014052928",
+        "20261014073626",
+        "20261014103131",
+        "20261015061829",
+        "20261015062624",
+        "20261015233503",
+        "20261030032252",
+        "20261030034358",
+        "20261030044026",
+        "20261102080000",
+        "20261102081000",
+        "20261102082000",
+        "20261102090000",
+        "20261103090000",
+        "20261103100000",
+        "20261104090000",
+        "20261104100000",
+        "20261109022138",
+        "20261109031938",
+        "20261110011334",
+        "20261110033150",
+        "20261110080546",
+        "20261111010620",
+        "20261120024414",
+        "20261120104117",
+        "20261120113035",
+        "20261120113647",
+        "20261120114137",
+        "20261125133226",
+        "20261125133230",
+        "20261126002251",
+        "20261126043359",
+        "20261126142000",
+        "20261126142100",
+        "20261127013759",
+        "20261127014804",
+        "20261127093952",
+        "20261128055613",
+        "20261128075609",
+        "20261129150457",
+        "20261201094219",
+        "20261210160548"
+      ],
+      "count": 78,
+      "last": "20261210160548",
+      "sha256": "949489aefd53b986f83e0ad3196f10244f0a5295e1a886fa6de481842d0a0ac5"
+    },
+    "installed": {
+      "versions": [
+        "20260730170602",
+        "20260804004535",
+        "20260807003609",
+        "20260813072952",
+        "20260814090000",
+        "20260814091000",
+        "20260814092000",
+        "20260814093000",
+        "20260814094000",
+        "20260814103000",
+        "20260814113000",
+        "20260814123000",
+        "20260903090000",
+        "20260904090000",
+        "20260904100000",
+        "20260928090000",
+        "20260929090000",
+        "20260930090000",
+        "20260930100000",
+        "20261001090000",
+        "20261001100000",
+        "20261002090000",
+        "20261002100000",
+        "20261003090000",
+        "20261003100000",
+        "20261004090000",
+        "20261004100000",
+        "20261004110000",
+        "20261006000302",
+        "20261006000303",
+        "20261006002015",
+        "20261006003000",
+        "20261009030624",
+        "20261009032309",
+        "20261009033227",
+        "20261009051855",
+        "20261014052928",
+        "20261014073626",
+        "20261014103131",
+        "20261015061829",
+        "20261015062624",
+        "20261015233503",
+        "20261030032252",
+        "20261030034358",
+        "20261030044026",
+        "20261102080000",
+        "20261102081000",
+        "20261102082000",
+        "20261102090000",
+        "20261103090000",
+        "20261103100000",
+        "20261104090000",
+        "20261104100000",
+        "20261109022138",
+        "20261109031938",
+        "20261110011334",
+        "20261110033150",
+        "20261110080546",
+        "20261111010620",
+        "20261120024414",
+        "20261120104117",
+        "20261120113035",
+        "20261120113647",
+        "20261120114137",
+        "20261125133226",
+        "20261125133230",
+        "20261126002251",
+        "20261126043359",
+        "20261126142000",
+        "20261126142100",
+        "20261127013759",
+        "20261127014804",
+        "20261127093952",
+        "20261128055613",
+        "20261128075609",
+        "20261129150457",
+        "20261201094219",
+        "20261210160548",
+        "20261216124839"
+      ],
+      "count": 79,
+      "last": "20261216124839",
+      "sha256": "b7097392a761a06ff24247c2b7a24eaf6bd55c31c9d701da79b7844228a58cdd"
+    },
+    "restored": {
+      "versions": [
+        "20260730170602",
+        "20260804004535",
+        "20260807003609",
+        "20260813072952",
+        "20260814090000",
+        "20260814091000",
+        "20260814092000",
+        "20260814093000",
+        "20260814094000",
+        "20260814103000",
+        "20260814113000",
+        "20260814123000",
+        "20260903090000",
+        "20260904090000",
+        "20260904100000",
+        "20260928090000",
+        "20260929090000",
+        "20260930090000",
+        "20260930100000",
+        "20261001090000",
+        "20261001100000",
+        "20261002090000",
+        "20261002100000",
+        "20261003090000",
+        "20261003100000",
+        "20261004090000",
+        "20261004100000",
+        "20261004110000",
+        "20261006000302",
+        "20261006000303",
+        "20261006002015",
+        "20261006003000",
+        "20261009030624",
+        "20261009032309",
+        "20261009033227",
+        "20261009051855",
+        "20261014052928",
+        "20261014073626",
+        "20261014103131",
+        "20261015061829",
+        "20261015062624",
+        "20261015233503",
+        "20261030032252",
+        "20261030034358",
+        "20261030044026",
+        "20261102080000",
+        "20261102081000",
+        "20261102082000",
+        "20261102090000",
+        "20261103090000",
+        "20261103100000",
+        "20261104090000",
+        "20261104100000",
+        "20261109022138",
+        "20261109031938",
+        "20261110011334",
+        "20261110033150",
+        "20261110080546",
+        "20261111010620",
+        "20261120024414",
+        "20261120104117",
+        "20261120113035",
+        "20261120113647",
+        "20261120114137",
+        "20261125133226",
+        "20261125133230",
+        "20261126002251",
+        "20261126043359",
+        "20261126142000",
+        "20261126142100",
+        "20261127013759",
+        "20261127014804",
+        "20261127093952",
+        "20261128055613",
+        "20261128075609",
+        "20261129150457",
+        "20261201094219",
+        "20261210160548",
+        "20261216124839",
+        "20261216124842"
+      ],
+      "count": 80,
+      "last": "20261216124842",
+      "sha256": "e917cf1a5a992569b0138b78da7ec3fccef77ceb5fb26734279bd897e25b73ec"
+    }
+  },
+  "sourceFiles": [
+    {
+      "path": "server-proposals/s5-integration-20261213/01-state.sql",
+      "sha256": "a2f1abe59db64a4527cf12e4a47580b7c686068faaba35ad1bfeac08bfee518d"
+    },
+    {
+      "path": "server-proposals/s5-integration-20261213/02-trap.sql",
+      "sha256": "cd2b2c55f694140338cb394b04e2a6a73783299ec3f20f6ee464719b5b0700ed"
+    },
+    {
+      "path": "scripts/s5-load-end-http.mjs",
+      "sha256": "7d0f7981c556188993e7ad3a7cb37d35980fcc071c8b483c99a1f0c3c14610fe"
+    },
+    {
+      "path": "server-proposals/s5-integration-20261213/03-state-forced-frame.sql",
+      "sha256": "a887b898c7c52c156f5f3a0eb16a43b3276c051e3ad6904d9bc39bb062c8d1db"
+    },
+    {
+      "path": "server-proposals/s5-roulette-light-20261215/01-single-pass.sql",
+      "sha256": "32288031327be644c813f27d884a668f601c0ba93ba102e69460d9a82a82a4e3"
+    },
+    {
+      "path": "server-proposals/s5-roulette-light-20261215/03-shared-dispatch.sql",
+      "sha256": "890f0d9a02bc0922a4ec12aaa6e52b31154f3ca2494f9cd6ff2e022e1a1289d9"
+    },
+    {
+      "path": "server-proposals/s5-roulette-light-20261215/04-readonly-candidates.sql",
+      "sha256": "06390efc888b19b1c1c6308d800bf1c939d7955e4a6f1d940b204c147d074209"
+    },
+    {
+      "path": "server-proposals/s5-roulette-light-20261215/05-shared-sql-helpers.sql",
+      "sha256": "c865779b86396294471058d1825684e6b0a66702b706c0f71b7afc8efcb2a64b"
+    }
+  ],
+  "baselineSourceSha256": "dca9c3ba46c265a3c7969467097868db9335ac63e1cfb5e65c6189d4459b73eb",
+  "functions": [
+    {
+      "signature": "ink_product.read_match_state_v1_grant(uuid,uuid)",
+      "before": {
+        "signature": "ink_product.read_match_state_v1_grant(uuid,uuid)",
+        "sha256": "f6fe6cc48ff09294bee9ca394dbc0f14509e6a15b914f10b66cc13501ea8d707",
+        "contract": {
+          "owner": "ink_product_owner",
+          "language": "plpgsql",
+          "identityArguments": "p_room uuid, p_actor uuid",
+          "result": "jsonb",
+          "acl": "{ink_product_owner=X/ink_product_owner}",
+          "kind": "f",
+          "securityDefiner": false,
+          "volatility": "v",
+          "strict": false,
+          "leakproof": false,
+          "parallel": "u",
+          "cost": 100,
+          "rows": 0,
+          "config": [
+            "search_path=\"\""
+          ],
+          "argNames": [
+            "p_room",
+            "p_actor"
+          ],
+          "argumentDefaults": 0,
+          "variadic": "0",
+          "returnsSet": false,
+          "clientExecute": {
+            "anon": false,
+            "authenticated": false,
+            "service_role": false
+          }
+        }
+      },
+      "after": {
+        "signature": "ink_product.read_match_state_v1_grant(uuid,uuid)",
+        "sha256": "0f229c06585779212620ab0fe9490e818a9f03e2eee92d23ff87a9e453c7365f",
+        "contract": {
+          "owner": "ink_product_owner",
+          "language": "plpgsql",
+          "identityArguments": "p_room uuid, p_actor uuid",
+          "result": "jsonb",
+          "acl": "{ink_product_owner=X/ink_product_owner}",
+          "kind": "f",
+          "securityDefiner": false,
+          "volatility": "v",
+          "strict": false,
+          "leakproof": false,
+          "parallel": "u",
+          "cost": 100,
+          "rows": 0,
+          "config": [
+            "search_path=\"\""
+          ],
+          "argNames": [
+            "p_room",
+            "p_actor"
+          ],
+          "argumentDefaults": 0,
+          "variadic": "0",
+          "returnsSet": false,
+          "clientExecute": {
+            "anon": false,
+            "authenticated": false,
+            "service_role": false
+          }
+        }
+      }
+    },
+    {
+      "signature": "ink_product_engine.ink_s4_dispatch_v1_grant(uuid,uuid,jsonb,text,uuid,text,jsonb)",
+      "before": {
+        "signature": "ink_product_engine.ink_s4_dispatch_v1_grant(uuid,uuid,jsonb,text,uuid,text,jsonb)",
+        "sha256": "6f73cbdcefd52931aca3119f6e6ace3c5a389e9a2ecd5b9a8ad296e40aaa1ad9",
+        "contract": {
+          "owner": "ink_product_owner",
+          "language": "plpgsql",
+          "identityArguments": "p_session uuid, p_request uuid, p_binding jsonb, p_scope text, p_actor uuid, p_operation text, p_payload jsonb",
+          "result": "jsonb",
+          "acl": "{ink_product_owner=X/ink_product_owner}",
+          "kind": "f",
+          "securityDefiner": false,
+          "volatility": "v",
+          "strict": false,
+          "leakproof": false,
+          "parallel": "u",
+          "cost": 100,
+          "rows": 0,
+          "config": [
+            "search_path=\"\""
+          ],
+          "argNames": [
+            "p_session",
+            "p_request",
+            "p_binding",
+            "p_scope",
+            "p_actor",
+            "p_operation",
+            "p_payload"
+          ],
+          "argumentDefaults": 0,
+          "variadic": "0",
+          "returnsSet": false,
+          "clientExecute": {
+            "anon": false,
+            "authenticated": false,
+            "service_role": false
+          }
+        }
+      },
+      "after": {
+        "signature": "ink_product_engine.ink_s4_dispatch_v1_grant(uuid,uuid,jsonb,text,uuid,text,jsonb)",
+        "sha256": "a93c357ee90019ebb0834f2aa864b1bcef06e25f5f8aeb902ed0f3217e358bd5",
+        "contract": {
+          "owner": "ink_product_owner",
+          "language": "plpgsql",
+          "identityArguments": "p_session uuid, p_request uuid, p_binding jsonb, p_scope text, p_actor uuid, p_operation text, p_payload jsonb",
+          "result": "jsonb",
+          "acl": "{ink_product_owner=X/ink_product_owner}",
+          "kind": "f",
+          "securityDefiner": false,
+          "volatility": "v",
+          "strict": false,
+          "leakproof": false,
+          "parallel": "u",
+          "cost": 100,
+          "rows": 0,
+          "config": [
+            "search_path=\"\""
+          ],
+          "argNames": [
+            "p_session",
+            "p_request",
+            "p_binding",
+            "p_scope",
+            "p_actor",
+            "p_operation",
+            "p_payload"
+          ],
+          "argumentDefaults": 0,
+          "variadic": "0",
+          "returnsSet": false,
+          "clientExecute": {
+            "anon": false,
+            "authenticated": false,
+            "service_role": false
+          }
+        }
+      }
+    },
+    {
+      "signature": "ink_product_engine.ink_s5_apply_v1_grant(ink_product_engine.ink_members_v1,text,jsonb,timestamptz,uuid)",
+      "before": {
+        "signature": "ink_product_engine.ink_s5_apply_v1_grant(ink_product_engine.ink_members_v1,text,jsonb,timestamptz,uuid)",
+        "sha256": "44848d1e45c60094c65d4d405aa68e9c4cfa931c7e353422743d09c80bd875a5",
+        "contract": {
+          "owner": "ink_product_owner",
+          "language": "plpgsql",
+          "identityArguments": "p_member ink_product_engine.ink_members_v1, p_operation text, p_payload jsonb, p_at timestamp with time zone, p_receipt uuid",
+          "result": "jsonb",
+          "acl": "{ink_product_owner=X/ink_product_owner}",
+          "kind": "f",
+          "securityDefiner": false,
+          "volatility": "v",
+          "strict": false,
+          "leakproof": false,
+          "parallel": "u",
+          "cost": 100,
+          "rows": 0,
+          "config": [
+            "search_path=\"\""
+          ],
+          "argNames": [
+            "p_member",
+            "p_operation",
+            "p_payload",
+            "p_at",
+            "p_receipt"
+          ],
+          "argumentDefaults": 0,
+          "variadic": "0",
+          "returnsSet": false,
+          "clientExecute": {
+            "anon": false,
+            "authenticated": false,
+            "service_role": false
+          }
+        }
+      },
+      "after": {
+        "signature": "ink_product_engine.ink_s5_apply_v1_grant(ink_product_engine.ink_members_v1,text,jsonb,timestamptz,uuid)",
+        "sha256": "a2b92cce72eeab34da423492e64346c93e5c45354e7d7f1c1c853db930050ac5",
+        "contract": {
+          "owner": "ink_product_owner",
+          "language": "plpgsql",
+          "identityArguments": "p_member ink_product_engine.ink_members_v1, p_operation text, p_payload jsonb, p_at timestamp with time zone, p_receipt uuid",
+          "result": "jsonb",
+          "acl": "{ink_product_owner=X/ink_product_owner}",
+          "kind": "f",
+          "securityDefiner": false,
+          "volatility": "v",
+          "strict": false,
+          "leakproof": false,
+          "parallel": "u",
+          "cost": 100,
+          "rows": 0,
+          "config": [
+            "search_path=\"\""
+          ],
+          "argNames": [
+            "p_member",
+            "p_operation",
+            "p_payload",
+            "p_at",
+            "p_receipt"
+          ],
+          "argumentDefaults": 0,
+          "variadic": "0",
+          "returnsSet": false,
+          "clientExecute": {
+            "anon": false,
+            "authenticated": false,
+            "service_role": false
+          }
+        }
+      }
+    },
+    {
+      "signature": "ink_product_engine.ink_s5_enabled_v1(uuid)",
+      "before": {
+        "signature": "ink_product_engine.ink_s5_enabled_v1(uuid)",
+        "sha256": "2b663db446e3cf37e836fa09cd3b40e89a7a90275ee162d9098de20a8c692757",
+        "contract": {
+          "owner": "ink_product_owner",
+          "language": "sql",
+          "identityArguments": "p_session uuid",
+          "result": "boolean",
+          "acl": "{ink_product_owner=X/ink_product_owner}",
+          "kind": "f",
+          "securityDefiner": false,
+          "volatility": "s",
+          "strict": false,
+          "leakproof": false,
+          "parallel": "u",
+          "cost": 100,
+          "rows": 0,
+          "config": [
+            "search_path=\"\""
+          ],
+          "argNames": [
+            "p_session"
+          ],
+          "argumentDefaults": 0,
+          "variadic": "0",
+          "returnsSet": false,
+          "clientExecute": {
+            "anon": false,
+            "authenticated": false,
+            "service_role": false
+          }
+        }
+      },
+      "after": {
+        "signature": "ink_product_engine.ink_s5_enabled_v1(uuid)",
+        "sha256": "6b7baf082d27c60dd38dc10f28ad7d12f1298ccb8e426f568a9c9f3ea18881c8",
+        "contract": {
+          "owner": "ink_product_owner",
+          "language": "plpgsql",
+          "identityArguments": "p_session uuid",
+          "result": "boolean",
+          "acl": "{ink_product_owner=X/ink_product_owner}",
+          "kind": "f",
+          "securityDefiner": false,
+          "volatility": "s",
+          "strict": false,
+          "leakproof": false,
+          "parallel": "u",
+          "cost": 100,
+          "rows": 0,
+          "config": [
+            "search_path=\"\""
+          ],
+          "argNames": [
+            "p_session"
+          ],
+          "argumentDefaults": 0,
+          "variadic": "0",
+          "returnsSet": false,
+          "clientExecute": {
+            "anon": false,
+            "authenticated": false,
+            "service_role": false
+          }
+        }
+      }
+    },
+    {
+      "signature": "ink_product_engine.ink_s5_phase1_auto_candidates_v1(ink_product_engine.ink_members_v1,uuid,integer,text[],timestamptz)",
+      "before": {
+        "signature": "ink_product_engine.ink_s5_phase1_auto_candidates_v1(ink_product_engine.ink_members_v1,uuid,integer,text[],timestamptz)",
+        "sha256": "5b94c9c6e8d730be6d294bf3880e9f6cf4be253ec6c0f14723c591a10ad53ded",
+        "contract": {
+          "owner": "ink_product_owner",
+          "language": "plpgsql",
+          "identityArguments": "p_member ink_product_engine.ink_members_v1, p_parent uuid, p_ordinal integer, p_excluded text[], p_at timestamp with time zone",
+          "result": "jsonb",
+          "acl": "{ink_product_owner=X/ink_product_owner}",
+          "kind": "f",
+          "securityDefiner": false,
+          "volatility": "v",
+          "strict": false,
+          "leakproof": false,
+          "parallel": "u",
+          "cost": 100,
+          "rows": 0,
+          "config": [
+            "search_path=\"\""
+          ],
+          "argNames": [
+            "p_member",
+            "p_parent",
+            "p_ordinal",
+            "p_excluded",
+            "p_at"
+          ],
+          "argumentDefaults": 0,
+          "variadic": "0",
+          "returnsSet": false,
+          "clientExecute": {
+            "anon": false,
+            "authenticated": false,
+            "service_role": false
+          }
+        }
+      },
+      "after": {
+        "signature": "ink_product_engine.ink_s5_phase1_auto_candidates_v1(ink_product_engine.ink_members_v1,uuid,integer,text[],timestamptz)",
+        "sha256": "a34a6a41913cedc62b8623292ac98f100d9e8bca4068d542116055349dc946de",
+        "contract": {
+          "owner": "ink_product_owner",
+          "language": "plpgsql",
+          "identityArguments": "p_member ink_product_engine.ink_members_v1, p_parent uuid, p_ordinal integer, p_excluded text[], p_at timestamp with time zone",
+          "result": "jsonb",
+          "acl": "{ink_product_owner=X/ink_product_owner}",
+          "kind": "f",
+          "securityDefiner": false,
+          "volatility": "v",
+          "strict": false,
+          "leakproof": false,
+          "parallel": "u",
+          "cost": 100,
+          "rows": 0,
+          "config": [
+            "search_path=\"\""
+          ],
+          "argNames": [
+            "p_member",
+            "p_parent",
+            "p_ordinal",
+            "p_excluded",
+            "p_at"
+          ],
+          "argumentDefaults": 0,
+          "variadic": "0",
+          "returnsSet": false,
+          "clientExecute": {
+            "anon": false,
+            "authenticated": false,
+            "service_role": false
+          }
+        }
+      }
+    },
+    {
+      "signature": "ink_product_engine.ink_s5_phase1_auto_dispatch_v1(timestamptz,uuid,uuid,jsonb,text,uuid,text,jsonb)",
+      "before": {
+        "signature": "ink_product_engine.ink_s5_phase1_auto_dispatch_v1(timestamptz,uuid,uuid,jsonb,text,uuid,text,jsonb)",
+        "sha256": "f0bccb44d33d130788062fec51eb07d2b3cabeaed74c91a8e7f388caff0ea1aa",
+        "contract": {
+          "owner": "ink_product_owner",
+          "language": "plpgsql",
+          "identityArguments": "p_parent_at timestamp with time zone, p_session uuid, p_request uuid, p_binding jsonb, p_scope text, p_actor uuid, p_operation text, p_payload jsonb",
+          "result": "jsonb",
+          "acl": "{ink_product_owner=X/ink_product_owner}",
+          "kind": "f",
+          "securityDefiner": false,
+          "volatility": "v",
+          "strict": false,
+          "leakproof": false,
+          "parallel": "u",
+          "cost": 100,
+          "rows": 0,
+          "config": [
+            "search_path=\"\""
+          ],
+          "argNames": [
+            "p_parent_at",
+            "p_session",
+            "p_request",
+            "p_binding",
+            "p_scope",
+            "p_actor",
+            "p_operation",
+            "p_payload"
+          ],
+          "argumentDefaults": 0,
+          "variadic": "0",
+          "returnsSet": false,
+          "clientExecute": {
+            "anon": false,
+            "authenticated": false,
+            "service_role": false
+          }
+        }
+      },
+      "after": {
+        "signature": "ink_product_engine.ink_s5_phase1_auto_dispatch_v1(timestamptz,uuid,uuid,jsonb,text,uuid,text,jsonb)",
+        "sha256": "188338d11a9c0391cb64dea2be0b3edd1854d584a4e6d35512edb01ab1c09c41",
+        "contract": {
+          "owner": "ink_product_owner",
+          "language": "plpgsql",
+          "identityArguments": "p_parent_at timestamp with time zone, p_session uuid, p_request uuid, p_binding jsonb, p_scope text, p_actor uuid, p_operation text, p_payload jsonb",
+          "result": "jsonb",
+          "acl": "{ink_product_owner=X/ink_product_owner}",
+          "kind": "f",
+          "securityDefiner": false,
+          "volatility": "v",
+          "strict": false,
+          "leakproof": false,
+          "parallel": "u",
+          "cost": 100,
+          "rows": 0,
+          "config": [
+            "search_path=\"\""
+          ],
+          "argNames": [
+            "p_parent_at",
+            "p_session",
+            "p_request",
+            "p_binding",
+            "p_scope",
+            "p_actor",
+            "p_operation",
+            "p_payload"
+          ],
+          "argumentDefaults": 0,
+          "variadic": "0",
+          "returnsSet": false,
+          "clientExecute": {
+            "anon": false,
+            "authenticated": false,
+            "service_role": false
+          }
+        }
+      }
+    },
+    {
+      "signature": "ink_product_engine.ink_s5_phase1_auto_execute_v1(ink_product_engine.ink_members_v1,text,uuid,uuid,integer,timestamptz)",
+      "before": {
+        "signature": "ink_product_engine.ink_s5_phase1_auto_execute_v1(ink_product_engine.ink_members_v1,text,uuid,uuid,integer,timestamptz)",
+        "sha256": "00dc7033bc4bc4ff0dd0e54bd15c38f9b6686460c4372940f4588de063787a40",
+        "contract": {
+          "owner": "ink_product_owner",
+          "language": "plpgsql",
+          "identityArguments": "p_member ink_product_engine.ink_members_v1, p_item text, p_target uuid, p_parent uuid, p_ordinal integer, p_at timestamp with time zone",
+          "result": "jsonb",
+          "acl": "{ink_product_owner=X/ink_product_owner}",
+          "kind": "f",
+          "securityDefiner": false,
+          "volatility": "v",
+          "strict": false,
+          "leakproof": false,
+          "parallel": "u",
+          "cost": 100,
+          "rows": 0,
+          "config": [
+            "search_path=\"\""
+          ],
+          "argNames": [
+            "p_member",
+            "p_item",
+            "p_target",
+            "p_parent",
+            "p_ordinal",
+            "p_at"
+          ],
+          "argumentDefaults": 0,
+          "variadic": "0",
+          "returnsSet": false,
+          "clientExecute": {
+            "anon": false,
+            "authenticated": false,
+            "service_role": false
+          }
+        }
+      },
+      "after": {
+        "signature": "ink_product_engine.ink_s5_phase1_auto_execute_v1(ink_product_engine.ink_members_v1,text,uuid,uuid,integer,timestamptz)",
+        "sha256": "dc03ac0b778787b1784e812dc91eeb4ad24faece4547128e877f4acc7069f044",
+        "contract": {
+          "owner": "ink_product_owner",
+          "language": "plpgsql",
+          "identityArguments": "p_member ink_product_engine.ink_members_v1, p_item text, p_target uuid, p_parent uuid, p_ordinal integer, p_at timestamp with time zone",
+          "result": "jsonb",
+          "acl": "{ink_product_owner=X/ink_product_owner}",
+          "kind": "f",
+          "securityDefiner": false,
+          "volatility": "v",
+          "strict": false,
+          "leakproof": false,
+          "parallel": "u",
+          "cost": 100,
+          "rows": 0,
+          "config": [
+            "search_path=\"\""
+          ],
+          "argNames": [
+            "p_member",
+            "p_item",
+            "p_target",
+            "p_parent",
+            "p_ordinal",
+            "p_at"
+          ],
+          "argumentDefaults": 0,
+          "variadic": "0",
+          "returnsSet": false,
+          "clientExecute": {
+            "anon": false,
+            "authenticated": false,
+            "service_role": false
+          }
+        }
+      }
+    },
+    {
+      "signature": "ink_product_engine.ink_s5_phase1_enabled_v1(uuid)",
+      "before": {
+        "signature": "ink_product_engine.ink_s5_phase1_enabled_v1(uuid)",
+        "sha256": "8ccabdf13ccc5b1e6ef33735e50aaed93a68fe38b7e53981704cd70dc329201e",
+        "contract": {
+          "owner": "ink_product_owner",
+          "language": "sql",
+          "identityArguments": "p_session uuid",
+          "result": "boolean",
+          "acl": "{ink_product_owner=X/ink_product_owner}",
+          "kind": "f",
+          "securityDefiner": false,
+          "volatility": "s",
+          "strict": false,
+          "leakproof": false,
+          "parallel": "u",
+          "cost": 100,
+          "rows": 0,
+          "config": [
+            "search_path=\"\""
+          ],
+          "argNames": [
+            "p_session"
+          ],
+          "argumentDefaults": 0,
+          "variadic": "0",
+          "returnsSet": false,
+          "clientExecute": {
+            "anon": false,
+            "authenticated": false,
+            "service_role": false
+          }
+        }
+      },
+      "after": {
+        "signature": "ink_product_engine.ink_s5_phase1_enabled_v1(uuid)",
+        "sha256": "a459b3ee48ad7747fa172f507a2783474b9c084161d875444fae53db5ed3ae50",
+        "contract": {
+          "owner": "ink_product_owner",
+          "language": "plpgsql",
+          "identityArguments": "p_session uuid",
+          "result": "boolean",
+          "acl": "{ink_product_owner=X/ink_product_owner}",
+          "kind": "f",
+          "securityDefiner": false,
+          "volatility": "s",
+          "strict": false,
+          "leakproof": false,
+          "parallel": "u",
+          "cost": 100,
+          "rows": 0,
+          "config": [
+            "search_path=\"\""
+          ],
+          "argNames": [
+            "p_session"
+          ],
+          "argumentDefaults": 0,
+          "variadic": "0",
+          "returnsSet": false,
+          "clientExecute": {
+            "anon": false,
+            "authenticated": false,
+            "service_role": false
+          }
+        }
+      }
+    },
+    {
+      "signature": "ink_product_engine.ink_s5_phase2_enabled_v1(uuid)",
+      "before": {
+        "signature": "ink_product_engine.ink_s5_phase2_enabled_v1(uuid)",
+        "sha256": "9c82b33a21f1f7043acd4a3a5afc6da8b064d5442117be4d04ca2652e884de34",
+        "contract": {
+          "owner": "ink_product_owner",
+          "language": "sql",
+          "identityArguments": "p_session uuid",
+          "result": "boolean",
+          "acl": "{ink_product_owner=X/ink_product_owner}",
+          "kind": "f",
+          "securityDefiner": false,
+          "volatility": "s",
+          "strict": false,
+          "leakproof": false,
+          "parallel": "u",
+          "cost": 100,
+          "rows": 0,
+          "config": [
+            "search_path=\"\""
+          ],
+          "argNames": [
+            "p_session"
+          ],
+          "argumentDefaults": 0,
+          "variadic": "0",
+          "returnsSet": false,
+          "clientExecute": {
+            "anon": false,
+            "authenticated": false,
+            "service_role": false
+          }
+        }
+      },
+      "after": {
+        "signature": "ink_product_engine.ink_s5_phase2_enabled_v1(uuid)",
+        "sha256": "2064f8a5536d97c71eddb9369cfdd9b1f59c71904a7dfeb2387ee3c4b8d0dabf",
+        "contract": {
+          "owner": "ink_product_owner",
+          "language": "plpgsql",
+          "identityArguments": "p_session uuid",
+          "result": "boolean",
+          "acl": "{ink_product_owner=X/ink_product_owner}",
+          "kind": "f",
+          "securityDefiner": false,
+          "volatility": "s",
+          "strict": false,
+          "leakproof": false,
+          "parallel": "u",
+          "cost": 100,
+          "rows": 0,
+          "config": [
+            "search_path=\"\""
+          ],
+          "argNames": [
+            "p_session"
+          ],
+          "argumentDefaults": 0,
+          "variadic": "0",
+          "returnsSet": false,
+          "clientExecute": {
+            "anon": false,
+            "authenticated": false,
+            "service_role": false
+          }
+        }
+      }
+    },
+    {
+      "signature": "ink_product_engine.ink_s5_phase2_trap_v1(uuid,ink_product_engine.ink_members_v1,text,jsonb,timestamptz,uuid,text)",
+      "before": {
+        "signature": "ink_product_engine.ink_s5_phase2_trap_v1(uuid,ink_product_engine.ink_members_v1,text,jsonb,timestamptz,uuid,text)",
+        "sha256": "8254e13f1eaa4e897dafd8accdb0373c4ca3afa01442a8929631b37bc5d277a5",
+        "contract": {
+          "owner": "ink_product_owner",
+          "language": "plpgsql",
+          "identityArguments": "p_session uuid, p_member ink_product_engine.ink_members_v1, p_operation text, p_payload jsonb, p_at timestamp with time zone, p_receipt uuid, p_tier text",
+          "result": "jsonb",
+          "acl": "{ink_product_owner=X/ink_product_owner}",
+          "kind": "f",
+          "securityDefiner": false,
+          "volatility": "v",
+          "strict": false,
+          "leakproof": false,
+          "parallel": "u",
+          "cost": 100,
+          "rows": 0,
+          "config": [
+            "search_path=\"\""
+          ],
+          "argNames": [
+            "p_session",
+            "p_member",
+            "p_operation",
+            "p_payload",
+            "p_at",
+            "p_receipt",
+            "p_tier"
+          ],
+          "argumentDefaults": 0,
+          "variadic": "0",
+          "returnsSet": false,
+          "clientExecute": {
+            "anon": false,
+            "authenticated": false,
+            "service_role": false
+          }
+        }
+      },
+      "after": {
+        "signature": "ink_product_engine.ink_s5_phase2_trap_v1(uuid,ink_product_engine.ink_members_v1,text,jsonb,timestamptz,uuid,text)",
+        "sha256": "3685feedc61f2ea1e7e0d75619a1a7fd06688b42268d351478e578ab8c746855",
+        "contract": {
+          "owner": "ink_product_owner",
+          "language": "plpgsql",
+          "identityArguments": "p_session uuid, p_member ink_product_engine.ink_members_v1, p_operation text, p_payload jsonb, p_at timestamp with time zone, p_receipt uuid, p_tier text",
+          "result": "jsonb",
+          "acl": "{ink_product_owner=X/ink_product_owner}",
+          "kind": "f",
+          "securityDefiner": false,
+          "volatility": "v",
+          "strict": false,
+          "leakproof": false,
+          "parallel": "u",
+          "cost": 100,
+          "rows": 0,
+          "config": [
+            "search_path=\"\""
+          ],
+          "argNames": [
+            "p_session",
+            "p_member",
+            "p_operation",
+            "p_payload",
+            "p_at",
+            "p_receipt",
+            "p_tier"
+          ],
+          "argumentDefaults": 0,
+          "variadic": "0",
+          "returnsSet": false,
+          "clientExecute": {
+            "anon": false,
+            "authenticated": false,
+            "service_role": false
+          }
+        }
+      }
+    },
+    {
+      "signature": "ink_product_engine.ink_s5_phase3_enabled_v1(uuid)",
+      "before": {
+        "signature": "ink_product_engine.ink_s5_phase3_enabled_v1(uuid)",
+        "sha256": "20fff0ab136ff63ab9383025150be807ec21539b3c7f9b793413d2792844004f",
+        "contract": {
+          "owner": "ink_product_owner",
+          "language": "sql",
+          "identityArguments": "p_session uuid",
+          "result": "boolean",
+          "acl": "{ink_product_owner=X/ink_product_owner}",
+          "kind": "f",
+          "securityDefiner": false,
+          "volatility": "s",
+          "strict": false,
+          "leakproof": false,
+          "parallel": "u",
+          "cost": 100,
+          "rows": 0,
+          "config": [
+            "search_path=\"\""
+          ],
+          "argNames": [
+            "p_session"
+          ],
+          "argumentDefaults": 0,
+          "variadic": "0",
+          "returnsSet": false,
+          "clientExecute": {
+            "anon": false,
+            "authenticated": false,
+            "service_role": false
+          }
+        }
+      },
+      "after": {
+        "signature": "ink_product_engine.ink_s5_phase3_enabled_v1(uuid)",
+        "sha256": "84493193e23bcb23dab8ea28b2fdce7f76e0a7c019d5a4f250e904c5348f57b2",
+        "contract": {
+          "owner": "ink_product_owner",
+          "language": "plpgsql",
+          "identityArguments": "p_session uuid",
+          "result": "boolean",
+          "acl": "{ink_product_owner=X/ink_product_owner}",
+          "kind": "f",
+          "securityDefiner": false,
+          "volatility": "s",
+          "strict": false,
+          "leakproof": false,
+          "parallel": "u",
+          "cost": 100,
+          "rows": 0,
+          "config": [
+            "search_path=\"\""
+          ],
+          "argNames": [
+            "p_session"
+          ],
+          "argumentDefaults": 0,
+          "variadic": "0",
+          "returnsSet": false,
+          "clientExecute": {
+            "anon": false,
+            "authenticated": false,
+            "service_role": false
+          }
+        }
+      }
+    },
+    {
+      "signature": "public.get_group_items_product_state_before_followup(uuid,uuid,jsonb)",
+      "before": {
+        "signature": "public.get_group_items_product_state_before_followup(uuid,uuid,jsonb)",
+        "sha256": "5373eefe337d7e62e2728aed339f921e4e1b71213553cff02d8766d3d5c911fa",
+        "contract": {
+          "owner": "ink_product_owner",
+          "language": "plpgsql",
+          "identityArguments": "p_room uuid, p_session uuid, p_binding jsonb",
+          "result": "jsonb",
+          "acl": "{ink_product_owner=X/ink_product_owner}",
+          "kind": "f",
+          "securityDefiner": true,
+          "volatility": "v",
+          "strict": false,
+          "leakproof": false,
+          "parallel": "u",
+          "cost": 100,
+          "rows": 0,
+          "config": [
+            "search_path=\"\""
+          ],
+          "argNames": [
+            "p_room",
+            "p_session",
+            "p_binding"
+          ],
+          "argumentDefaults": 0,
+          "variadic": "0",
+          "returnsSet": false,
+          "clientExecute": {
+            "anon": false,
+            "authenticated": false,
+            "service_role": false
+          }
+        }
+      },
+      "after": {
+        "signature": "public.get_group_items_product_state_before_followup(uuid,uuid,jsonb)",
+        "sha256": "2185dee26057dd577cc3e53d329f6da7ed1e9b4178251ded475bb1f986ff6e59",
+        "contract": {
+          "owner": "ink_product_owner",
+          "language": "plpgsql",
+          "identityArguments": "p_room uuid, p_session uuid, p_binding jsonb",
+          "result": "jsonb",
+          "acl": "{ink_product_owner=X/ink_product_owner}",
+          "kind": "f",
+          "securityDefiner": true,
+          "volatility": "v",
+          "strict": false,
+          "leakproof": false,
+          "parallel": "u",
+          "cost": 100,
+          "rows": 0,
+          "config": [
+            "search_path=\"\""
+          ],
+          "argNames": [
+            "p_room",
+            "p_session",
+            "p_binding"
+          ],
+          "argumentDefaults": 0,
+          "variadic": "0",
+          "returnsSet": false,
+          "clientExecute": {
+            "anon": false,
+            "authenticated": false,
+            "service_role": false
+          }
+        }
+      }
+    }
+  ],
+  "helpers": [
+    {
+      "signature": "ink_product_engine.s5_ci_first_trap_option_v1(uuid,ink_product_engine.ink_members_v1,uuid,uuid,timestamptz)",
+      "sha256": "b2a8ece60f40a73e0108a71415818fa35bbb6bae3229c2312bfadb4ae7695043",
+      "contract": {
+        "owner": "ink_product_owner",
+        "language": "sql",
+        "identityArguments": "p_session uuid, p_member ink_product_engine.ink_members_v1, p_target uuid, p_grant uuid, p_at timestamp with time zone",
+        "result": "jsonb",
+        "acl": "{ink_product_owner=X/ink_product_owner}",
+        "kind": "f",
+        "securityDefiner": false,
+        "volatility": "s",
+        "strict": false,
+        "leakproof": false,
+        "parallel": "u",
+        "cost": 100,
+        "rows": 0,
+        "config": [
+          "search_path=\"\""
+        ],
+        "argNames": [
+          "p_session",
+          "p_member",
+          "p_target",
+          "p_grant",
+          "p_at"
+        ],
+        "argumentDefaults": 0,
+        "variadic": "0",
+        "returnsSet": false,
+        "clientExecute": {
+          "anon": false,
+          "authenticated": false,
+          "service_role": false
+        }
+      }
+    },
+    {
+      "signature": "ink_product_engine.s5_ci_roulette_apply_once_v1(uuid,ink_product_engine.ink_members_v1,jsonb,timestamptz,uuid,text)",
+      "sha256": "4674c8218268a326ee0a1626c0c21854d009ff56fed667750f2d259694beae67",
+      "contract": {
+        "owner": "ink_product_owner",
+        "language": "plpgsql",
+        "identityArguments": "p_session uuid, p_member ink_product_engine.ink_members_v1, p_payload jsonb, p_at timestamp with time zone, p_receipt uuid, p_tier text",
+        "result": "jsonb",
+        "acl": "{ink_product_owner=X/ink_product_owner}",
+        "kind": "f",
+        "securityDefiner": false,
+        "volatility": "v",
+        "strict": false,
+        "leakproof": false,
+        "parallel": "u",
+        "cost": 100,
+        "rows": 0,
+        "config": [
+          "search_path=\"\""
+        ],
+        "argNames": [
+          "p_session",
+          "p_member",
+          "p_payload",
+          "p_at",
+          "p_receipt",
+          "p_tier"
+        ],
+        "argumentDefaults": 0,
+        "variadic": "0",
+        "returnsSet": false,
+        "clientExecute": {
+          "anon": false,
+          "authenticated": false,
+          "service_role": false
+        }
+      }
+    },
+    {
+      "signature": "ink_product_engine.s5_ci_dispatch_core_v1(boolean,timestamptz,uuid,uuid,jsonb,text,uuid,text,jsonb)",
+      "sha256": "d3886766d7e9a12991989ee83c1b65448281d709596a2dd8331e2baa35a9b321",
+      "contract": {
+        "owner": "ink_product_owner",
+        "language": "plpgsql",
+        "identityArguments": "p_automatic boolean, p_parent_at timestamp with time zone, p_session uuid, p_request uuid, p_binding jsonb, p_scope text, p_actor uuid, p_operation text, p_payload jsonb",
+        "result": "jsonb",
+        "acl": "{ink_product_owner=X/ink_product_owner}",
+        "kind": "f",
+        "securityDefiner": false,
+        "volatility": "v",
+        "strict": false,
+        "leakproof": false,
+        "parallel": "u",
+        "cost": 100,
+        "rows": 0,
+        "config": [
+          "search_path=\"\""
+        ],
+        "argNames": [
+          "p_automatic",
+          "p_parent_at",
+          "p_session",
+          "p_request",
+          "p_binding",
+          "p_scope",
+          "p_actor",
+          "p_operation",
+          "p_payload"
+        ],
+        "argumentDefaults": 0,
+        "variadic": "0",
+        "returnsSet": false,
+        "clientExecute": {
+          "anon": false,
+          "authenticated": false,
+          "service_role": false
+        }
+      }
+    },
+    {
+      "signature": "ink_product_engine.s5_ci_auto_readonly_v1(ink_product_engine.ink_members_v1,uuid,integer,text[],timestamptz)",
+      "sha256": "c54439ef949a274182c29e837ea30a197c98290cfb4d5b9789fe2649ca2bd76f",
+      "contract": {
+        "owner": "ink_product_owner",
+        "language": "plpgsql",
+        "identityArguments": "p_member ink_product_engine.ink_members_v1, p_parent uuid, p_ordinal integer, p_excluded text[], p_at timestamp with time zone",
+        "result": "jsonb",
+        "acl": "{ink_product_owner=X/ink_product_owner}",
+        "kind": "f",
+        "securityDefiner": false,
+        "volatility": "v",
+        "strict": false,
+        "leakproof": false,
+        "parallel": "u",
+        "cost": 100,
+        "rows": 0,
+        "config": [
+          "search_path=\"\""
+        ],
+        "argNames": [
+          "p_member",
+          "p_parent",
+          "p_ordinal",
+          "p_excluded",
+          "p_at"
+        ],
+        "argumentDefaults": 0,
+        "variadic": "0",
+        "returnsSet": false,
+        "clientExecute": {
+          "anon": false,
+          "authenticated": false,
+          "service_role": false
+        }
+      }
+    }
+  ],
+  "dependencies": [
+    {
+      "signature": "ink_product_engine.get_group_item_s4_state_v1(uuid,jsonb,bigint)",
+      "sha256": "4bb97eb832bca7e9bbbe969e8755253abe81d5a4db8685946508927d54de5f47",
+      "contract": {
+        "owner": "ink_product_owner",
+        "language": "plpgsql",
+        "identityArguments": "p_session uuid, p_binding jsonb, p_since bigint",
+        "result": "jsonb",
+        "acl": "{ink_product_owner=X/ink_product_owner}",
+        "kind": "f",
+        "securityDefiner": true,
+        "volatility": "s",
+        "strict": false,
+        "leakproof": false,
+        "parallel": "u",
+        "cost": 100,
+        "rows": 0,
+        "config": [
+          "search_path=\"\"",
+          "row_security=on",
+          "TimeZone=UTC"
+        ],
+        "argNames": [
+          "p_session",
+          "p_binding",
+          "p_since"
+        ],
+        "argumentDefaults": 0,
+        "variadic": "0",
+        "returnsSet": false,
+        "clientExecute": {
+          "anon": false,
+          "authenticated": false,
+          "service_role": false
+        }
+      }
+    },
+    {
+      "signature": "ink_product_engine.ink_s2_next_event_v1(uuid,uuid)",
+      "sha256": "01a99d1a7122a3e26803100af7924e90a5324182d21504898945d58ad7dff8aa",
+      "contract": {
+        "owner": "ink_product_owner",
+        "language": "sql",
+        "identityArguments": "p_session uuid, p_participant uuid",
+        "result": "bigint",
+        "acl": "{ink_product_owner=X/ink_product_owner}",
+        "kind": "f",
+        "securityDefiner": false,
+        "volatility": "v",
+        "strict": false,
+        "leakproof": false,
+        "parallel": "u",
+        "cost": 100,
+        "rows": 0,
+        "config": [
+          "search_path=\"\""
+        ],
+        "argNames": [
+          "p_session",
+          "p_participant"
+        ],
+        "argumentDefaults": 0,
+        "variadic": "0",
+        "returnsSet": false,
+        "clientExecute": {
+          "anon": false,
+          "authenticated": false,
+          "service_role": false
+        }
+      }
+    },
+    {
+      "signature": "ink_product_engine.ink_s2_spend_grant_v1(ink_product_engine.ink_grants_v1,timestamptz,uuid,uuid)",
+      "sha256": "d4147e6bdc3fc446e4c7352314cc5cad2955fa3930ca7beeb54087f6606193d8",
+      "contract": {
+        "owner": "ink_product_owner",
+        "language": "plpgsql",
+        "identityArguments": "p_grant ink_product_engine.ink_grants_v1, p_at timestamp with time zone, p_receipt uuid, p_root uuid",
+        "result": "void",
+        "acl": "{ink_product_owner=X/ink_product_owner}",
+        "kind": "f",
+        "securityDefiner": false,
+        "volatility": "v",
+        "strict": false,
+        "leakproof": false,
+        "parallel": "u",
+        "cost": 100,
+        "rows": 0,
+        "config": [
+          "search_path=\"\""
+        ],
+        "argNames": [
+          "p_grant",
+          "p_at",
+          "p_receipt",
+          "p_root"
+        ],
+        "argumentDefaults": 0,
+        "variadic": "0",
+        "returnsSet": false,
+        "clientExecute": {
+          "anon": false,
+          "authenticated": false,
+          "service_role": false
+        }
+      }
+    },
+    {
+      "signature": "ink_product_engine.ink_s3_assert_supply_v1(uuid,timestamptz,timestamptz)",
+      "sha256": "83ed0ce9fc2355fa0d3c99713cd4f5ebe6eb61cd250a691daed8383f2790e1d8",
+      "contract": {
+        "owner": "ink_product_owner",
+        "language": "plpgsql",
+        "identityArguments": "p_session uuid, p_started timestamp with time zone, p_at timestamp with time zone",
+        "result": "void",
+        "acl": "{ink_product_owner=X/ink_product_owner}",
+        "kind": "f",
+        "securityDefiner": false,
+        "volatility": "s",
+        "strict": false,
+        "leakproof": false,
+        "parallel": "u",
+        "cost": 100,
+        "rows": 0,
+        "config": [
+          "search_path=\"\""
+        ],
+        "argNames": [
+          "p_session",
+          "p_started",
+          "p_at"
+        ],
+        "argumentDefaults": 0,
+        "variadic": "0",
+        "returnsSet": false,
+        "clientExecute": {
+          "anon": false,
+          "authenticated": false,
+          "service_role": false
+        }
+      }
+    },
+    {
+      "signature": "ink_product_engine.ink_s3_binding_v1()",
+      "sha256": "ca0d51545b24c3e3143603f2c222fc80e35f1a08fdde5c612cc26cea01ba0758",
+      "contract": {
+        "owner": "ink_product_owner",
+        "language": "sql",
+        "identityArguments": "",
+        "result": "jsonb",
+        "acl": "{ink_product_owner=X/ink_product_owner}",
+        "kind": "f",
+        "securityDefiner": false,
+        "volatility": "i",
+        "strict": false,
+        "leakproof": false,
+        "parallel": "u",
+        "cost": 100,
+        "rows": 0,
+        "config": [
+          "search_path=\"\""
+        ],
+        "argNames": null,
+        "argumentDefaults": 0,
+        "variadic": "0",
+        "returnsSet": false,
+        "clientExecute": {
+          "anon": false,
+          "authenticated": false,
+          "service_role": false
+        }
+      }
+    },
+    {
+      "signature": "ink_product_engine.ink_s3_lock_v1(uuid,timestamptz)",
+      "sha256": "f459fe287b16154704731c0bda047ca7dc3ddea32c6d6b290c91ff7e0fd9ef62",
+      "contract": {
+        "owner": "ink_product_owner",
+        "language": "plpgsql",
+        "identityArguments": "p_session uuid, p_authority_at timestamp with time zone",
+        "result": "ink_product_engine.ink_sessions_v1",
+        "acl": "{ink_product_owner=X/ink_product_owner}",
+        "kind": "f",
+        "securityDefiner": false,
+        "volatility": "v",
+        "strict": false,
+        "leakproof": false,
+        "parallel": "u",
+        "cost": 100,
+        "rows": 0,
+        "config": [
+          "search_path=\"\""
+        ],
+        "argNames": [
+          "p_session",
+          "p_authority_at"
+        ],
+        "argumentDefaults": 0,
+        "variadic": "0",
+        "returnsSet": false,
+        "clientExecute": {
+          "anon": false,
+          "authenticated": false,
+          "service_role": false
+        }
+      }
+    },
+    {
+      "signature": "ink_product_engine.ink_s3_record_v1(uuid,uuid,text,uuid,uuid,text,jsonb,timestamptz,jsonb)",
+      "sha256": "0bde6012e33a284f243b95e78a6aa2af6240a51819ed9c4bf9e89cea1a0c4c77",
+      "contract": {
+        "owner": "ink_product_owner",
+        "language": "sql",
+        "identityArguments": "p_session uuid, p_receipt uuid, p_scope text, p_actor uuid, p_request uuid, p_operation text, p_payload jsonb, p_at timestamp with time zone, p_reply jsonb",
+        "result": "void",
+        "acl": "{ink_product_owner=X/ink_product_owner}",
+        "kind": "f",
+        "securityDefiner": false,
+        "volatility": "v",
+        "strict": false,
+        "leakproof": false,
+        "parallel": "u",
+        "cost": 100,
+        "rows": 0,
+        "config": [
+          "search_path=\"\""
+        ],
+        "argNames": [
+          "p_session",
+          "p_receipt",
+          "p_scope",
+          "p_actor",
+          "p_request",
+          "p_operation",
+          "p_payload",
+          "p_at",
+          "p_reply"
+        ],
+        "argumentDefaults": 0,
+        "variadic": "0",
+        "returnsSet": false,
+        "clientExecute": {
+          "anon": false,
+          "authenticated": false,
+          "service_role": false
+        }
+      }
+    },
+    {
+      "signature": "ink_product_engine.ink_s3_tick_v1(uuid,timestamptz,uuid,boolean)",
+      "sha256": "7fdcdc8450fb3b204a8e30151bbd5c6df2d77542c33df9645abec16d01ae20b8",
+      "contract": {
+        "owner": "ink_product_owner",
+        "language": "plpgsql",
+        "identityArguments": "p_session uuid, p_at timestamp with time zone, p_receipt uuid, p_initial boolean",
+        "result": "integer",
+        "acl": "{ink_product_owner=X/ink_product_owner}",
+        "kind": "f",
+        "securityDefiner": false,
+        "volatility": "v",
+        "strict": false,
+        "leakproof": false,
+        "parallel": "u",
+        "cost": 100,
+        "rows": 0,
+        "config": [
+          "search_path=\"\""
+        ],
+        "argNames": [
+          "p_session",
+          "p_at",
+          "p_receipt",
+          "p_initial"
+        ],
+        "argumentDefaults": 0,
+        "variadic": "0",
+        "returnsSet": false,
+        "clientExecute": {
+          "anon": false,
+          "authenticated": false,
+          "service_role": false
+        }
+      }
+    },
+    {
+      "signature": "ink_product_engine.ink_s4_apply_v1_grant(uuid,ink_product_engine.ink_members_v1,text,jsonb,timestamptz,uuid)",
+      "sha256": "8e7d49a8ce7f59ea7e5ea480a3b212b390c479727757e1c6a921846ac48e4ab9",
+      "contract": {
+        "owner": "ink_product_owner",
+        "language": "plpgsql",
+        "identityArguments": "p_session uuid, p_member ink_product_engine.ink_members_v1, p_operation text, p_payload jsonb, p_at timestamp with time zone, p_receipt uuid",
+        "result": "jsonb",
+        "acl": "{ink_product_owner=X/ink_product_owner}",
+        "kind": "f",
+        "securityDefiner": false,
+        "volatility": "v",
+        "strict": false,
+        "leakproof": false,
+        "parallel": "u",
+        "cost": 100,
+        "rows": 0,
+        "config": [
+          "search_path=\"\""
+        ],
+        "argNames": [
+          "p_session",
+          "p_member",
+          "p_operation",
+          "p_payload",
+          "p_at",
+          "p_receipt"
+        ],
+        "argumentDefaults": 0,
+        "variadic": "0",
+        "returnsSet": false,
+        "clientExecute": {
+          "anon": false,
+          "authenticated": false,
+          "service_role": false
+        }
+      }
+    },
+    {
+      "signature": "ink_product_engine.ink_s4_apply_v1(uuid,ink_product_engine.ink_members_v1,text,jsonb,timestamptz,uuid)",
+      "sha256": "c011a9089b37df55eacf4bafe46ed0ddea35bfe31dc7a9abbaea6c1f4bbcfc2f",
+      "contract": {
+        "owner": "ink_product_owner",
+        "language": "sql",
+        "identityArguments": "p_session uuid, p_member ink_product_engine.ink_members_v1, p_operation text, p_payload jsonb, p_at timestamp with time zone, p_receipt uuid",
+        "result": "jsonb",
+        "acl": "{ink_product_owner=X/ink_product_owner}",
+        "kind": "f",
+        "securityDefiner": false,
+        "volatility": "v",
+        "strict": false,
+        "leakproof": false,
+        "parallel": "u",
+        "cost": 100,
+        "rows": 0,
+        "config": [
+          "search_path=\"\""
+        ],
+        "argNames": [
+          "p_session",
+          "p_member",
+          "p_operation",
+          "p_payload",
+          "p_at",
+          "p_receipt"
+        ],
+        "argumentDefaults": 0,
+        "variadic": "0",
+        "returnsSet": false,
+        "clientExecute": {
+          "anon": false,
+          "authenticated": false,
+          "service_role": false
+        }
+      }
+    },
+    {
+      "signature": "ink_product_engine.ink_s4_attack_defense_v1(uuid,ink_product_engine.ink_members_v1,text,jsonb,timestamptz,uuid,text)",
+      "sha256": "a7961336bc5cefb4c36978f5cb180dd175fff6fb6576c9858ffd0fca7431eb9d",
+      "contract": {
+        "owner": "ink_product_owner",
+        "language": "plpgsql",
+        "identityArguments": "p_session uuid, p_member ink_product_engine.ink_members_v1, p_operation text, p_payload jsonb, p_at timestamp with time zone, p_receipt uuid, p_tier text",
+        "result": "jsonb",
+        "acl": "{ink_product_owner=X/ink_product_owner}",
+        "kind": "f",
+        "securityDefiner": false,
+        "volatility": "v",
+        "strict": false,
+        "leakproof": false,
+        "parallel": "u",
+        "cost": 100,
+        "rows": 0,
+        "config": [
+          "search_path=\"\""
+        ],
+        "argNames": [
+          "p_session",
+          "p_member",
+          "p_operation",
+          "p_payload",
+          "p_at",
+          "p_receipt",
+          "p_tier"
+        ],
+        "argumentDefaults": 0,
+        "variadic": "0",
+        "returnsSet": false,
+        "clientExecute": {
+          "anon": false,
+          "authenticated": false,
+          "service_role": false
+        }
+      }
+    },
+    {
+      "signature": "ink_product_engine.ink_s4_censored_v1(uuid,ink_product_engine.ink_members_v1,text,timestamptz)",
+      "sha256": "006d8a4acd4169fd51a65f5e945a0129b71704b2793efca1696c60b39e566f0e",
+      "contract": {
+        "owner": "ink_product_owner",
+        "language": "sql",
+        "identityArguments": "p_session uuid, p_member ink_product_engine.ink_members_v1, p_destination text, p_at timestamp with time zone",
+        "result": "boolean",
+        "acl": "{ink_product_owner=X/ink_product_owner}",
+        "kind": "f",
+        "securityDefiner": false,
+        "volatility": "s",
+        "strict": false,
+        "leakproof": false,
+        "parallel": "u",
+        "cost": 100,
+        "rows": 0,
+        "config": [
+          "search_path=\"\""
+        ],
+        "argNames": [
+          "p_session",
+          "p_member",
+          "p_destination",
+          "p_at"
+        ],
+        "argumentDefaults": 0,
+        "variadic": "0",
+        "returnsSet": false,
+        "clientExecute": {
+          "anon": false,
+          "authenticated": false,
+          "service_role": false
+        }
+      }
+    },
+    {
+      "signature": "ink_product_engine.ink_s4_client_binding_v1()",
+      "sha256": "fb54bf41ffde6a52d16d1de22c2ddcf5531321dcb6b6d8f828237c62f518ff05",
+      "contract": {
+        "owner": "ink_product_owner",
+        "language": "sql",
+        "identityArguments": "",
+        "result": "jsonb",
+        "acl": "{ink_product_owner=X/ink_product_owner}",
+        "kind": "f",
+        "securityDefiner": false,
+        "volatility": "i",
+        "strict": false,
+        "leakproof": false,
+        "parallel": "u",
+        "cost": 100,
+        "rows": 0,
+        "config": [
+          "search_path=\"\""
+        ],
+        "argNames": null,
+        "argumentDefaults": 0,
+        "variadic": "0",
+        "returnsSet": false,
+        "clientExecute": {
+          "anon": false,
+          "authenticated": false,
+          "service_role": false
+        }
+      }
+    },
+    {
+      "signature": "ink_product_engine.ink_s4_dispatch_v1_grant(uuid,uuid,jsonb,text,uuid,text,jsonb)",
+      "sha256": "6f73cbdcefd52931aca3119f6e6ace3c5a389e9a2ecd5b9a8ad296e40aaa1ad9",
+      "contract": {
+        "owner": "ink_product_owner",
+        "language": "plpgsql",
+        "identityArguments": "p_session uuid, p_request uuid, p_binding jsonb, p_scope text, p_actor uuid, p_operation text, p_payload jsonb",
+        "result": "jsonb",
+        "acl": "{ink_product_owner=X/ink_product_owner}",
+        "kind": "f",
+        "securityDefiner": false,
+        "volatility": "v",
+        "strict": false,
+        "leakproof": false,
+        "parallel": "u",
+        "cost": 100,
+        "rows": 0,
+        "config": [
+          "search_path=\"\""
+        ],
+        "argNames": [
+          "p_session",
+          "p_request",
+          "p_binding",
+          "p_scope",
+          "p_actor",
+          "p_operation",
+          "p_payload"
+        ],
+        "argumentDefaults": 0,
+        "variadic": "0",
+        "returnsSet": false,
+        "clientExecute": {
+          "anon": false,
+          "authenticated": false,
+          "service_role": false
+        }
+      }
+    },
+    {
+      "signature": "ink_product_engine.ink_s4_expire_traps_v1(uuid,timestamptz,uuid)",
+      "sha256": "b08ba3be16741b81710a721d1d793aa139b7a3d838056f9d041ece99133cd43e",
+      "contract": {
+        "owner": "ink_product_owner",
+        "language": "sql",
+        "identityArguments": "p_session uuid, p_at timestamp with time zone, p_receipt uuid",
+        "result": "void",
+        "acl": "{ink_product_owner=X/ink_product_owner}",
+        "kind": "f",
+        "securityDefiner": false,
+        "volatility": "v",
+        "strict": false,
+        "leakproof": false,
+        "parallel": "u",
+        "cost": 100,
+        "rows": 0,
+        "config": [
+          "search_path=\"\""
+        ],
+        "argNames": [
+          "p_session",
+          "p_at",
+          "p_receipt"
+        ],
+        "argumentDefaults": 0,
+        "variadic": "0",
+        "returnsSet": false,
+        "clientExecute": {
+          "anon": false,
+          "authenticated": false,
+          "service_role": false
+        }
+      }
+    },
+    {
+      "signature": "ink_product_engine.ink_s4_fixture_id_v1(uuid)",
+      "sha256": "cfe71a69d3d653ffb88eceb1fa072bd4de510b315c68c9c5d79b479f619a2700",
+      "contract": {
+        "owner": "ink_product_owner",
+        "language": "sql",
+        "identityArguments": "p_session uuid",
+        "result": "boolean",
+        "acl": "{ink_product_owner=X/ink_product_owner}",
+        "kind": "f",
+        "securityDefiner": false,
+        "volatility": "i",
+        "strict": true,
+        "leakproof": false,
+        "parallel": "u",
+        "cost": 100,
+        "rows": 0,
+        "config": [
+          "search_path=\"\""
+        ],
+        "argNames": [
+          "p_session"
+        ],
+        "argumentDefaults": 0,
+        "variadic": "0",
+        "returnsSet": false,
+        "clientExecute": {
+          "anon": false,
+          "authenticated": false,
+          "service_role": false
+        }
+      }
+    },
+    {
+      "signature": "ink_product_engine.ink_s4_matches_v1(ink_product_engine.ink_sessions_v1)",
+      "sha256": "eb0f1b55924c6417e548852fab611cdde25f45e2464ed877b92bbc821f3521e0",
+      "contract": {
+        "owner": "ink_product_owner",
+        "language": "sql",
+        "identityArguments": "p_session ink_product_engine.ink_sessions_v1",
+        "result": "boolean",
+        "acl": "{ink_product_owner=X/ink_product_owner}",
+        "kind": "f",
+        "securityDefiner": false,
+        "volatility": "s",
+        "strict": false,
+        "leakproof": false,
+        "parallel": "u",
+        "cost": 100,
+        "rows": 0,
+        "config": [
+          "search_path=\"\""
+        ],
+        "argNames": [
+          "p_session"
+        ],
+        "argumentDefaults": 0,
+        "variadic": "0",
+        "returnsSet": false,
+        "clientExecute": {
+          "anon": false,
+          "authenticated": false,
+          "service_role": false
+        }
+      }
+    },
+    {
+      "signature": "ink_product_engine.ink_s4_navigation_v1(uuid,ink_product_engine.ink_members_v1,text,jsonb,timestamptz,uuid,text)",
+      "sha256": "3bb40ddeed32c56d8e338601c937d036503fc7e44425080de301ac5880d5f1ac",
+      "contract": {
+        "owner": "ink_product_owner",
+        "language": "plpgsql",
+        "identityArguments": "p_session uuid, p_member ink_product_engine.ink_members_v1, p_operation text, p_payload jsonb, p_at timestamp with time zone, p_receipt uuid, p_tier text",
+        "result": "jsonb",
+        "acl": "{ink_product_owner=X/ink_product_owner}",
+        "kind": "f",
+        "securityDefiner": false,
+        "volatility": "v",
+        "strict": false,
+        "leakproof": false,
+        "parallel": "u",
+        "cost": 100,
+        "rows": 0,
+        "config": [
+          "search_path=\"\""
+        ],
+        "argNames": [
+          "p_session",
+          "p_member",
+          "p_operation",
+          "p_payload",
+          "p_at",
+          "p_receipt",
+          "p_tier"
+        ],
+        "argumentDefaults": 0,
+        "variadic": "0",
+        "returnsSet": false,
+        "clientExecute": {
+          "anon": false,
+          "authenticated": false,
+          "service_role": false
+        }
+      }
+    },
+    {
+      "signature": "ink_product_engine.ink_s4_trap_choices_v1(uuid,ink_product_engine.ink_members_v1,uuid,uuid,timestamptz)",
+      "sha256": "3276286f5db72342ac35d818a2218956a7818cdf5ac79361091263b1640c0ea5",
+      "contract": {
+        "owner": "ink_product_owner",
+        "language": "sql",
+        "identityArguments": "p_session uuid, p_member ink_product_engine.ink_members_v1, p_target uuid, p_grant uuid, p_at timestamp with time zone",
+        "result": "jsonb",
+        "acl": "{ink_product_owner=X/ink_product_owner}",
+        "kind": "f",
+        "securityDefiner": false,
+        "volatility": "s",
+        "strict": false,
+        "leakproof": false,
+        "parallel": "u",
+        "cost": 100,
+        "rows": 0,
+        "config": [
+          "search_path=\"\""
+        ],
+        "argNames": [
+          "p_session",
+          "p_member",
+          "p_target",
+          "p_grant",
+          "p_at"
+        ],
+        "argumentDefaults": 0,
+        "variadic": "0",
+        "returnsSet": false,
+        "clientExecute": {
+          "anon": false,
+          "authenticated": false,
+          "service_role": false
+        }
+      }
+    },
+    {
+      "signature": "ink_product_engine.ink_s5_apply_v1(ink_product_engine.ink_members_v1,text,jsonb,timestamptz,uuid)",
+      "sha256": "77049c18c9f853d112976014773a47bd6949d0c8caa6fe14a0e8eea7af1e6f6e",
+      "contract": {
+        "owner": "ink_product_owner",
+        "language": "sql",
+        "identityArguments": "p_member ink_product_engine.ink_members_v1, p_operation text, p_payload jsonb, p_at timestamp with time zone, p_receipt uuid",
+        "result": "jsonb",
+        "acl": "{ink_product_owner=X/ink_product_owner}",
+        "kind": "f",
+        "securityDefiner": false,
+        "volatility": "v",
+        "strict": false,
+        "leakproof": false,
+        "parallel": "u",
+        "cost": 100,
+        "rows": 0,
+        "config": [
+          "search_path=\"\""
+        ],
+        "argNames": [
+          "p_member",
+          "p_operation",
+          "p_payload",
+          "p_at",
+          "p_receipt"
+        ],
+        "argumentDefaults": 0,
+        "variadic": "0",
+        "returnsSet": false,
+        "clientExecute": {
+          "anon": false,
+          "authenticated": false,
+          "service_role": false
+        }
+      }
+    },
+    {
+      "signature": "ink_product_engine.ink_s5_attack_v1_grant(uuid,ink_product_engine.ink_members_v1,ink_product_engine.ink_members_v1,text,jsonb,timestamptz,uuid,text,boolean)",
+      "sha256": "cb2f53fb2675d144df1795bcbdceb563ab3785d04869215db1c133afbc424aa8",
+      "contract": {
+        "owner": "ink_product_owner",
+        "language": "plpgsql",
+        "identityArguments": "p_session uuid, p_member ink_product_engine.ink_members_v1, p_target ink_product_engine.ink_members_v1, p_operation text, p_payload jsonb, p_at timestamp with time zone, p_receipt uuid, p_tier text, p_apply boolean",
+        "result": "jsonb",
+        "acl": "{ink_product_owner=X/ink_product_owner}",
+        "kind": "f",
+        "securityDefiner": false,
+        "volatility": "v",
+        "strict": false,
+        "leakproof": false,
+        "parallel": "u",
+        "cost": 100,
+        "rows": 0,
+        "config": [
+          "search_path=\"\""
+        ],
+        "argNames": [
+          "p_session",
+          "p_member",
+          "p_target",
+          "p_operation",
+          "p_payload",
+          "p_at",
+          "p_receipt",
+          "p_tier",
+          "p_apply"
+        ],
+        "argumentDefaults": 0,
+        "variadic": "0",
+        "returnsSet": false,
+        "clientExecute": {
+          "anon": false,
+          "authenticated": false,
+          "service_role": false
+        }
+      }
+    },
+    {
+      "signature": "ink_product_engine.ink_s5_attack_v1(uuid,ink_product_engine.ink_members_v1,ink_product_engine.ink_members_v1,text,jsonb,timestamptz,uuid,text,boolean)",
+      "sha256": "96912384d7b03ed39c9c8dc51d31a8d4e40874337b52c346ea17844f337c3519",
+      "contract": {
+        "owner": "ink_product_owner",
+        "language": "sql",
+        "identityArguments": "p_session uuid, p_member ink_product_engine.ink_members_v1, p_target ink_product_engine.ink_members_v1, p_operation text, p_payload jsonb, p_at timestamp with time zone, p_receipt uuid, p_tier text, p_apply boolean",
+        "result": "jsonb",
+        "acl": "{ink_product_owner=X/ink_product_owner}",
+        "kind": "f",
+        "securityDefiner": false,
+        "volatility": "v",
+        "strict": false,
+        "leakproof": false,
+        "parallel": "u",
+        "cost": 100,
+        "rows": 0,
+        "config": [
+          "search_path=\"\""
+        ],
+        "argNames": [
+          "p_session",
+          "p_member",
+          "p_target",
+          "p_operation",
+          "p_payload",
+          "p_at",
+          "p_receipt",
+          "p_tier",
+          "p_apply"
+        ],
+        "argumentDefaults": 0,
+        "variadic": "0",
+        "returnsSet": false,
+        "clientExecute": {
+          "anon": false,
+          "authenticated": false,
+          "service_role": false
+        }
+      }
+    },
+    {
+      "signature": "ink_product_engine.ink_s5_bind_pending_v2()",
+      "sha256": "4c83cde54ee2f6864a6c6985aa8260c4683e3d724dfddeba2914f72041f21778",
+      "contract": {
+        "owner": "ink_product_owner",
+        "language": "plpgsql",
+        "identityArguments": "",
+        "result": "trigger",
+        "acl": "{ink_product_owner=X/ink_product_owner}",
+        "kind": "f",
+        "securityDefiner": false,
+        "volatility": "v",
+        "strict": false,
+        "leakproof": false,
+        "parallel": "u",
+        "cost": 100,
+        "rows": 0,
+        "config": [
+          "search_path=\"\""
+        ],
+        "argNames": null,
+        "argumentDefaults": 0,
+        "variadic": "0",
+        "returnsSet": false,
+        "clientExecute": {
+          "anon": false,
+          "authenticated": false,
+          "service_role": false
+        }
+      }
+    },
+    {
+      "signature": "ink_product_engine.ink_s5_close_modifier_units_v2()",
+      "sha256": "22078c31ab0d3a1a5e3d5f26021cdae50950ba1a6e03e97aa3d3cbff262d03d7",
+      "contract": {
+        "owner": "ink_product_owner",
+        "language": "plpgsql",
+        "identityArguments": "",
+        "result": "trigger",
+        "acl": "{ink_product_owner=X/ink_product_owner}",
+        "kind": "f",
+        "securityDefiner": false,
+        "volatility": "v",
+        "strict": false,
+        "leakproof": false,
+        "parallel": "u",
+        "cost": 100,
+        "rows": 0,
+        "config": [
+          "search_path=\"\""
+        ],
+        "argNames": null,
+        "argumentDefaults": 0,
+        "variadic": "0",
+        "returnsSet": false,
+        "clientExecute": {
+          "anon": false,
+          "authenticated": false,
+          "service_role": false
+        }
+      }
+    },
+    {
+      "signature": "ink_product_engine.ink_s5_enabled_v1(uuid)",
+      "sha256": "2b663db446e3cf37e836fa09cd3b40e89a7a90275ee162d9098de20a8c692757",
+      "contract": {
+        "owner": "ink_product_owner",
+        "language": "sql",
+        "identityArguments": "p_session uuid",
+        "result": "boolean",
+        "acl": "{ink_product_owner=X/ink_product_owner}",
+        "kind": "f",
+        "securityDefiner": false,
+        "volatility": "s",
+        "strict": false,
+        "leakproof": false,
+        "parallel": "u",
+        "cost": 100,
+        "rows": 0,
+        "config": [
+          "search_path=\"\""
+        ],
+        "argNames": [
+          "p_session"
+        ],
+        "argumentDefaults": 0,
+        "variadic": "0",
+        "returnsSet": false,
+        "clientExecute": {
+          "anon": false,
+          "authenticated": false,
+          "service_role": false
+        }
+      }
+    },
+    {
+      "signature": "ink_product_engine.ink_s5_grant_modifiers_v2(uuid,uuid)",
+      "sha256": "d807d568bb0fde89332afc0672d1274629625ebc1d0cdad549779a452f40f6ff",
+      "contract": {
+        "owner": "ink_product_owner",
+        "language": "sql",
+        "identityArguments": "p_session uuid, p_grant uuid",
+        "result": "text[]",
+        "acl": "{ink_product_owner=X/ink_product_owner}",
+        "kind": "f",
+        "securityDefiner": false,
+        "volatility": "s",
+        "strict": false,
+        "leakproof": false,
+        "parallel": "u",
+        "cost": 100,
+        "rows": 0,
+        "config": [
+          "search_path=\"\""
+        ],
+        "argNames": [
+          "p_session",
+          "p_grant"
+        ],
+        "argumentDefaults": 0,
+        "variadic": "0",
+        "returnsSet": false,
+        "clientExecute": {
+          "anon": false,
+          "authenticated": false,
+          "service_role": false
+        }
+      }
+    },
+    {
+      "signature": "ink_product_engine.ink_s5_grant_tier_v2(uuid,uuid,text)",
+      "sha256": "b26bb0965ded877e3c6be8d6fe865954e5eeb0d6860dc03ea94b8b0a519d49d7",
+      "contract": {
+        "owner": "ink_product_owner",
+        "language": "sql",
+        "identityArguments": "p_session uuid, p_grant uuid, p_base text",
+        "result": "text",
+        "acl": "{ink_product_owner=X/ink_product_owner}",
+        "kind": "f",
+        "securityDefiner": false,
+        "volatility": "s",
+        "strict": false,
+        "leakproof": false,
+        "parallel": "u",
+        "cost": 100,
+        "rows": 0,
+        "config": [
+          "search_path=\"\""
+        ],
+        "argNames": [
+          "p_session",
+          "p_grant",
+          "p_base"
+        ],
+        "argumentDefaults": 0,
+        "variadic": "0",
+        "returnsSet": false,
+        "clientExecute": {
+          "anon": false,
+          "authenticated": false,
+          "service_role": false
+        }
+      }
+    },
+    {
+      "signature": "ink_product_engine.ink_s5_is_sealed_v1(ink_product_engine.ink_members_v1,timestamptz)",
+      "sha256": "87e7648a9eb66df3ae88dd89890037c2898ae4f7c8df8dabc9f68b05c2d2bc4f",
+      "contract": {
+        "owner": "ink_product_owner",
+        "language": "sql",
+        "identityArguments": "p_member ink_product_engine.ink_members_v1, p_at timestamp with time zone",
+        "result": "boolean",
+        "acl": "{ink_product_owner=X/ink_product_owner}",
+        "kind": "f",
+        "securityDefiner": false,
+        "volatility": "s",
+        "strict": false,
+        "leakproof": false,
+        "parallel": "u",
+        "cost": 100,
+        "rows": 0,
+        "config": [
+          "search_path=\"\""
+        ],
+        "argNames": [
+          "p_member",
+          "p_at"
+        ],
+        "argumentDefaults": 0,
+        "variadic": "0",
+        "returnsSet": false,
+        "clientExecute": {
+          "anon": false,
+          "authenticated": false,
+          "service_role": false
+        }
+      }
+    },
+    {
+      "signature": "ink_product_engine.ink_s5_joker_free_slots_v1(ink_product_engine.ink_members_v1)",
+      "sha256": "499e6f09c0527849309247120f76fce0fbedbf84539a70ef58ad4e0ec4f37cc3",
+      "contract": {
+        "owner": "ink_product_owner",
+        "language": "sql",
+        "identityArguments": "p_member ink_product_engine.ink_members_v1",
+        "result": "smallint[]",
+        "acl": "{ink_product_owner=X/ink_product_owner}",
+        "kind": "f",
+        "securityDefiner": false,
+        "volatility": "s",
+        "strict": false,
+        "leakproof": false,
+        "parallel": "u",
+        "cost": 100,
+        "rows": 0,
+        "config": [
+          "search_path=\"\""
+        ],
+        "argNames": [
+          "p_member"
+        ],
+        "argumentDefaults": 0,
+        "variadic": "0",
+        "returnsSet": false,
+        "clientExecute": {
+          "anon": false,
+          "authenticated": false,
+          "service_role": false
+        }
+      }
+    },
+    {
+      "signature": "ink_product_engine.ink_s5_joker_v1(uuid,ink_product_engine.ink_members_v1,ink_product_engine.ink_members_v1,text,jsonb,timestamptz,uuid,text,boolean)",
+      "sha256": "c173268151a285ebcadf4a76ce8b81b67a4d656d5dad942a4ce4b2827a69718a",
+      "contract": {
+        "owner": "ink_product_owner",
+        "language": "plpgsql",
+        "identityArguments": "p_session uuid, p_member ink_product_engine.ink_members_v1, p_target ink_product_engine.ink_members_v1, p_operation text, p_payload jsonb, p_at timestamp with time zone, p_receipt uuid, p_tier text, p_apply boolean",
+        "result": "jsonb",
+        "acl": "{ink_product_owner=X/ink_product_owner}",
+        "kind": "f",
+        "securityDefiner": false,
+        "volatility": "v",
+        "strict": false,
+        "leakproof": false,
+        "parallel": "u",
+        "cost": 100,
+        "rows": 0,
+        "config": [
+          "search_path=\"\""
+        ],
+        "argNames": [
+          "p_session",
+          "p_member",
+          "p_target",
+          "p_operation",
+          "p_payload",
+          "p_at",
+          "p_receipt",
+          "p_tier",
+          "p_apply"
+        ],
+        "argumentDefaults": 0,
+        "variadic": "0",
+        "returnsSet": false,
+        "clientExecute": {
+          "anon": false,
+          "authenticated": false,
+          "service_role": false
+        }
+      }
+    },
+    {
+      "signature": "ink_product_engine.ink_s5_lost_link_candidates_v1(ink_product_engine.ink_members_v1,timestamptz)",
+      "sha256": "c30ea545041f47125b68e4a29487d3172caaf8bd17ffd1b0165c95546f28c6d4",
+      "contract": {
+        "owner": "ink_product_owner",
+        "language": "sql",
+        "identityArguments": "p_member ink_product_engine.ink_members_v1, p_at timestamp with time zone",
+        "result": "text[]",
+        "acl": "{ink_product_owner=X/ink_product_owner}",
+        "kind": "f",
+        "securityDefiner": false,
+        "volatility": "s",
+        "strict": false,
+        "leakproof": false,
+        "parallel": "u",
+        "cost": 100,
+        "rows": 0,
+        "config": [
+          "search_path=\"\""
+        ],
+        "argNames": [
+          "p_member",
+          "p_at"
+        ],
+        "argumentDefaults": 0,
+        "variadic": "0",
+        "returnsSet": false,
+        "clientExecute": {
+          "anon": false,
+          "authenticated": false,
+          "service_role": false
+        }
+      }
+    },
+    {
+      "signature": "ink_product_engine.ink_s5_phase1_auto_candidates_v1(ink_product_engine.ink_members_v1,uuid,integer,text[],timestamptz)",
+      "sha256": "5b94c9c6e8d730be6d294bf3880e9f6cf4be253ec6c0f14723c591a10ad53ded",
+      "contract": {
+        "owner": "ink_product_owner",
+        "language": "plpgsql",
+        "identityArguments": "p_member ink_product_engine.ink_members_v1, p_parent uuid, p_ordinal integer, p_excluded text[], p_at timestamp with time zone",
+        "result": "jsonb",
+        "acl": "{ink_product_owner=X/ink_product_owner}",
+        "kind": "f",
+        "securityDefiner": false,
+        "volatility": "v",
+        "strict": false,
+        "leakproof": false,
+        "parallel": "u",
+        "cost": 100,
+        "rows": 0,
+        "config": [
+          "search_path=\"\""
+        ],
+        "argNames": [
+          "p_member",
+          "p_parent",
+          "p_ordinal",
+          "p_excluded",
+          "p_at"
+        ],
+        "argumentDefaults": 0,
+        "variadic": "0",
+        "returnsSet": false,
+        "clientExecute": {
+          "anon": false,
+          "authenticated": false,
+          "service_role": false
+        }
+      }
+    },
+    {
+      "signature": "ink_product_engine.ink_s5_phase1_auto_dispatch_v1(timestamptz,uuid,uuid,jsonb,text,uuid,text,jsonb)",
+      "sha256": "f0bccb44d33d130788062fec51eb07d2b3cabeaed74c91a8e7f388caff0ea1aa",
+      "contract": {
+        "owner": "ink_product_owner",
+        "language": "plpgsql",
+        "identityArguments": "p_parent_at timestamp with time zone, p_session uuid, p_request uuid, p_binding jsonb, p_scope text, p_actor uuid, p_operation text, p_payload jsonb",
+        "result": "jsonb",
+        "acl": "{ink_product_owner=X/ink_product_owner}",
+        "kind": "f",
+        "securityDefiner": false,
+        "volatility": "v",
+        "strict": false,
+        "leakproof": false,
+        "parallel": "u",
+        "cost": 100,
+        "rows": 0,
+        "config": [
+          "search_path=\"\""
+        ],
+        "argNames": [
+          "p_parent_at",
+          "p_session",
+          "p_request",
+          "p_binding",
+          "p_scope",
+          "p_actor",
+          "p_operation",
+          "p_payload"
+        ],
+        "argumentDefaults": 0,
+        "variadic": "0",
+        "returnsSet": false,
+        "clientExecute": {
+          "anon": false,
+          "authenticated": false,
+          "service_role": false
+        }
+      }
+    },
+    {
+      "signature": "ink_product_engine.ink_s5_phase1_auto_execute_v1(ink_product_engine.ink_members_v1,text,uuid,uuid,integer,timestamptz)",
+      "sha256": "00dc7033bc4bc4ff0dd0e54bd15c38f9b6686460c4372940f4588de063787a40",
+      "contract": {
+        "owner": "ink_product_owner",
+        "language": "plpgsql",
+        "identityArguments": "p_member ink_product_engine.ink_members_v1, p_item text, p_target uuid, p_parent uuid, p_ordinal integer, p_at timestamp with time zone",
+        "result": "jsonb",
+        "acl": "{ink_product_owner=X/ink_product_owner}",
+        "kind": "f",
+        "securityDefiner": false,
+        "volatility": "v",
+        "strict": false,
+        "leakproof": false,
+        "parallel": "u",
+        "cost": 100,
+        "rows": 0,
+        "config": [
+          "search_path=\"\""
+        ],
+        "argNames": [
+          "p_member",
+          "p_item",
+          "p_target",
+          "p_parent",
+          "p_ordinal",
+          "p_at"
+        ],
+        "argumentDefaults": 0,
+        "variadic": "0",
+        "returnsSet": false,
+        "clientExecute": {
+          "anon": false,
+          "authenticated": false,
+          "service_role": false
+        }
+      }
+    },
+    {
+      "signature": "ink_product_engine.ink_s5_phase1_enabled_v1(uuid)",
+      "sha256": "8ccabdf13ccc5b1e6ef33735e50aaed93a68fe38b7e53981704cd70dc329201e",
+      "contract": {
+        "owner": "ink_product_owner",
+        "language": "sql",
+        "identityArguments": "p_session uuid",
+        "result": "boolean",
+        "acl": "{ink_product_owner=X/ink_product_owner}",
+        "kind": "f",
+        "securityDefiner": false,
+        "volatility": "s",
+        "strict": false,
+        "leakproof": false,
+        "parallel": "u",
+        "cost": 100,
+        "rows": 0,
+        "config": [
+          "search_path=\"\""
+        ],
+        "argNames": [
+          "p_session"
+        ],
+        "argumentDefaults": 0,
+        "variadic": "0",
+        "returnsSet": false,
+        "clientExecute": {
+          "anon": false,
+          "authenticated": false,
+          "service_role": false
+        }
+      }
+    },
+    {
+      "signature": "ink_product_engine.ink_s5_phase1_roulette_v1(uuid,ink_product_engine.ink_members_v1,jsonb,timestamptz,uuid,text,boolean)",
+      "sha256": "ab4b22703b7e98ffaa58b29ab7f12cfb2e73f6640ae6be3f5f84efda27f3f2cb",
+      "contract": {
+        "owner": "ink_product_owner",
+        "language": "plpgsql",
+        "identityArguments": "p_session uuid, p_member ink_product_engine.ink_members_v1, p_payload jsonb, p_at timestamp with time zone, p_receipt uuid, p_tier text, p_apply boolean",
+        "result": "jsonb",
+        "acl": "{ink_product_owner=X/ink_product_owner}",
+        "kind": "f",
+        "securityDefiner": false,
+        "volatility": "v",
+        "strict": false,
+        "leakproof": false,
+        "parallel": "u",
+        "cost": 100,
+        "rows": 0,
+        "config": [
+          "search_path=\"\""
+        ],
+        "argNames": [
+          "p_session",
+          "p_member",
+          "p_payload",
+          "p_at",
+          "p_receipt",
+          "p_tier",
+          "p_apply"
+        ],
+        "argumentDefaults": 0,
+        "variadic": "0",
+        "returnsSet": false,
+        "clientExecute": {
+          "anon": false,
+          "authenticated": false,
+          "service_role": false
+        }
+      }
+    },
+    {
+      "signature": "ink_product_engine.ink_s5_phase2_due_v1(uuid,timestamptz,timestamptz)",
+      "sha256": "d66408f042d5c61b84da62583301c7cfb5bd8306276470ec180510c0703dfdf2",
+      "contract": {
+        "owner": "ink_product_owner",
+        "language": "sql",
+        "identityArguments": "p_session uuid, p_started timestamp with time zone, p_at timestamp with time zone",
+        "result": "bigint",
+        "acl": "{ink_product_owner=X/ink_product_owner}",
+        "kind": "f",
+        "securityDefiner": false,
+        "volatility": "s",
+        "strict": false,
+        "leakproof": false,
+        "parallel": "u",
+        "cost": 100,
+        "rows": 0,
+        "config": [
+          "search_path=\"\""
+        ],
+        "argNames": [
+          "p_session",
+          "p_started",
+          "p_at"
+        ],
+        "argumentDefaults": 0,
+        "variadic": "0",
+        "returnsSet": false,
+        "clientExecute": {
+          "anon": false,
+          "authenticated": false,
+          "service_role": false
+        }
+      }
+    },
+    {
+      "signature": "ink_product_engine.ink_s5_phase2_enabled_v1(uuid)",
+      "sha256": "9c82b33a21f1f7043acd4a3a5afc6da8b064d5442117be4d04ca2652e884de34",
+      "contract": {
+        "owner": "ink_product_owner",
+        "language": "sql",
+        "identityArguments": "p_session uuid",
+        "result": "boolean",
+        "acl": "{ink_product_owner=X/ink_product_owner}",
+        "kind": "f",
+        "securityDefiner": false,
+        "volatility": "s",
+        "strict": false,
+        "leakproof": false,
+        "parallel": "u",
+        "cost": 100,
+        "rows": 0,
+        "config": [
+          "search_path=\"\""
+        ],
+        "argNames": [
+          "p_session"
+        ],
+        "argumentDefaults": 0,
+        "variadic": "0",
+        "returnsSet": false,
+        "clientExecute": {
+          "anon": false,
+          "authenticated": false,
+          "service_role": false
+        }
+      }
+    },
+    {
+      "signature": "ink_product_engine.ink_s5_phase2_tick_v1(uuid,timestamptz,uuid,boolean)",
+      "sha256": "9b40c7563e4e9b33850b34144b477f55bb6742117d0b85ba5d13bbb09d4b8f5b",
+      "contract": {
+        "owner": "ink_product_owner",
+        "language": "plpgsql",
+        "identityArguments": "p_session uuid, p_at timestamp with time zone, p_receipt uuid, p_initial boolean",
+        "result": "integer",
+        "acl": "{ink_product_owner=X/ink_product_owner}",
+        "kind": "f",
+        "securityDefiner": false,
+        "volatility": "v",
+        "strict": false,
+        "leakproof": false,
+        "parallel": "u",
+        "cost": 100,
+        "rows": 0,
+        "config": [
+          "search_path=\"\""
+        ],
+        "argNames": [
+          "p_session",
+          "p_at",
+          "p_receipt",
+          "p_initial"
+        ],
+        "argumentDefaults": 0,
+        "variadic": "0",
+        "returnsSet": false,
+        "clientExecute": {
+          "anon": false,
+          "authenticated": false,
+          "service_role": false
+        }
+      }
+    },
+    {
+      "signature": "ink_product_engine.ink_s5_warning_window_v1(uuid)",
+      "sha256": "1eab5428347179b6ecd88585f4fbc0a30ebcbb93ac6c54ca7c7846b0cc86a73b",
+      "contract": {
+        "owner": "ink_product_owner",
+        "language": "sql",
+        "identityArguments": "p_session uuid",
+        "result": "interval",
+        "acl": "{ink_product_owner=X/ink_product_owner}",
+        "kind": "f",
+        "securityDefiner": false,
+        "volatility": "s",
+        "strict": false,
+        "leakproof": false,
+        "parallel": "u",
+        "cost": 100,
+        "rows": 0,
+        "config": [
+          "search_path=\"\""
+        ],
+        "argNames": [
+          "p_session"
+        ],
+        "argumentDefaults": 0,
+        "variadic": "0",
+        "returnsSet": false,
+        "clientExecute": {
+          "anon": false,
+          "authenticated": false,
+          "service_role": false
+        }
+      }
+    },
+    {
+      "signature": "ink_product.course_document(uuid,text)",
+      "sha256": "401138c903da97a58aec437eb5133c18340b45174199bf761e260a7392062f41",
+      "contract": {
+        "owner": "ink_product_owner",
+        "language": "sql",
+        "identityArguments": "p_session uuid, p_page text",
+        "result": "ink_product.wiki_snapshots",
+        "acl": "{ink_product_owner=X/ink_product_owner}",
+        "kind": "f",
+        "securityDefiner": false,
+        "volatility": "s",
+        "strict": true,
+        "leakproof": false,
+        "parallel": "u",
+        "cost": 100,
+        "rows": 0,
+        "config": [
+          "search_path=\"\""
+        ],
+        "argNames": [
+          "p_session",
+          "p_page"
+        ],
+        "argumentDefaults": 0,
+        "variadic": "0",
+        "returnsSet": false,
+        "clientExecute": {
+          "anon": false,
+          "authenticated": false,
+          "service_role": false
+        }
+      }
+    },
+    {
+      "signature": "ink_product.course_exits(uuid,text,text)",
+      "sha256": "8dd6e0516ebb21484559a8ed86de482fb98cb77084fcfb9e76f97c30817dd535",
+      "contract": {
+        "owner": "ink_product_owner",
+        "language": "sql",
+        "identityArguments": "p_session uuid, p_page text, p_revision text",
+        "result": "SETOF text",
+        "acl": "{ink_product_owner=X/ink_product_owner}",
+        "kind": "f",
+        "securityDefiner": false,
+        "volatility": "s",
+        "strict": true,
+        "leakproof": false,
+        "parallel": "u",
+        "cost": 100,
+        "rows": 1000,
+        "config": [
+          "search_path=\"\""
+        ],
+        "argNames": [
+          "p_session",
+          "p_page",
+          "p_revision"
+        ],
+        "argumentDefaults": 0,
+        "variadic": "0",
+        "returnsSet": true,
+        "clientExecute": {
+          "anon": false,
+          "authenticated": false,
+          "service_role": false
+        }
+      }
+    },
+    {
+      "signature": "ink_product.course_is_goal(uuid,text,text)",
+      "sha256": "d07fe14b6375207d8bceeb64a7684fc49d3e5607e58b2b0ec6347354572041de",
+      "contract": {
+        "owner": "ink_product_owner",
+        "language": "sql",
+        "identityArguments": "p_session uuid, p_page text, p_revision text",
+        "result": "boolean",
+        "acl": "{ink_product_owner=X/ink_product_owner}",
+        "kind": "f",
+        "securityDefiner": false,
+        "volatility": "s",
+        "strict": true,
+        "leakproof": false,
+        "parallel": "u",
+        "cost": 100,
+        "rows": 0,
+        "config": [
+          "search_path=\"\""
+        ],
+        "argNames": [
+          "p_session",
+          "p_page",
+          "p_revision"
+        ],
+        "argumentDefaults": 0,
+        "variadic": "0",
+        "returnsSet": false,
+        "clientExecute": {
+          "anon": false,
+          "authenticated": false,
+          "service_role": false
+        }
+      }
+    },
+    {
+      "signature": "ink_product.request_actor_v1()",
+      "sha256": "41f16478bfd51c7a88ed696c8beae2315c44d3f1f36c9ba634f03dddb2b2e829",
+      "contract": {
+        "owner": "ink_product_owner",
+        "language": "sql",
+        "identityArguments": "",
+        "result": "uuid",
+        "acl": "{ink_product_owner=X/ink_product_owner}",
+        "kind": "f",
+        "securityDefiner": false,
+        "volatility": "s",
+        "strict": false,
+        "leakproof": false,
+        "parallel": "u",
+        "cost": 100,
+        "rows": 0,
+        "config": [
+          "search_path=\"\""
+        ],
+        "argNames": null,
+        "argumentDefaults": 0,
+        "variadic": "0",
+        "returnsSet": false,
+        "clientExecute": {
+          "anon": false,
+          "authenticated": false,
+          "service_role": false
+        }
+      }
+    },
+    {
+      "signature": "ink_product.s5_room_pages_v1(uuid)",
+      "sha256": "79f23a3f33847518f6b5e72592266a2cad2769a1ee4536acd2dd5be4f0ab4496",
+      "contract": {
+        "owner": "ink_product_owner",
+        "language": "sql",
+        "identityArguments": "p_room uuid",
+        "result": "TABLE(page_id text, snapshot_id uuid)",
+        "acl": "{ink_product_owner=X/ink_product_owner}",
+        "kind": "f",
+        "securityDefiner": false,
+        "volatility": "s",
+        "strict": true,
+        "leakproof": false,
+        "parallel": "u",
+        "cost": 100,
+        "rows": 1000,
+        "config": [
+          "search_path=\"\""
+        ],
+        "argNames": [
+          "p_room",
+          "page_id",
+          "snapshot_id"
+        ],
+        "argumentDefaults": 0,
+        "variadic": "0",
+        "returnsSet": true,
+        "clientExecute": {
+          "anon": false,
+          "authenticated": false,
+          "service_role": false
+        }
+      }
+    }
+  ],
+  "triggerTables": [
+    "ink_grants_v1",
+    "ink_members_v1",
+    "ink_sessions_v1",
+    "ink_attack_roots_v1",
+    "ink_attack_children_v1",
+    "ink_s5_lost_link_frames_v1",
+    "ink_rights_v1",
+    "ink_s3_presence_v1",
+    "ink_receipts_v1",
+    "ink_consumptions_v1",
+    "ink_s5_phase1_auto_v1"
+  ],
+  "triggers": [
+    {
+      "name": "ink_s5_bind_pending_v2",
+      "table": "ink_grants_v1",
+      "schema": "ink_product_engine",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER ink_s5_bind_pending_v2 AFTER INSERT ON ink_product_engine.ink_grants_v1 FOR EACH ROW EXECUTE FUNCTION ink_product_engine.ink_s5_bind_pending_v2()"
+    },
+    {
+      "name": "ink_s5_close_modifier_units_v2",
+      "table": "ink_grants_v1",
+      "schema": "ink_product_engine",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER ink_s5_close_modifier_units_v2 AFTER UPDATE OF consumed_at ON ink_product_engine.ink_grants_v1 FOR EACH ROW WHEN (((old.consumed_at IS NULL) AND (new.consumed_at IS NOT NULL))) EXECUTE FUNCTION ink_product_engine.ink_s5_close_modifier_units_v2()"
+    }
+  ],
+  "ownerMemberships": [
+    {
+      "set": false,
+      "role": "ink_product_owner",
+      "admin": true,
+      "member": "postgres",
+      "grantor": "supabase_admin",
+      "inherit": false
+    }
+  ],
+  "artifacts": {
+    "forward": {
+      "path": "apply/20261216124839_s5_memory_latency_release_v1.sql",
+      "sha256": "b782500b9574be6fce241d1df1381314663a838ddb8c1d8d75363a23d33a4509",
+      "bytes": 167318
+    },
+    "reverse": {
+      "path": "rollback/20261216124842_restore_s5_memory_latency_db78_v1.sql",
+      "sha256": "1aa42f291c2ef54de14f76165a06a8c94c0e863b4cd988715b27538e87697cda",
+      "bytes": 170341
+    },
+    "contractQuery": {
+      "path": "contract-query.sql",
+      "sha256": "efc68a986cbe61085fc94c5606790d2db3292808290710c1eee38d51a6861c2a",
+      "bytes": 863
+    }
+  },
+  "historicalRuntimeEvidence": {
+    "run": 49726003161,
+    "cell": "LE8F",
+    "sourceCommit": "b54d29a2e1677c7942a70303647edd8197730e30",
+    "artifactSha256": "9b16ed66d69a78e547f69d2b269aca6998ee5bcfaba60a8a950b84f0413d2b62",
+    "scope": "definition identity only; natural mixed-item gate remains held"
+  },
+  "packageSha256": "5c0e1870d68d4d606a2fcd66e9b25c07fb7e0c4b151ba44d8010a03c67ff32cd"
+}

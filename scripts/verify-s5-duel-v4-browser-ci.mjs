@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import os from "node:os";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { spawn } from "node:child_process";
 import { stripVTControlCharacters } from "node:util";
 import { chromium } from "@playwright/test";
@@ -21,15 +21,21 @@ import { createS5SustainedLifecycleHost, installS5SustainedTransport, summarizeS
   verifyS5GameLifecyclePreflight, verifyS5SustainedPlay } from "./verify-s5-sustained-play-check.mjs";
 
 const args = process.argv.slice(2);
-const localReview = args[0] === "--review-local";
-const modeArgs = localReview ? args.slice(1) : args;
+const releasePackage = args[0] === "--release-package";
+const runtimeArgs = releasePackage ? args.slice(1) : args;
+const localReview = runtimeArgs[0] === "--review-local";
+const modeArgs = localReview ? runtimeArgs.slice(1) : runtimeArgs;
 const sustained = modeArgs[0] === "--sustained" ? Number(modeArgs[1]) : null;
 const focused = localReview && modeArgs[0] === "--focused";
 const only = focused ? modeArgs[1] : null;
 assert.ok(modeArgs.length === 0 || (sustained !== null && modeArgs.length === 2 && [3,8].includes(sustained)) ||
   (focused && modeArgs.length <= 2 && (!only || ["s5","v4"].includes(only))),
-  "Usage: [--review-local [--focused [s5|v4]]] | [--review-local] --sustained 3|8");
-if (sustained !== null) assert.ok(["baseline","presence-review"].includes(process.env.S5_VALIDATION_DB_VARIANT),
+  "Usage: [--review-local [--focused [s5|v4]]] | [--review-local] --sustained 3|8 | --release-package [--sustained 8]");
+if (releasePackage) {
+  assert.equal(localReview,false,"Release package QA uses the disposable CI stack only");
+  assert.ok(sustained === null || sustained === 8,"The packaged sustained gate has eight distinct participants");
+  assert.equal(process.env.S5_VALIDATION_DB_VARIANT,"memory-latency-release");
+} else if (sustained !== null) assert.ok(["baseline","presence-review"].includes(process.env.S5_VALIDATION_DB_VARIANT),
   "Sustained QA requires S5_VALIDATION_DB_VARIANT=baseline|presence-review");
 const { container, env, evidenceRoot } = itemRaceBrowserRuntime(localReview);
 const admin = createClient(env.API_URL, env.SERVICE_ROLE_KEY,
@@ -39,6 +45,33 @@ const browserPort = localReview ? "59317" : "5187";
 const url = "http://127.0.0.1:"+browserPort;
 const directory = path.join(evidenceRoot, sustained ? `s5-v4-sustained-${sustained}` : focused ? "s5-v4-focused" : "s5-v4-browser");
 fs.mkdirSync(directory, { recursive: true });
+let releasePackageModule, releasePackageContract;
+const releasePackageChecks=[];
+async function verifyReleasePackageAt(stage) {
+  assert.equal(releasePackage,true);
+  // This verifier reads the installed function definitions, metadata, ACLs and
+  // migration history through the pinned local socket. A count or a saved
+  // installer receipt alone is not evidence that the package is still active.
+  releasePackageModule ??= await import("./s5-release-package.mjs");
+  const proof=releasePackageModule.assertInstalledReleasePackage(container);
+  assert.equal(proof.version,1);assert.equal(proof.state,"installed");
+  for(const key of ["packageSha256","manifestSha256","baselineHistorySha256"])
+    assert.match(proof[key],/^[0-9a-f]{64}$/);
+  assert.equal(proof.verifiedFunctionCount,16);assert.equal(proof.metadataVerified,true);
+  assert.ok(Number.isInteger(proof.migrationCount)&&proof.migrationCount>=78);
+  assert.match(proof.lastMigration,/^\d{14}$/);
+  if(releasePackageContract)assert.deepEqual(proof,releasePackageContract,
+    "The exact installed release package remains unchanged throughout browser gameplay");
+  const frontend=fs.readFileSync(path.join(repoRoot,"components/group-items-jungle/GroupItemsJungle.jsx"));
+  const frontendBlob=createHash("sha1").update(`blob ${frontend.length}\0`).update(frontend).digest("hex");
+  assert.equal(frontendBlob,"55b5d6f6b6f9a19a1a29e44c65a2838d40332c3d",
+    "DB package browser verification uses the exact current main frontend, without the experimental memoization");
+  releasePackageChecks.push({stage,recordedAt:new Date().toISOString(),frontendBlob,...proof});
+  fs.writeFileSync(path.join(directory,"release-package-contract.json"),JSON.stringify({
+    mode:"exact-installed-package-and-main-frontend",checks:releasePackageChecks,
+  },null,2)+"\n");
+  return proof;
+}
 const quote = value => "'" + String(value).replaceAll("'", "''") + "'";
 const sql = statement => {
   const result = runPsql(container, statement, { timeout: 120000 });
@@ -800,6 +833,7 @@ async function groupRound(count) {
   if (sustained) {
     await verifyS5GameLifecyclePreflight({agent:agents[0],room,session,apiUrl:env.API_URL});
     await verifyS5SustainedPlay({ agents, room, session, apiUrl:env.API_URL, directory, localReview,
+      releasePackageContract,verifyReleasePackage:releasePackage ? verifyReleasePackageAt : null,
       loopDocuments:s5Loops.map(({title,pageId})=>({title,pageId})),
       startCandidates:s5Candidates.map(({title,pageId})=>({title,pageId})),
       readRoom:()=>rpc(members[0],"get_group_items_product_room_v1",{p_room:room,p_binding:binding}),
@@ -992,6 +1026,7 @@ async function duelRound() {
 
 }
 try {
+  if(releasePackage)releasePackageContract=await verifyReleasePackageAt("before-fixture");
   seedWiki(); seedS5();
   for(let i=0;i<(sustained ?? (focused?3:8));i++) await createUser(i+1);
   const vite=path.join(repoRoot,"node_modules","vite","bin","vite.js");
@@ -1072,6 +1107,7 @@ try {
       for(const count of focused?[3]:[3,4,8]) await caseRun("S5 "+count+"-player",()=>groupRound(count));
     }
   }
+  if(releasePackage)await verifyReleasePackageAt("after-browser-cases");
   if(failures.length) throw Error("ISOLATED BROWSER GATE FAILURES: "+failures.join(" | "));
   console.log("PASS LOCAL S5/DUEL-V4 MULTIACCOUNT BROWSER GATE");
 } catch(error) {

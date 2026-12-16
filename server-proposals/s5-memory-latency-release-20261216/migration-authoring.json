@@ -1,0 +1,27 @@
+{
+  "cli": "2.114.0",
+  "createdAt": "2026-12-16T12:48:44.685998+00:00",
+  "generated": [
+    "20261216124839_s5_memory_latency_release_v1.sql",
+    "20261216124842_restore_s5_memory_latency_db78_v1.sql"
+  ],
+  "commands": [
+    {
+      "arguments": [
+        "migration",
+        "new",
+        "s5_memory_latency_release_v1"
+      ],
+      "result": "Migration created"
+    },
+    {
+      "arguments": [
+        "migration",
+        "new",
+        "restore_s5_memory_latency_db78_v1"
+      ],
+      "result": "Migration created"
+    }
+  ],
+  "originalReceiptSha256": "111407086d986e233e141fd8e216008bf6ba878cdd3154830bdfbbbed2afd390"
+}

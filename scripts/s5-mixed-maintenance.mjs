@@ -29,12 +29,21 @@ const jobsSql = "SELECT coalesce(jsonb_agg(to_jsonb(j) ORDER BY job),'[]'::jsonb
  * Pass the caller's report.maintenance object as report. Returned evidence is
  * that same object, so intermediate progress and the final shape stay identical.
  */
-export async function prepareMixedMaintenance({ fixture, sqlAsync, report, save = () => {}, fixtures = [fixture], dbLevel = 77 }) {
+export async function prepareMixedMaintenance({ fixture, sqlAsync, report, save = () => {}, fixtures = [fixture], dbLevel = 77, releasePackage = null }) {
   assert.equal(typeof sqlAsync, "function");
   assert.ok(report && typeof report === "object");
   assert.match(fixture?.room ?? "", /^[0-9a-f-]{36}$/i);
   const json = async statement => scalar(await sqlAsync(statement));
   assert.ok([77,78].includes(dbLevel));
+  if(releasePackage){
+    assert.equal(dbLevel,78);assert.equal(process.env.S5_DUAL_CONTROLLED,'1');
+    assert.equal(process.env.S5_RELEASE_PACKAGE_MANIFEST,'server-proposals/s5-memory-latency-release-20261216/manifest.json');
+    assert.equal(releasePackage.state,'installed');assert.equal(releasePackage.metadataVerified,true);
+    assert.equal(releasePackage.verifiedFunctionCount,16);
+    assert.equal(releasePackage.migrationCount,79);assert.equal(releasePackage.lastMigration,'20261216124839');
+  }
+  const expectedHistoryCount=releasePackage?.migrationCount??dbLevel;
+  const expectedLastMigration=releasePackage?.lastMigration??(dbLevel===77?'20261201094219':'20261210160548');
   const four=process.env.S5_TOPOLOGY==='4x4' && process.env.LOAD_CELL==='C' &&
     process.env.S5_INTEGRATED==='1' && process.env.GITHUB_ACTIONS==='true' && dbLevel===78;
   assert.ok((four?fixtures.length===4:[1,2].includes(fixtures.length)) && fixtures[0]===fixture);
@@ -271,8 +280,8 @@ COMMIT;`;
       IF current_setting('app.s5_latency_profile',true) IS DISTINCT FROM 'local-only'
         OR current_database()<>'postgres' OR inet_server_addr() IS NOT NULL
         OR NOT EXISTS(SELECT FROM pg_roles WHERE rolname=current_user AND rolsuper)
-        OR (SELECT count(*) FROM supabase_migrations.schema_migrations)<>${dbLevel}
-        OR (SELECT max(version) FROM supabase_migrations.schema_migrations)<>${q(dbLevel===77?'20261201094219':'20261210160548')}
+        OR (SELECT count(*) FROM supabase_migrations.schema_migrations)<>${expectedHistoryCount}
+        OR (SELECT max(version) FROM supabase_migrations.schema_migrations)<>${q(expectedLastMigration)}
       THEN RAISE EXCEPTION 'LOCAL_MIXED_MAINTENANCE_DB_GUARD'; END IF;
     END $guard$;`);
     evidence.scopeBefore = await json(scopeSql); assertScope(evidence.scopeBefore);

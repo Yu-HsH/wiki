@@ -1,0 +1,13 @@
+jsonb_build_object(
+      'owner',pg_get_userbyid(p.proowner),'language',l.lanname,
+      'identityArguments',pg_get_function_identity_arguments(p.oid),
+      'result',pg_get_function_result(p.oid),'acl',p.proacl::text,
+      'kind',p.prokind,'securityDefiner',p.prosecdef,'volatility',p.provolatile,
+      'strict',p.proisstrict,'leakproof',p.proleakproof,'parallel',p.proparallel,
+      'cost',p.procost,'rows',p.prorows,'config',to_jsonb(p.proconfig),
+      'argNames',to_jsonb(p.proargnames),'argumentDefaults',p.pronargdefaults,
+      'variadic',p.provariadic::text,'returnsSet',p.proretset,
+      'clientExecute',jsonb_build_object(
+        'anon',has_function_privilege('anon',p.oid,'execute'),
+        'authenticated',has_function_privilege('authenticated',p.oid,'execute'),
+        'service_role',has_function_privilege('service_role',p.oid,'execute')))
