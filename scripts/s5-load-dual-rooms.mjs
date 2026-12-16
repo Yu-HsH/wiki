@@ -19,6 +19,7 @@ const terminalCodes=new Set(['PRODUCT_MATCH_READ_ONLY','PRODUCT_MATCH_UNAVAILABL
   'PARTICIPANT_READ_ONLY','SESSION_TERMINAL','MATCH_FINISHED']);
 const localRaceCodes=new Set(['STALE_DOCUMENT','ITEM_NOT_AVAILABLE','INVALID_TARGET','PARRY_NOT_AVAILABLE',
   'REQUEST_IN_FLIGHT','SESSION_READ_ONLY','REWARD_FIFO_REQUIRED','INVALID_MODIFIER_SELECTION']);
+const stateEvidenceLimits=Object.freeze({recentResponsesPerActor:2,maxCaptures:16,maxCapturedJsonBytes:8*1024*1024});
 const clean=error=>String(error?.message??error).replace(/\beyJ[\w-]*\.[\w-]+\.[\w-]+\b/g,'[JWT]')
   .replace(/https?:\/\/[^\s"'<>]+/g,'[URL]').replace(/\bBearer\s+\S+/gi,'Bearer [REDACTED]').slice(-1600);
 const codeOf=(data,error)=>data?.body?.code??data?.code??
@@ -53,12 +54,16 @@ export async function dualRooms({fixtures,report,callRpc,admin,until,q,sqlAsync,
     AND (SELECT count(*) FROM ink_product.rooms)=${rooms}
     AND (SELECT count(*) FROM ink_product.rooms WHERE id IN (${fixtures.map(f=>q(f.room)).join(',')})
       AND phase='waiting' AND ink_product.is_next_v1(id))=${rooms});`),true);
-  const out=report.dualRooms={version:1,status:'preparing',smoke,selectionEligible:false,startedAtMs:Date.now(),
+  const out=report.dualRooms={version:2,status:'preparing',smoke,selectionEligible:false,startedAtMs:Date.now(),
     http:[],commands:[],offers:[],signals:[],channels:[],kion:[],kionFrames:[],states:[],documents:[],
-    memory:[],backends:[],host:[],errors:[],collectorErrors:[],coverage:[],terminal:[],runtime:{},readTriggers:{}};
+    memory:[],backends:[],host:[],errors:[],collectorErrors:[],coverage:[],terminal:[],runtime:{},readTriggers:{},
+    stateFailureEvidence:{version:1,limits:{...stateEvidenceLimits},captureAttempts:0,capturedJsonBytes:0,
+      droppedCaptures:0,droppedResponses:0,droppedByReason:{captureLimit:0,byteLimit:0,serializationError:0},captures:[],
+      association:'Recent STATE response ring only; concurrent session reads mean these are not guaranteed to be the exact rejected envelope. Re-run the unchanged production parser offline.',
+      byteAccounting:'Sum of UTF-8 bytes of each compact JSON capture; omitted envelopes are marked, never partially truncated. Request headers are not captured.'}};
   report.mode='DB78-sustained-multiroom-http-realtime';
   report.workload={clients:16,rooms,players,topology:e.S5_TOPOLOGY,pool:Number(e.S5_REST_POOL),
-    arm:e.S5_DUAL_ARM??e.S5_ROULETTE_ROOMS??'recorded-function-hashes',seconds,smoke,naturalItemsOnly:true,
+    arm:e.S5_DUAL_ARM??e.S5_ROULETTE_ROOMS??'recorded-function-hashes',seconds,smoke,naturalItemsOnly:true,forcedFrame:e.S5_FORCED_FRAME==='1',
     heartbeatMs:4500,fallbackMs:3000,moveIntervalMs:8000,itemAttemptIntervalMs:5000,kionPerRoomMs:30000,
     reader:'production createItemRaceReader and createGroupItemsSession',memorySampleMs:200,backendSampleMs:5000};
   report.limitations=[
@@ -71,6 +76,7 @@ export async function dualRooms({fixtures,report,callRpc,admin,until,q,sqlAsync,
     'Initial preparation uses public host moves to prepare the same safe cached closure. Startup memory is retained; active-workload timings identify their later epoch explicitly.',
     'Different jobs have independent natural random outcomes. Compare item/tier/outcome strata and actual accepted work; this is not paired RNG.',
     'Cgroup memory samples are lower bounds on instantaneous peaks. Per-backend anonymous RSS is attributed by PID and start identity; RssAnon is not proven unique/private memory and is not summed as such.',
+    'Unexpected STATE reader failures retain bounded recent response evidence, not an assertion that a particular saved envelope caused the error. Capture omissions remain counted and the original failure still blocks selection.',
     smoke?'60-second smoke only: does not cross the prior 19.5-minute failure horizon or natural terminal settlement.':'The active schedule ends at the natural 20-minute server deadline; terminal reads and a fixed idle tail are retained separately.'
   ];
   let phase='setup',stopped=false,quiescing=false,collectorsStopped=false,maintenance,observer;
@@ -80,6 +86,40 @@ export async function dualRooms({fixtures,report,callRpc,admin,until,q,sqlAsync,
   const fail=(kind,error,extra={})=>{out.errors.push({atMs:Date.now(),phase,kind,error:clean(error),...extra});};
   const bound=f=>({p_room:f.room,p_session:f.session,p_binding:f.binding});
   const terminalWindow=f=>Boolean(f.endAtMs&&Date.now()>=f.endAtMs);
+
+  function captureStateFailure(a,error){
+    const evidence=out.stateFailureEvidence,ring=a.stateResponseRing??[],limits=evidence.limits;
+    evidence.captureAttempts++;
+    const drop=reason=>{evidence.droppedCaptures++;evidence.droppedResponses+=ring.length;evidence.droppedByReason[reason]++;
+      return {status:'dropped',reason,captureAttempt:evidence.captureAttempts,recentResponseCount:ring.length};};
+    if(evidence.captures.length>=limits.maxCaptures)return drop('captureLimit');
+    if(evidence.capturedJsonBytes>=limits.maxCapturedJsonBytes)return drop('byteLimit');
+    try{
+      const capture={captureAttempt:evidence.captureAttempts,atMs:Date.now(),phase,group:a.f.group,actor:a.i,
+        error:clean(error),stack:clean(error?.stack??error),association:'recent-responses-not-guaranteed-offending',
+        readerAttempt:a.lastStateReadAttempt??null,originalRecentResponseCount:ring.length,
+        recentResponses:ring.map(item=>({...item,http:{...item.http}})),omittedEnvelopes:0};
+      let serialized,bytes;
+      for(;;){
+        serialized=JSON.stringify(capture);bytes=Buffer.byteLength(serialized);
+        if(evidence.capturedJsonBytes+bytes<=limits.maxCapturedJsonBytes)break;
+        // Keep whole envelopes only. If needed, omit the older response first;
+        // the remaining recent response is still not asserted to be offending.
+        const oldest=capture.recentResponses.find(item=>Object.hasOwn(item,'envelope'));
+        if(!oldest)return drop('byteLimit');
+        oldest.envelopeOmitted={reason:'capture-byte-limit',jsonBytes:Buffer.byteLength(JSON.stringify(oldest.envelope))};
+        delete oldest.envelope;capture.omittedEnvelopes++;
+      }
+      // Serialization/cloning happens on failures only. The reviewed production
+      // reader does not mutate the transport envelope; normal reads keep only
+      // the two existing response object references without a second parse.
+      const index=evidence.captures.length;
+      evidence.captures.push(JSON.parse(serialized));evidence.capturedJsonBytes+=bytes;
+      evidence.droppedResponses+=capture.omittedEnvelopes;
+      return {status:'captured',index,captureAttempt:evidence.captureAttempts,bytes,
+        savedEnvelopes:ring.length-capture.omittedEnvelopes,omittedEnvelopes:capture.omittedEnvelopes};
+    }catch(captureError){const result=drop('serializationError');return {...result,error:clean(captureError)};}
+  }
 
   async function rpc(a,name,args,{signal,source='driver',allowError=false}={}){
     const client=a?.user?.client??a,started=performance.now(),atMs=Date.now();
@@ -93,14 +133,14 @@ export async function dualRooms({fixtures,report,callRpc,admin,until,q,sqlAsync,
     if(args.p_operation)row.operation=args.p_operation;
     if(args.p_request)row.requestId=args.p_request;
     row.terminalWindow=a?.f?terminalWindow(a.f):false;
-    out.http.push(row);
+    const httpIndex=out.http.push(row)-1;
     if(r.error){
       const expectedTerminal=row.terminalWindow&&(terminalCodes.has(code)||(name===documentRpc&&code==='PRODUCT_DOCUMENT_UNAVAILABLE'));
       row.expectedTerminal=expectedTerminal;
       if(!allowError&&!expectedTerminal&&!stopped)fail('rpc',r.error,{group:row.group,actor:row.actor,name,status:row.status,code});
       const err=new Error(code??clean(r.error));err.code=code;err.status=r.status;err.expectedTerminal=expectedTerminal;err.rpcRecorded=true;throw err;
     }
-    return {data:r.data,row};
+    return {data:r.data,row,httpIndex};
   }
   async function readRoom(a,source='room'){
     const {data}=await rpc(a,roomRpc,{p_room:a.f.room,p_binding:a.f.binding},{source});
@@ -162,9 +202,14 @@ export async function dualRooms({fixtures,report,callRpc,admin,until,q,sqlAsync,
       binding:a.f.binding,actorId:a.user.id,participantId:room.participantId,ownerEpoch:room.ownerEpoch};
     a.abort=new AbortController();a.documentPending=new Map();a.needsRecovery=true;a.pending=false;a.reactionPending=false;
     a.seenWarnings=new Set();a.normalMoves=0;a.itemCursor=0;a.itemAttempts=0;a.kionSeen=new Set();a.connected=false;a.kionConnected=false;a.commandRows=new Map();
+    a.stateResponseRing=[];a.stateReadSequence=0;a.lastStateReadAttempt=null;
     const transport={
       state:async(_scope,signal)=>{
-        const {data,row}=await rpc(a,stateRpc,bound(a.f),{signal,source:a.stateSource??'state'});
+        const self=a.session?.snapshot()?.self,priorAcceptedSelf=self?{...self}:null;
+        const {data,row,httpIndex}=await rpc(a,stateRpc,bound(a.f),{signal,source:a.stateSource??'state'});
+        a.stateResponseRing.push({httpIndex,http:row,envelope:data,priorAcceptedSelf,
+          readerAttemptSequenceObserved:a.lastStateReadAttempt?.sequence??null});
+        if(a.stateResponseRing.length>stateEvidenceLimits.recentResponsesPerActor)a.stateResponseRing.shift();
         a.lastStateHttp=row;return data;
       },
       act:async(_scope,c)=>{
@@ -179,6 +224,9 @@ export async function dualRooms({fixtures,report,callRpc,admin,until,q,sqlAsync,
       onError:error=>{if(!error.rpcRecorded&&!error.expectedTerminal&&!stopped)fail('room-reader',error,{group:a.f.group,actor:a.i});}});
     a.readState=createItemRaceReader(async signal=>{
       const recovering=a.needsRecovery;a.needsRecovery=false;
+      const priorSelf=a.session.snapshot()?.self;
+      a.lastStateReadAttempt={sequence:++a.stateReadSequence,startedAtMs:Date.now(),recovering,
+        priorAcceptedSelf:priorSelf?{...priorSelf}:null};
       if(recovering)await a.session.recover({signal});else await a.session.refresh({signal});
       const s=a.session.snapshot();a.stateObservedAt=performance.now();
       if(s&&!s.terminal){
@@ -191,7 +239,8 @@ export async function dualRooms({fixtures,report,callRpc,admin,until,q,sqlAsync,
       return s;
     },a.abort.signal,{timeoutMs:0,onError:error=>{
       a.needsRecovery=true;
-      if(!error.rpcRecorded&&!error.expectedTerminal&&!stopped)fail('state-reader',error,{group:a.f.group,actor:a.i});
+      if(!error.rpcRecorded&&!error.expectedTerminal&&!stopped)fail('state-reader',error,
+        {group:a.f.group,actor:a.i,stateFailureEvidence:captureStateFailure(a,error)});
     }});
     a.invalidate=(source,recovering=false)=>{
       if(stopped||quiescing||a.abort.signal.aborted)return;
@@ -422,7 +471,7 @@ export async function dualRooms({fixtures,report,callRpc,admin,until,q,sqlAsync,
       FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE p.prokind='f'
       AND n.nspname IN('public','ink_product','ink_product_engine') AND (p.proname LIKE 's5_ci_%'
       OR p.proname IN('get_group_items_product_state_v1','get_group_items_product_room_v1','act_group_items_product_v1',
-        'ink_s5_apply_v1_grant','ink_s4_dispatch_v1_grant','ink_s5_phase1_auto_candidates_v1','ink_s5_phase1_auto_execute_v1'));`);
+        'read_match_state_v1_grant','ink_s5_apply_v1_grant','ink_s4_dispatch_v1_grant','ink_s5_phase1_auto_candidates_v1','ink_s5_phase1_auto_execute_v1'));`);
     out.runtime.driverSha256=createHash('sha256').update(fs.readFileSync(new URL(import.meta.url))).digest('hex');
     out.runtime.readerHashes=Object.fromEntries(['../services/itemRaceRecovery.js','../components/group-items-jungle/authoritySession.js',
       '../components/group-items-jungle/s5UiContract.js','../components/group-items-jungle/productContract.js'].map(p=>[p,

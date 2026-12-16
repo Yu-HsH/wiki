@@ -77,6 +77,10 @@ function verify(before,level){
 // the advisory barriers or fault injections used in the short interleavings.
 const roomTrial=!!process.env.S5_TOPOLOGY;
 const restorePath=path.join(process.env.RUNNER_TEMP,'s5-multi-before.json');
+const forcedFrame=process.env.S5_FORCED_FRAME==='1';
+assert.ok(!process.env.S5_FORCED_FRAME||forcedFrame,'Explicit S5_FORCED_FRAME=1 required');
+if(forcedFrame)assert.ok(cell==='C'&&full&&roomTrial,'Forced-frame trial requires the existing C room integration');
+const forcedRestorePath=path.join(process.env.RUNNER_TEMP,'s5-forced-before.json');
 async function switchTerminal(install){
   guard();
   assert.ok(cell==='C' && full && ['8x1','4x2','8x2','4x4'].includes(process.env.S5_TOPOLOGY));
@@ -100,6 +104,55 @@ async function switchTerminal(install){
   if(!install)fs.unlinkSync(restorePath);
   return {hashes:target.map(digest),changed,metadataPreserved:true};
 }
+// Optional frame-consistency candidate, installed after the terminal reader.
+// Restore this exact previous reader before switchTerminal(false) checks its
+// own original/candidate pair. No probe barrier or fixture mutation is installed.
+function switchForcedFrame(install){
+  guard();
+  assert.ok(forcedFrame&&cell==='C'&&full&&roomTrial);
+  const ref='ink_product.read_match_state_v1_grant(uuid,uuid)';
+  const sourcePath='server-proposals/s5-integration-20261213/03-state-forced-frame.sql';
+  const source=fs.readFileSync(sourcePath,'utf8'),sourceSha256=digest(source);
+  assert.equal(sourceSha256,'a887b898c7c52c156f5f3a0eb16a43b3276c051e3ad6904d9bc39bb062c8d1db');
+  const previousSha='8abbd55b486879ea81f27d6695403fc59f21c83972b0c5bdae52414aed994979';
+  const candidateSha='0f229c06585779212620ab0fe9490e818a9f03e2eee92d23ff87a9e453c7365f';
+  const definition=()=>JSON.parse(sql("SELECT to_jsonb(pg_get_functiondef('"+ref+"'::regprocedure));"));
+  const oid=sql("SELECT '"+ref+"'::regprocedure::oid::text;");assert.match(oid,/^[0-9]+$/);
+  const beforeDef=definition(),beforeCatalog=catalog();
+  assert.equal(beforeCatalog[oid]?.name,'read_match_state_v1_grant');
+  assert.equal(beforeCatalog[oid].body,digest(beforeDef));
+  const stored=install?{version:1,commit:proof.commit,cell,ref,oid,sourcePath,sourceSha256,
+    previousSha,candidateSha,definition:beforeDef,catalog:beforeCatalog}:
+    JSON.parse(fs.readFileSync(forcedRestorePath,'utf8'));
+  assert.deepEqual({version:stored.version,commit:stored.commit,cell:stored.cell,ref:stored.ref,oid:stored.oid,
+    sourcePath:stored.sourcePath,sourceSha256:stored.sourceSha256,previousSha:stored.previousSha,candidateSha:stored.candidateSha},
+    {version:1,commit:proof.commit,cell,ref,oid,sourcePath,sourceSha256,previousSha,candidateSha});
+  assert.equal(digest(stored.definition),previousSha);
+  assert.equal(stored.catalog[oid].body,previousSha);
+  assert.equal(digest(beforeDef),install?previousSha:candidateSha);
+  const expectedBefore=structuredClone(stored.catalog);
+  expectedBefore[oid].body=install?previousSha:candidateSha;
+  assert.deepEqual(beforeCatalog,expectedBefore,'Only the reviewed frame body may differ at restore entry');
+  if(install)fs.writeFileSync(forcedRestorePath,JSON.stringify(stored),{mode:0o600,flag:'wx'});
+  sql("BEGIN; SET LOCAL lock_timeout='2s'; SET LOCAL statement_timeout='10s'; SET LOCAL plpgsql.check_asserts=on; "+
+    "SET LOCAL app.s5_latency_profile='local-only';\n"+(install?source:stored.definition+';')+'\nCOMMIT;');
+  const afterDef=definition(),afterCatalog=catalog(),afterSha256=digest(afterDef);
+  assert.equal(afterSha256,install?candidateSha:previousSha);
+  if(!install)assert.equal(afterDef,stored.definition,'Byte-for-byte previous reader restoration');
+  const expectedAfter=structuredClone(stored.catalog);expectedAfter[oid].body=afterSha256;
+  assert.deepEqual(afterCatalog,expectedAfter,'All function OIDs, metadata and other bodies remain exact');
+  const changed=Object.keys(beforeCatalog).filter(id=>beforeCatalog[id].body!==afterCatalog[id].body)
+    .map(id=>({oid:id,name:beforeCatalog[id].name,beforeSha256:beforeCatalog[id].body,afterSha256:afterCatalog[id].body}));
+  assert.deepEqual(changed.map(x=>x.name),['read_match_state_v1_grant']);
+  const metadataHash=values=>digest(JSON.stringify(Object.fromEntries(Object.entries(values).map(([id,{body,...meta}])=>[id,meta]))));
+  assert.equal(metadataHash(beforeCatalog),metadataHash(afterCatalog));
+  if(!install)fs.unlinkSync(forcedRestorePath);
+  return {enabled:true,signature:ref,oid,sourcePath,sourceSha256,
+    beforeSha256:digest(beforeDef),afterSha256,changed,metadataPreserved:true,
+    catalogCount:Object.keys(afterCatalog).length,catalogMetadataSha256:metadataHash(afterCatalog),
+    beforeCatalogSha256:digest(JSON.stringify(beforeCatalog)),afterCatalogSha256:digest(JSON.stringify(afterCatalog)),
+    previousDefinitionSha256:digest(stored.definition),restored:!install,byteRestore:!install};
+}
 const result=action==='install'?{commit:proof.commit,cell,full,hashes:Object.fromEntries(scripts.map((s,i)=>[files[i],digest(s)]))}:JSON.parse(fs.readFileSync(file));
 const save=()=>fs.writeFileSync(file,JSON.stringify(result,null,2)+'\n');
 if(cell==='P'){
@@ -114,11 +167,14 @@ if(cell==='P'){
   alter(0);result.state=verify(before,1);save();
   if(full){alter(1);result.integrated=verify(before,2);save();}
   if(roomTrial){result.terminal=await switchTerminal(true);save();}
+  if(forcedFrame){result.forcedFrame=switchForcedFrame(true);save();}
   guard();
 }else{
   assert.equal(result.commit,proof.commit);
   assert.equal(result.cell,cell);
   const before=JSON.parse(fs.readFileSync(work));
+  if(forcedFrame){result.undoForcedFrame=switchForcedFrame(false);save();}
+  else assert.ok(!result.forcedFrame?.enabled&&!fs.existsSync(forcedRestorePath),'Forced-frame restoration requires its original flag');
   if(roomTrial){result.undoTerminal=await switchTerminal(false);save();}
   result.afterTest=verify(before,full?2:1);save();
   if(full){alter(2);result.stateOnly=verify(before,1);save();}
@@ -127,3 +183,4 @@ if(cell==='P'){
   if(cell==='L')fs.unlinkSync(original);
 }
 console.log('Isolated DB78',cell,action,'OK');
+
