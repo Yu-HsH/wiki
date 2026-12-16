@@ -51,7 +51,11 @@ export async function rouletteMemory({f,snapshot,Connection,container,command,re
   assert.equal(process.env.S5_ROULETTE_LIGHT,'memory');
   const core=process.env.S5_DISPATCH_CORE==='1';
   const readonly=process.env.S5_ROULETTE_READONLY==='1';
-  const options=readonly?['single','shared','readonly']:core?['single','combined','shared']:['original','single','filter','combined'];
+  const screen=process.env.S5_MEMORY_SCREEN||'';
+  assert.ok(['','plans'].includes(screen));
+  const planScreen=screen==='plans';
+  if(planScreen)assert.ok(core&&readonly);
+  const options=planScreen?['auto','force_generic_plan','force_custom_plan']:readonly?['single','shared','readonly']:core?['single','combined','shared']:['original','single','filter','combined'];
   const counters=await openBackendReader(container,command);
   const parents=await jsonAsync(`WITH p AS MATERIALIZED(SELECT i,md5('s5-memory/'||i)::uuid id FROM generate_series(1,300)i),
     d AS(SELECT *,ink_product_engine.ink_s5_draw_v1(${q(f.session)}::uuid,id,'roulette:outcome',10000)<5000 success,
@@ -61,7 +65,7 @@ export async function rouletteMemory({f,snapshot,Connection,container,command,re
   assert.equal(wins.length,16);assert.equal(losses.length,16);
   const chosen=[...(core?[...wins.filter(x=>x.effects===1).slice(0,6),...wins.filter(x=>x.effects===2).slice(0,6)]:wins.slice(0,12)),...losses.slice(0,4)].sort((a,b)=>a.i-b.i);
   assert.equal(chosen.length,16);
-  report.mode=readonly?'DB78-readonly-candidates-retained-memory':core?'DB78-dispatch-core-retained-memory':'DB78-roulette-retained-memory';
+  report.mode=planScreen?'DB78-plan-cache-screen':readonly?'DB78-readonly-candidates-retained-memory':core?'DB78-dispatch-core-retained-memory':'DB78-roulette-retained-memory';
   report.design={players:8,arms:options,freshBackendsPerArm:3,
     callsPerBackend:chosen.length+1+(core?12:0),matchedParentReceipts:true,deterministicChildIds:false,
     firstCall:'Tracked function call on each fresh socket; subsequent calls untracked. No parity instrumentation.',
@@ -70,6 +74,9 @@ export async function rouletteMemory({f,snapshot,Connection,container,command,re
     manualPaths:core?'After17roulette COMMITs,6normal_link then6enhanced ink public RPCs on SAME PID. Snapshot restored percall. Not all item paths.':null,
     order:core?'Three Latin rotations of '+options.join('/')+'; every arm appears in every position once.':'Forward/reverse/forward',
     fixture:'Full83-table snapshot restored and8HTTP states checked before each call. Not cumulative gameplay.'};
+  if(planScreen)report.design.planCacheScreen={proposal:'A+C+D',settings:options,
+    scope:'SET on each fresh measured local socket only, before identical public warmup. No role or HTTP pool setting changed.',
+    diagnostic:'After the final measured point only: DISCARD PLANS, sample, one public normal_link after fixture restore, sample. Diagnostic action excluded from primary timing/memory endpoints.'};
   report.limitations=['Socket timings omit REST, network and browser; not production latency.',
     'Parent RNG is matched, but child UUID-dependent random navigation remains original. All effects and destinations are retained.',
     'Context/anonymous RSS deltas measure retained allocation, not peak or leak. Observer allocation is common to all arms.',
@@ -101,10 +108,18 @@ export async function rouletteMemory({f,snapshot,Connection,container,command,re
   for(let block=0;block<3;block++){
     const arms=core?[...options.slice(block),...options.slice(0,block)]:(block%2?['combined','filter','single','original']:['original','single','filter','combined']);
     for(const arm of arms){
-      await switcher.select(arm);
+      const proposal=planScreen?'readonly':arm;
+      await switcher.select(proposal);
       await snapshot.restore();
       const c=new Connection('roulette-memory-'+block+'-'+arm);
       try{
+        let settings;
+        if(planScreen){
+          await c.exec(`SET plan_cache_mode=${q(arm)};`);
+          settings=JSON.parse(await c.exec(`SELECT jsonb_build_object('plan_cache_mode',current_setting('plan_cache_mode'),
+            'jit',current_setting('jit'),'work_mem',current_setting('work_mem'),'version',current_setting('server_version'));`));
+          assert.deepEqual(settings,{plan_cache_mode:arm,jit:'off',work_mem:'2184kB',version:'17.6'});
+        }
         const actor=f.users[0].id;
         const auth=`SET LOCAL ROLE authenticated; SET LOCAL request.jwt.claims=${q(JSON.stringify({sub:actor,role:'authenticated'}))}; SET LOCAL request.jwt.claim.sub=${q(actor)};`;
         const warmupReplies=[];
@@ -115,8 +130,8 @@ export async function rouletteMemory({f,snapshot,Connection,container,command,re
         const warm=await sample(c,counters),baseline=await sample(c,counters,warm);
         if(core)baseline.functionContexts=JSON.parse(await c.exec(functionContextSql));
         assert.ok(!results.sessions.some(s=>s.baseline.pid===baseline.pid));
-        const row={block,arm,warmupReplies,baseline,points:[]};results.sessions.push(row);let prev=baseline;
-        if(readonly)assert.ok(baseline.functionContexts.some(x=>x.ident.includes(['shared','readonly'].includes(arm)?'s5_ci_dispatch_core_v1(':'ink_s4_dispatch_v1_grant(')),arm+' warmup loaded its dispatcher');
+        const row={block,arm,...(planScreen?{proposal,settings}:{}),warmupReplies,baseline,points:[]};results.sessions.push(row);let prev=baseline;
+        if(readonly)assert.ok(baseline.functionContexts.some(x=>x.ident.includes(['shared','readonly'].includes(proposal)?'s5_ci_dispatch_core_v1(':'ink_s4_dispatch_v1_grant(')),arm+' warmup loaded its dispatcher');
         const first=wins.filter(x=>x.effects===(block%2?1:2))[block];assert.ok(first);
         for(const [i,parent]of [first,...chosen].entries()){
           const restored=await snapshot.restore();
@@ -162,7 +177,18 @@ export async function rouletteMemory({f,snapshot,Connection,container,command,re
           }
           row.afterManual={...prev,functionContexts:JSON.parse(await c.exec(functionContextSql))};
           row.totalRetained=delta(prev,baseline);
-          assert.ok(row.afterManual.functionContexts.some(x=>x.ident.includes(['shared','readonly'].includes(arm)?'s5_ci_dispatch_core_v1(':'ink_s4_dispatch_v1_grant(')));
+          assert.ok(row.afterManual.functionContexts.some(x=>x.ident.includes(['shared','readonly'].includes(proposal)?'s5_ci_dispatch_core_v1(':'ink_s4_dispatch_v1_grant(')));
+          if(planScreen){
+            await c.exec('DISCARD PLANS;');
+            const afterDiscard=await sample(c,counters,prev);
+            const restored=await snapshot.restore();
+            const frames=await readStates(f,'plan-discard-'+restored.index);verifyInventory(f,frames);
+            const response=await manualPath(c,f,frames,'moves',requests);
+            const afterRecompile=await sample(c,counters,afterDiscard);
+            row.retentionDiagnostics={afterDiscard,discardDelta:delta(afterDiscard,prev),
+              restoreIndex:restored.index,recompileMove:response,afterRecompile,
+              recompileDelta:delta(afterRecompile,afterDiscard)};
+          }
         }
         console.log('roulette-memory',arm,block,'rss_anon_kib',row.retained.anonKiB);
       }finally{await c.close();}
