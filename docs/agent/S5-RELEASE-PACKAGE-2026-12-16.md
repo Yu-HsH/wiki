@@ -103,3 +103,20 @@ P4L/P6L은 각 먹물 384·패링 192·정정 192의 768개 소비, 일반 이�
 - 새 진단 `[s5-release-parry-diagnostic]`: B8L + Q4G/Q4P/Q6G/Q6P. 각 Q는 고정 60초 (3 round, 48 item, 112 movement, 2×8명, pool4/6) 동일 plan SHA. G=기존 8 공격 완료 장벽, P=각 공격의 동일 승인/후속 refresh 완료 이후 상대의 기존 STATE 경로 시작. Correction round는 공통으로 전체 공격 완료 후 가장 늦은 due+100ms를 기다린다. 공격 제출 시각, 게이트, recipient, 아이템, 1회 제출, 실제 warning/child/grant, 서버 due, ledger 및 이동 검증은 그대로다.
 - 새 per-pair 증거: 공격 시작/완료, 전체 공격 완료, 방어 STATE 시작/완료, warning 존재와 canParry, due/관측/제출/완료, 결과; 실패하면 기존 raw command/receipt와 함께 보존. Pair arm은 다른 pair의 in-flight 작업을 끝까지 수집하되 재시도 없이 실패를 전파한다. 5개 단위검사는 global barrier, 독립 반응, 공격 실패 시 방어 금지, 방어 실패/no retry, plan 일치 확인.
 - **선택 불가/진단 전용**: Q 셀은 게임 규칙/시간을 바꾸지 않고 60초 gate를 통과하는지 확인하는 별도 실험이다. P4L/P6L 20분 실패는 현재 판정. 서버 실제 수신/잠금 시점 및 ~7.5분 이후 누적 부하와 동일한 재현은 하지 못하므로 Q 결과로 장시간 성공 또는 원인 확정 주장을 하지 않는다. Pool4/운영 승인 HOLD.
+
+
+### 원본 장시간 패링 추가 authority receipt 감사 (같은 원자료, 새 workload 아님)
+
+`49807639421`의 양쪽 원본 actionReceipts/commands/http를 실제 childId/requestId/receiptId로 결합했다. P4 80 제출(수락79/거절1), P6 79 제출(수락75/거절4); 제출된 미결합 없음, 제출하지 못한 warning 1개 별도. 수락154 모두 server authorityReceivedAt < attack dueAt, 거절5 모두 authorityReceivedAt >= dueAt.
+
+| pool | group/target | client submit시 남은 ms | 자기 공격 완료 이후 전역 대기 ms | 서버 판정 - due ms |
+|---|---|---:|---:|---:|
+| 4 | 1/0 | 75 | 593 | +1.140 |
+| 6 | 0/0 | 16 | 858 | +85.446 |
+| 6 | 0/1 | 9 | 1321 | +82.255 |
+| 6 | 1/0 | -11 | 1148 | +32.194 |
+| 6 | 1/2 | 75 | 1000 | +78.235 |
+
+이 5쌍은 자기 공격 완료 시 due까지 1016~1467ms 남았지만 전역 장벽과 후속 STATE 처리로 창이 소진되었다. 별도 P6 missing warning 쌍은 자기 완료 시 306ms 남고 전체 장벽까지 134ms. Global 지연이 큰 후보임을 보여주나 pair가 원래 모든 거절·미관측을 구제했을 것을 증명하지 않는다. SQL의 manual dispatch 함수가 session lock 뒤 v_now를 정하고 due<=v_now를 먼저 resolve하므로 거절된 판정은 SQL 경계와 일치. HTTP 수신/풀 admission/lock wait를 별도로 측정하지 않으므로 단정하지 않는다.
+
+새 커밋 `4b6b6c84bf199b5273babd6d4c80ca6c51e4a201`, CI `49821107275`의 B8L/Q4G/Q4P/Q6G/Q6P 실행 중. 로컬 JS1007/1007, locator/parry-wave22/22, 과거 P4S/P6S 새 auditor 재감사 PASS. 제품/SQL 변경 0. startup 통과는 실제 플레이 합격 아님.

@@ -1,3 +1,13 @@
+## 2026-12-16 추가 원장 결합 분석 — 패링 마감 판정 및 새 진단 실행
+
+기준 커밋 `4b6b6c84bf199b5273babd6d4c80ca6c51e4a201` · Actions `49821107275` (실행 중, 최종 결과 미확인).
+
+- 승인된 조사 브랜치 반영 두 커밋 `528264c` / `4b6b6c8`: 테스트/CI/문서 9파일만 변경, 제품·SQL/패키지·main·운영 pool 변경 없음. 로컬 JS **1007/1007**, 새 locator 및 parry-wave 22/22, YAML/문법/diff 확인. 이전 P4S/P6S raw report를 갱신 auditor에 재대입해 양쪽 PASS 유지(진단 보강이 과거 판정을 바꾸지 않음).
+- **추가 원장 결합 결과 (원본 49807639421)**: 공격 receipt의 child와 dueAt, 패링 command의 child/request, 패링 receipt의 authorityReceivedAt을 정확히 연결했다. P4 80건=79 accepted/1 closed, P6 79건=75 accepted/4 closed. 수락154건 모두 due 이전, 거절5건 모두 due 이후(풀4 +1.140ms; 풀6 +32.194/+78.235/+82.255/+85.446ms). P6의 warning 미관측 1건은 제출/receipt 없음으로 별도 유지.
+- 선택 패키지 `apply/20261216124839_s5_memory_latency_release_v1.sql`의 `s5_ci_dispatch_core_v1`은 session row lock 뒤 dispatch_now를 정하고 due<=now pending 공격을 해소한 뒤 parry 분기에서 pending 여부를 검사하고 authorityReceivedAt=v_now를 기록한다. 관찰된 거절은 서버의 마감 판정과 일치한다. authorityReceivedAt은 HTTP 수신/연결 풀 admission 또는 실제 lock wait 시간의 직접 측정이 아니다.
+- 해당 거절 5쌍에서 자기 공격자 완료 이후 전체 공격 완료까지 불필요하게 기다린 시간은 풀4 593ms, 풀6 858/1000/1148/1321ms. 자기 공격 완료 시점부터 due까지는 해당 쌍 모두 1016~1467ms(풀4 1139ms). warning 미관측 별도 쌍은 306ms 남았고 전역 대기 134ms였으므로 pair 방식이 전체 현상을 해결할 것이라고 단정 금지. HTTP 시작→판정 시각 비교는 동일 runner wall clock에 근거한 대략치이며 세부 서버 대기 분해 불가.
+- B8L 및 Q4G에서 disposable DB77 시작 단계 통과 확인. B8L/Q4G/Q4P/Q6G/Q6P 모두 새 CI 최종 결과 및 raw ledger 관측 후 판단한다. 60초 Q는 진단용, 20분 비교 실패/풀4 선택 HOLD 유지.
+
 ## 2026-12-16 브라우저 재검증 승인 반영 및 패링 응답 경로 진단
 
 기준 커밋 `528264c0d2d27ddc63192f1f2d7cb4a17c758557`, Actions `49820477878` (B8L 시작 전 실패).
