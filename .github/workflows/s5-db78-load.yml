@@ -23,6 +23,12 @@ jobs:
         # with [s5-roulette-light], [s5-rooms-http], [s5-room-reuse], [s5-rooms-six], [s5-first-success], [s5-room-ink], [s5-room-wait], [s5-path], [s5-rooms], [s5-pool], [s5-end-http] or [s5-deadline] in a matching isolated push.
         include: >-
           ${{ fromJSON(
+            contains(github.event.head_commit.message, '[s5-dual-smoke-only]') &&
+            '[
+              {"cell":"DS8R","db":78,"pool":"4","rooms":"8x2","dualRooms":"1","dualSeconds":"60","dualArm":"readonly_sql","dispatchCore":"1","readonlyCandidates":"1","sharedSql":"1"},
+              {"cell":"DS4R","db":78,"pool":"6","rooms":"4x4","dualRooms":"1","dualSeconds":"60","dualArm":"shared","dispatchCore":"1","readonlyCandidates":"1","sharedSql":"1"},
+              {"cell":"E4O","db":78,"mode":"F","rouletteLight":"parity","dispatchCore":"1","readonlyCandidates":"1","sharedSql":"1","sharedSqlOnly":"1"}
+            ]' ||
             contains(github.event.head_commit.message, '[s5-dual-smoke]') &&
             '[
               {"cell":"DS8","db":78,"pool":"4","rooms":"8x2","dualRooms":"1","dualSeconds":"60","dualArm":"readonly_sql","dispatchCore":"1","readonlyCandidates":"1","sharedSql":"1"},
@@ -187,6 +193,7 @@ jobs:
       S5_ROULETTE_READONLY: ${{ matrix.readonlyCandidates || '' }}
       S5_MEMORY_SCREEN: ${{ matrix.memoryScreen || '' }}
       S5_SHARED_SQL: ${{ matrix.sharedSql || '' }}
+      S5_SHARED_SQL_ONLY: ${{ matrix.sharedSqlOnly || '' }}
       S5_DUAL_ROOMS: ${{ matrix.dualRooms || '' }}
       S5_DUAL_SECONDS: ${{ matrix.dualSeconds || '' }}
       S5_DUAL_ARM: ${{ matrix.dualArm || '' }}

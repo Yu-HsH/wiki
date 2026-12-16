@@ -372,14 +372,34 @@ export async function dualRooms({fixtures,report,callRpc,admin,until,q,sqlAsync,
   async function runtimeProof(){
     const rest='supabase_rest_wiki-packet13-r2-clean158';
     const info=JSON.parse(await command('docker',['inspect','--format','{{json .}}',rest]));
-    assert.equal(info.Name,'/'+rest);assert.match(info.Config.Image,/^(public\.ecr\.aws|ghcr\.io)\/supabase\/postgrest:v16\.1$/);
+    assert.equal(info.Name,'/'+rest);
+    const stack=JSON.parse(fs.readFileSync(new URL('../test-results/s5-load-stack/proof.json',import.meta.url),'utf8'));
+    assert.equal(stack.commit,report.sourceCommit);assert.equal(stack.commit,e.GITHUB_SHA);
+    assert.equal(stack.restPool?.pool,Number(e.S5_REST_POOL));assert.equal(stack.restPool?.verified,true);
+    assert.equal(stack.restPool?.isolated,true);assert.equal(stack.restPool?.onlyPoolChanged,true);
+    const expectedImage=stack.restPool.image;
+    assert.match(expectedImage,/^(public\.ecr\.aws|ghcr\.io)\/supabase\/postgrest:v16\.1$/);
+    assert.match(info.Image,/^sha256:[0-9a-f]{64}$/);
+    // The guarded pool recreator deliberately uses the original immutable image
+    // ID in Config.Image. Resolve both that ID and the independently proved tag;
+    // accepting an arbitrary sha256-looking configuration would not be a proof.
+    const [actualImage,taggedImage]=await Promise.all([
+      command('docker',['image','inspect','--format','{{json .}}',info.Image]).then(JSON.parse),
+      command('docker',['image','inspect','--format','{{json .}}',expectedImage]).then(JSON.parse),
+    ]);
+    assert.equal(actualImage.Id,info.Image);assert.equal(taggedImage.Id,info.Image);
+    assert.ok(actualImage.RepoTags?.includes(expectedImage));assert.ok(taggedImage.RepoTags?.includes(expectedImage));
+    assert.ok([info.Image,expectedImage].includes(info.Config.Image),'container retains the proved PostgREST image');
     const prefixes=['PGRST_DB_POOL=','PGRST_DB_POOL_ACQUISITION_TIMEOUT=','PGRST_DB_POOL_MAX_IDLETIME=',
       'PGRST_DB_POOL_MAX_LIFETIME=','PGRST_DB_PREPARED_STATEMENTS=','PGRST_SERVER_TIMING_ENABLED=','PGRST_ADMIN_SERVER_PORT='];
-    out.runtime.postgrest={image:info.Config.Image,imageId:info.Image,
+    out.runtime.postgrest={image:expectedImage,configuredImage:info.Config.Image,imageId:info.Image,
+      imageIdentityVerified:true,imageProof:{stackCommit:stack.commit,tagImageId:taggedImage.Id,
+        resolvedImageId:actualImage.Id,repoTag:expectedImage,onlyPoolChanged:stack.restPool.onlyPoolChanged},
       configuredEnvironment:(info.Config.Env??[]).filter(v=>prefixes.some(k=>v.startsWith(k))),effectiveConfig:null};
     assert.ok(out.runtime.postgrest.configuredEnvironment.includes('PGRST_DB_POOL='+e.S5_REST_POOL));
-    const entry=info.Config.Entrypoint?.[0];
-    if(['postgrest','/bin/postgrest'].includes(entry)){
+    const safeEntries=['postgrest','/bin/postgrest','/usr/local/bin/postgrest'];
+    const entry=[info.Config.Entrypoint?.[0],actualImage.Config?.Entrypoint?.[0]].find(x=>safeEntries.includes(x));
+    if(entry){
       try{
         const raw=await command('docker',['exec',rest,entry,'--dump-config']);
         const keys=new Set(['db-pool','db-pool-acquisition-timeout','db-pool-max-idletime','db-pool-max-lifetime',
@@ -388,8 +408,14 @@ export async function dualRooms({fixtures,report,callRpc,admin,until,q,sqlAsync,
         out.runtime.postgrest.effectiveConfig=config;
         out.runtime.postgrest.effectiveConfigScope='Fresh --dump-config process with same container environment; does not prove any live database-role override.';
       }catch(error){out.runtime.postgrest.configReadbackError=clean(error);}
-      try{out.runtime.postgrest.version=(await command('docker',['exec',rest,entry,'--version'])).trim().slice(0,120);}catch(error){out.runtime.postgrest.versionReadbackError=clean(error);}
-    }
+      let version;
+      try{version=(await command('docker',['exec',rest,entry,'--version'])).trim();}catch(error){out.runtime.postgrest.versionReadbackError=clean(error);}
+      if(version!==undefined){
+        out.runtime.postgrest.version=version.slice(0,120);
+        assert.match(version,/^(?:PostgREST\s+)?v?16\.1(?:\.[0-9]+)?(?:\s|$)/i,'observed PostgREST binary version');
+        out.runtime.postgrest.versionVerified=true;
+      }
+    }else out.runtime.postgrest.versionReadbackError='No allowlisted PostgREST binary entry point in the verified image/container';
     out.runtime.functions=await jsonAsync(`SELECT jsonb_agg(jsonb_build_object('name',n.nspname||'.'||p.proname,
       'args',pg_get_function_identity_arguments(p.oid),'bytes',octet_length(p.prosrc),
       'sha256',encode(sha256(convert_to(pg_get_functiondef(p.oid),'UTF8')),'hex')) ORDER BY n.nspname,p.proname)

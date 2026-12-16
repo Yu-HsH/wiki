@@ -1,5 +1,6 @@
 // E4 oracle: the original SQL predicates are compared with the same SELECTs
-// compiled as PL/pgSQL. Fixture-only policy/room rows never describe a match.
+// compiled as PL/pgSQL. Fixture-only policy/room rows never describe a match
+// and never commit: every synthetic setup is rolled back before restoration.
 // No game clock, RNG, trigger, constraint, RLS or production setting is changed.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -97,14 +98,16 @@ function compareCatalog(original,candidate){
 }
 
 async function readPredicates(c,session){
-  await c.exec('BEGIN READ ONLY; SET LOCAL track_functions=\'all\';');
+  await c.exec('SET LOCAL track_functions=\'all\';');
+  const readOnly=await c.exec('SELECT current_setting(\'transaction_read_only\');');
+  assert.ok(['on','off'].includes(readOnly));
   const before=await stats(c);
   const result=JSON.parse(await c.exec(`SET LOCAL ROLE ink_product_owner;
     SELECT ${predicates(session)}; RESET ROLE;`));
   const after=await stats(c),calls=delta(before,after);
   for(const key of keys)assert.equal(typeof result[key],'boolean','Boolean predicate result '+key);
   for(const name of functions)assert.equal(calls[name],1,'One actual predicate call '+name);
-  return {result,calls,callCounters:{mode:'per-invocation-delta',before,after},readOnly:true};
+  return {result,calls,callCounters:{mode:'per-invocation-delta',before,after},readOnly:readOnly==='on'};
 }
 
 export async function sharedSqlParity({f,snapshot,Connection,switcher,jsonAsync,report,save,arms=['shared','shared_sql']}){
@@ -113,12 +116,13 @@ export async function sharedSqlParity({f,snapshot,Connection,switcher,jsonAsync,
   assert.equal(arms[1],arms[0]+'_sql');
   const folder='test-results/s5-load-roulette-parity/shared-sql';fs.mkdirSync(folder,{recursive:true});
   const data=report.sharedSqlParity={version:1,status:'running',arms,functions,cases:[],catalogs:{},directRoles:[],
-    design:'Original SQL oracle versus same SELECT in PL/pgSQL; READ ONLY calls; committed fixture-only policies/rooms restored between arms; no gameplay timing.',
+    design:'Original SQL oracle versus same SELECT in PL/pgSQL; transaction-local fixture-only policies/rooms rolled back before every snapshot restoration; no gameplay timing.',
     limitations:['Synthetic rooms test only policy predicates; they have no engine session or players and are not real games.',
+      'Existing-data cases use READ ONLY transactions. Synthetic cases need a write transaction for setup; unchanged full-row fingerprints verify the STABLE helper calls do not write. No synthetic row is committed.',
       'The same-statement test deliberately removes one synthetic phase1 policy within a rolled-back transaction.',
       'Full table fingerprints are captured by CI; this does not export every unchanged base row.']};
   const write=(name,value)=>fs.writeFileSync(path.join(folder,name),JSON.stringify(value));
-  const c=new Connection('shared-sql-parity');let entry,primaryError;
+  let c=new Connection('shared-sql-parity'),entry,primaryError;
   try{
     await switcher.select(arms[0]);await snapshot.restore();
     entry=await captureRouletteSnapshot({connection:c});write('entry.json',entry);
@@ -129,7 +133,7 @@ export async function sharedSqlParity({f,snapshot,Connection,switcher,jsonAsync,
       let before,oracle;
       for(const arm of arms){
         await switcher.select(arm);await snapshot.restore();
-        await c.exec('BEGIN;'+setup(f,test,ids)+'SET CONSTRAINTS ALL IMMEDIATE;COMMIT;');
+        await c.exec('BEGIN'+(test.input?' READ ONLY':'')+';'+setup(f,test,ids)+'SET CONSTRAINTS ALL IMMEDIATE;');
         const prepared=await captureRouletteSnapshot({connection:c,baseline:before});
         if(!before){before=prepared;write(index+'-before.json',before);}
         else unchanged(before,prepared,'Same E4 fixture '+test.name);
@@ -139,7 +143,10 @@ export async function sharedSqlParity({f,snapshot,Connection,switcher,jsonAsync,
         unchanged(before,after,'Read-only helper '+test.name+' '+arm);
         if(arm===arms[0])oracle=outcome.result;else assert.deepEqual(outcome.result,oracle,'Original SQL oracle '+test.name);
         await c.exec('ROLLBACK;');
-        row.arms.push({arm,...outcome,unchanged:true});write(index+'-'+arm+'.json',{outcome,snapshot:after});save();
+        const rolledBack=await captureRouletteSnapshot({connection:c,baseline:entry});
+        unchanged(entry,rolledBack,'E4 case restores the single-room fixture '+test.name+' '+arm);
+        row.arms.push({arm,...outcome,unchanged:true,fixtureRolledBack:true});
+        write(index+'-'+arm+'.json',{outcome,snapshot:after});write(index+'-'+arm+'-rollback.json',rolledBack);save();
       }
       row.passed=true;save();
     }
@@ -156,11 +163,11 @@ export async function sharedSqlParity({f,snapshot,Connection,switcher,jsonAsync,
     const stable=data.stableVisibility={ids,arms:[]};let stableBefore,stableOracle;
     for(const arm of arms){
       await switcher.select(arm);await snapshot.restore();
-      await c.exec('BEGIN;'+setup(f,test,ids)+'SET CONSTRAINTS ALL IMMEDIATE;COMMIT;');
+      await c.exec('BEGIN;'+setup(f,test,ids)+'SET CONSTRAINTS ALL IMMEDIATE;');
       const prepared=await captureRouletteSnapshot({connection:c,baseline:stableBefore});
       if(!stableBefore){stableBefore=prepared;write('stable-before.json',stableBefore);}
       else unchanged(stableBefore,prepared,'Same stable-visibility fixture');
-      await c.exec('BEGIN;SET LOCAL ROLE ink_product_owner;');
+      await c.exec('SET LOCAL ROLE ink_product_owner;');
       const before=JSON.parse(await c.exec(`SELECT ${predicates(q(ids.session)+'::uuid')};`));
       const during=JSON.parse(await c.exec(`WITH changed AS (
         DELETE FROM ink_product.s5_phase1_policies_v1
@@ -181,9 +188,9 @@ export async function sharedSqlParity({f,snapshot,Connection,switcher,jsonAsync,
         assert.equal(comparison.equal,true,JSON.stringify(comparison));
       }
       await c.exec('SET CONSTRAINTS ALL IMMEDIATE;ROLLBACK;');
-      const rolledBack=await captureRouletteSnapshot({connection:c,baseline:stableBefore});
-      unchanged(stableBefore,rolledBack,'Stable visibility rollback');
-      stable.arms.push({arm,outcome,comparison,rollbackUnchanged:true});
+      const rolledBack=await captureRouletteSnapshot({connection:c,baseline:entry});
+      unchanged(entry,rolledBack,'Stable visibility restores the single-room fixture');
+      stable.arms.push({arm,outcome,comparison,rollbackUnchanged:true,fixtureRolledBack:true});
       write('stable-'+arm+'.json',{outcome,snapshot:afterSnapshot,comparison});
       write('stable-rollback-'+arm+'.json',rolledBack);save();
     }
@@ -215,7 +222,9 @@ export async function sharedSqlParity({f,snapshot,Connection,switcher,jsonAsync,
     primaryError=error;data.status='failed';data.error={message:String(error?.message??error),sqlError:c.sqlError,sqlDiagnostic:c.stderr?.slice(-3000)};save();throw error;
   }finally{
     try{
-      if(!c.closed)await c.exec('ROLLBACK;');await snapshot.restore();
+      if(!c.closed)await c.exec('ROLLBACK;');
+      else c=new Connection('shared-sql-parity-cleanup');
+      await snapshot.restore();
       if(entry){const restored=await captureRouletteSnapshot({connection:c,baseline:entry});unchanged(entry,restored,'E4 final fixture restore');write('restored.json',restored);data.fixtureRestored=true;}
     }catch(error){data.status='failed';data.cleanupError=String(error?.message??error);save();if(!primaryError)throw error;}
     finally{await c.close();save();}
