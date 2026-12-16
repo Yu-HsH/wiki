@@ -1,3 +1,11 @@
+## 2026-12-16 B8L 재검사 원인 분리 및 새 경고 locator 수정
+
+기준 커밋 `4e964e2f1a00500184fedf183905f9068ebcf1fc`; gameplay source `4b6b6c84bf199b5273babd6d4c80ca6c51e4a201`, Actions `49821107275`.
+
+- B8L 실제 Chromium 8명 gameplay/lifecycle preflight 통과, 40.960초에서 QA5 `incoming-warning` 단계 실패. 동적 경고의 `isVisible()` 확인 뒤 별도 `locator.getAttribute`가 이미 제거된/disabled 경고를 30초 자동 대기했다. item 버튼 locator 오류가 새 실패 지점은 아님. STATE 461/461, 수락 이동35, 아이템17, 무효 scope/unreadable0; 실제 15분·회복·완주 결과는 미확인이다. package 78→79→80 CLI 복구/정확한 catalog/권한 PASS. 원본 ZIP SHA-256 `959522c0609cadc56e7e15ad1637a7187bf909721d285ba11a8a08a6a8db7f2e`.
+- 검사기만 수정: 실제 visible/enabled 경고를 한 DOM evaluateAll에서 즉시 childId 스냅샷, 정확한 child로 locator 고정, 기존 1200ms 클릭 timeout 유지. 실제 dispatch 관측 또는 non-click timeout은 실패 그대로; dispatch 없는 클릭 timeout일 때만 사라진 경고와 만료 경고를 별도 skip으로 원자료에 기록, 아직 활성 경고는 실패. 게임 규칙/시간/패키지/실제 UI, 15분 gate 미변경. 기존 5+17개 검사에 6개 추가, 관련 28/28 및 전체 JS1013/1013. 별도 B8L-only 재검사 준비.
+- Q4G는 60초 CI 및 다운로드 artifact 독립 audit PASS: 48 아이템(공격24/패링16/정정8), 이동112, 경고16/16, OOM/제한 이벤트0, 동일 package/원장/cleanup 유지. 자기 공격 완료→방어 STATE 시작 중앙 58.5ms, 방어 요청 제출 슬랙 중앙 1195.5ms. Q4P/Q6G/Q6P 아직 최종 미확인; 이전 20분 실패, pool4 선택, release HOLD 유지.
+
 ## 2026-12-16 추가 원장 결합 분석 — 패링 마감 판정 및 새 진단 실행
 
 기준 커밋 `4b6b6c84bf199b5273babd6d4c80ca6c51e4a201` · Actions `49821107275` (실행 중, 최종 결과 미확인).

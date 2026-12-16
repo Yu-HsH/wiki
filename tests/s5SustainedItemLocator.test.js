@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { sustainedItemUseButton } from "../scripts/verify-s5-sustained-play-check.mjs";
+import { sustainedItemUseButton, readSustainedParryWarning, sustainedParryChildLocator, sustainedParryTimeoutReason } from "../scripts/verify-s5-sustained-play-check.mjs";
 
 const labels={
   ink:"사용하기", censor:"사용하기", trap:"설치할 링크 고르기", lost_link:"사용하기",
@@ -17,4 +17,49 @@ for(const [itemId,name] of Object.entries(labels)) test(`S5 sustained item ${ite
     return element;
   }};
   assert.equal(sustainedItemUseButton(panel,itemId),element);
+});
+
+
+function warningNode(id,{disabled=false,visible=true,visibility="visible",remaining=500,expired=false}={}){
+  return {querySelector(selector){assert.equal(selector,"button.gip-parry");return {disabled};},
+    getBoundingClientRect(){return {width:visible?250:0,height:visible?60:0};},
+    ownerDocument:{defaultView:{getComputedStyle(){return {visibility};}}},
+    getAttribute(name){assert.equal(name,"data-child-id");return id;},
+    dataset:{expired:String(expired),remaining:String(remaining)}};
+}
+function warningPage(nodes){
+  return {locator(selector){
+    assert.equal(selector,".gip-attack-warning");
+    return {evaluateAll(fn){return Promise.resolve(fn(nodes));}};
+  }};
+}
+test("absent warning is an immediate empty observation, no locator auto-wait",async()=>{
+  assert.equal(await readSustainedParryWarning(warningPage([])),null);
+});
+test("one DOM snapshot chooses the first visible enabled child",async()=>{
+  const nodes=[warningNode("disabled",{disabled:true}),warningNode("zero",{visible:false}),
+    warningNode("hidden",{visibility:"hidden"}),warningNode("correct"),warningNode("later")];
+  assert.deepEqual(await readSustainedParryWarning(warningPage(nodes)),
+    {id:"correct",expired:false,remainingMs:500});
+});
+test("exact child locator cannot switch to another warning after a state update",()=>{
+  const token={};
+  assert.equal(sustainedParryChildLocator({locator(selector){
+    assert.equal(selector,'.gip-attack-warning[data-child-id="abc-123"]');return token;
+  }},"abc-123"),token);
+});
+const timeout=Object.assign(new Error("click timeout"),{name:"TimeoutError"});
+const clickFailure={error:timeout,clickTimedOut:true,dispatchObserved:false};
+test("disappeared or expired warning after pre-dispatch click timeout is separately counted",()=>{
+  assert.equal(sustainedParryTimeoutReason({...clickFailure,after:null}),"warning-disappeared-before-click");
+  assert.equal(sustainedParryTimeoutReason({...clickFailure,after:{expired:true,remainingMs:1}}),"warning-expired-before-click");
+  assert.equal(sustainedParryTimeoutReason({...clickFailure,after:{expired:false,remainingMs:0}}),"warning-expired-before-click");
+});
+test("timeout on a still-active warning is not swallowed",()=>{
+  assert.equal(sustainedParryTimeoutReason({...clickFailure,after:{expired:false,remainingMs:100}}),null);
+});
+test("dispatch observed, non-click timeout or non-timeout error stays a failure",()=>{
+  assert.equal(sustainedParryTimeoutReason({...clickFailure,dispatchObserved:true,after:null}),null);
+  assert.equal(sustainedParryTimeoutReason({...clickFailure,clickTimedOut:false,after:null}),null);
+  assert.equal(sustainedParryTimeoutReason({...clickFailure,error:new Error("failure"),after:null}),null);
 });

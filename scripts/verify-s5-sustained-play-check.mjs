@@ -30,6 +30,33 @@ export function sustainedItemUseButton(panel,itemId) {
   return panel.getByRole("button",{name:itemRaceActionLabel(itemId,"group"),exact:true});
 }
 
+// STATE can remove a 1.5s warning between two Playwright locator calls.
+// Snapshot the actual visible enabled DOM warning in a single non-waiting
+// evaluation, then pin the click to that exact child (not a new first warning).
+export async function readSustainedParryWarning(page) {
+  return page.locator(".gip-attack-warning").evaluateAll(nodes=>{
+    for(const node of nodes) {
+      const button=node.querySelector("button.gip-parry");
+      const rect=node.getBoundingClientRect();
+      const style=node.ownerDocument.defaultView.getComputedStyle(node);
+      if(!button||button.disabled||!rect.width||!rect.height||
+        style.visibility==="hidden"||style.visibility==="collapse")continue;
+      return {id:node.getAttribute("data-child-id"),expired:node.dataset.expired==="true",
+        remainingMs:Number(node.dataset.remaining)};
+    }
+    return null;
+  });
+}
+export function sustainedParryChildLocator(page,id) {
+  return page.locator(`.gip-attack-warning[data-child-id=${JSON.stringify(id)}]`);
+}
+export function sustainedParryTimeoutReason({error,clickTimedOut,dispatchObserved,after}) {
+  if(error?.name!=="TimeoutError"||!clickTimedOut||dispatchObserved)return null;
+  if(!after)return "warning-disappeared-before-click";
+  if(after.expired||Number.isFinite(after.remainingMs)&&after.remainingMs<=0)return "warning-expired-before-click";
+  return null;
+}
+
 function failureDetail(error) {
   return String(error?.message??error).replace(/https?:\/\/[^\s"'<>]+/g,"[URL]")
     .replace(/\bBearer\s+\S+/gi,"Bearer [REDACTED]")
@@ -730,26 +757,33 @@ export async function verifyS5SustainedPlay({agents,room,session,apiUrl,director
     await closeTools(page);
   }
   async function react(index) {
-    const page=agents[index].page,control=controls[index];
-    const warning=page.locator(".gip-attack-warning:has(button.gip-parry:not(:disabled))").first();
-    if(!(await warning.isVisible()))return false;
-    const id=await warning.getAttribute("data-child-id");
-    if(!id||control.seenWarnings.has(id))return false;
+    const page=agents[index].page,control=controls[index],watch=watches[index];
+    const observed=await readSustainedParryWarning(page);
+    if(!observed)return false;
+    const {id}=observed;
+    assert.ok(id,"Visible enabled parry warning has a child ID");
+    if(control.seenWarnings.has(id))return false;
     control.seenWarnings.add(id);
+    const warning=sustainedParryChildLocator(page,id);
     const button=warning.locator("button.gip-parry");
-    if(!(await button.isEnabled()))return false;
     control.itemAttempts++;
-    try {await clickCommand(index,"parry",()=>button.click({timeout:1200}));}
-    catch(error) {
-      // A natural 1.5-second warning can end between the enabled observation
-      // and the browser click, especially with eight active clients.
-      const after=await page.evaluate(childId=>{
-        const node=[...document.querySelectorAll(".gip-attack-warning")].find(element=>element.dataset.childId===childId);
-        return node?{expired:node.dataset.expired==="true",remaining:Number(node.dataset.remaining)}:null;
-      },id);
-      if(error.name==="TimeoutError"&&(!after||after.expired||after.remaining<=0)) {
-        recordSkip(control,"warning-expired-before-click","parry");return true;
-      }
+    const before=watch.sequence;
+    let clickTimedOut=false;
+    try {
+      await clickCommand(index,"parry",async()=>{
+        try{await button.click({timeout:1200});}
+        catch(error){clickTimedOut=error.name==="TimeoutError";throw error;}
+      });
+    }catch(error) {
+      // Only a click timeout before an observed dispatch may be classified as
+      // an expired/disappeared natural warning. A settled-response failure or
+      // any observed public action is not converted into a benign UI skip.
+      if(!clickTimedOut)throw error;
+      const after=await warning.evaluateAll(nodes=>nodes.length?
+        {expired:nodes[0].dataset.expired==="true",remainingMs:Number(nodes[0].dataset.remaining)}:null);
+      const reason=sustainedParryTimeoutReason({error,clickTimedOut,
+        dispatchObserved:Boolean(watch.actionAfter(before,"parry")),after});
+      if(reason){recordSkip(control,reason,"parry");return true;}
       throw error;
     }
     return true;

@@ -120,3 +120,12 @@ P4L/P6L은 각 먹물 384·패링 192·정정 192의 768개 소비, 일반 이�
 이 5쌍은 자기 공격 완료 시 due까지 1016~1467ms 남았지만 전역 장벽과 후속 STATE 처리로 창이 소진되었다. 별도 P6 missing warning 쌍은 자기 완료 시 306ms 남고 전체 장벽까지 134ms. Global 지연이 큰 후보임을 보여주나 pair가 원래 모든 거절·미관측을 구제했을 것을 증명하지 않는다. SQL의 manual dispatch 함수가 session lock 뒤 v_now를 정하고 due<=v_now를 먼저 resolve하므로 거절된 판정은 SQL 경계와 일치. HTTP 수신/풀 admission/lock wait를 별도로 측정하지 않으므로 단정하지 않는다.
 
 새 커밋 `4b6b6c84bf199b5273babd6d4c80ca6c51e4a201`, CI `49821107275`의 B8L/Q4G/Q4P/Q6G/Q6P 실행 중. 로컬 JS1007/1007, locator/parry-wave22/22, 과거 P4S/P6S 새 auditor 재감사 PASS. 제품/SQL 변경 0. startup 통과는 실제 플레이 합격 아님.
+
+
+### B8L 두 번째 실제 실패와 동적 경고 locator 수정
+
+`49821107275` B8L artifact `959522c0609cadc56e7e15ad1637a7187bf909721d285ba11a8a08a6a8db7f2e` digest/CRC 검증. 8인 active/lifecycle preflight PASS 후 40.960초에서 QA5 `incoming-warning`의 `locator.getAttribute` 30초 timeout으로 실패. 이전 item accessible label과 다른 실패 위치다. STATE 461/461 정상, 일반 이동35, 수락 item17, scope/unreadable0. CLI apply/restore 및 ACL/catalog 78→79→80 PASS. 15분/완주/장애주입 미완.
+
+검사기 `react`에서 원인인 비원자적 isVisible→getAttribute를 제거한다. DOM을 한 번 읽어 실제 visible/enabled child를 획득하고 고정된 childId에 기존 1200ms click. dispatch가 없고 click 자체 timeout이며 경고가 만료/사라졌을 때만 별도 skip count, 여전히 활성 경고·dispatch 후 timeout·기타 실패는 보존. 6개 관련 단위검사, 전체 JS1013/1013. 제품/게임 규칙/판정 기준 변경 없음. 새 B8L-only CI.
+
+Q4G 60초 결과(동일 Actions): artifact digest `fca53620b02acffbd08e097bba60a1b94c609cb13f56418cf7c68f2ad1c76129`, 독립 raw audit PASS, 48 아이템 / 112 이동 / 16 패링, 경고 미관측0/closed0, 자기 공격→방어 STATE 중앙58.5ms / p95 164ms, 방어 STATE 중앙51.5ms, 제출 잔여시간 중앙1195.5ms; DB active peak 292.922MiB. Q4G 단독 통과 = 60초 global smoke, 원래 장기 실패 수정/풀 선택 근거 아님.
