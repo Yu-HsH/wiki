@@ -422,7 +422,7 @@ export async function dualRooms({fixtures,report,callRpc,admin,until,q,sqlAsync,
       FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE p.prokind='f'
       AND n.nspname IN('public','ink_product','ink_product_engine') AND (p.proname LIKE 's5_ci_%'
       OR p.proname IN('get_group_items_product_state_v1','get_group_items_product_room_v1','act_group_items_product_v1',
-        'ink_s5_apply_v1_grant','ink_s4_dispatch_v1_grant','ink_s5_phase1_auto_candidates_v1','ink_s5_phase1_auto_execute_v1')));`);
+        'ink_s5_apply_v1_grant','ink_s4_dispatch_v1_grant','ink_s5_phase1_auto_candidates_v1','ink_s5_phase1_auto_execute_v1'));`);
     out.runtime.driverSha256=createHash('sha256').update(fs.readFileSync(new URL(import.meta.url))).digest('hex');
     out.runtime.readerHashes=Object.fromEntries(['../services/itemRaceRecovery.js','../components/group-items-jungle/authoritySession.js',
       '../components/group-items-jungle/s5UiContract.js','../components/group-items-jungle/productContract.js'].map(p=>[p,
