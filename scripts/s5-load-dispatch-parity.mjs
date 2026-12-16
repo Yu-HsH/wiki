@@ -321,7 +321,7 @@ async function checkRoles({f,snapshot,Connection,switcher,save},data){
 export async function dispatchParity(context){
   const {report,save,snapshot,switcher,arms}=context;
   assert.equal(process.env.S5_DISPATCH_CORE,'1');assert.equal(process.env.S5_ROULETTE_LIGHT,'parity');
-  assert.deepEqual(arms,['single','combined','shared']);
+  assert.deepEqual(arms,process.env.S5_ROULETTE_READONLY==='1'?['single','shared','readonly']:['single','combined','shared']);
   const folder='test-results/s5-load-dispatch-parity';fs.mkdirSync(folder,{recursive:true});
   const data=report.dispatchParity={design:{baseline:'single',arms,
     entrypoints:[manualName,automaticName],

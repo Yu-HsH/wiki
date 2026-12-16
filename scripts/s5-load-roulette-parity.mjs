@@ -11,7 +11,8 @@ const j=v=>q(JSON.stringify(v))+'::jsonb';
 export async function rouletteParity({f,snapshot,Connection,switcher,jsonAsync,report,save,callRpc,readStates,verifyInventory,actionArgs}){
   assert.equal(process.env.S5_ROULETTE_LIGHT,'parity');
   const coreMode=process.env.S5_DISPATCH_CORE==='1';
-  const arms=coreMode?['single','combined','shared']:['original','single','filter','combined'];
+  const readonlyMode=process.env.S5_ROULETTE_READONLY==='1';
+  const arms=readonlyMode?['single','shared','readonly']:coreMode?['single','combined','shared']:['original','single','filter','combined'];
   const folder='test-results/s5-load-roulette-parity';fs.mkdirSync(folder,{recursive:true});
   report.mode='DB78-roulette-semantic-parity';
   report.comparator=selfTestRouletteComparator();
@@ -189,5 +190,9 @@ export async function rouletteParity({f,snapshot,Connection,switcher,jsonAsync,r
   if(coreMode){
     const {dispatchParity}=await import('./s5-load-dispatch-parity.mjs');
     await dispatchParity({f,snapshot,Connection,switcher,jsonAsync,report,save,arms});
+  }
+  if(readonlyMode){
+    const {readonlyParity}=await import('./s5-load-readonly-parity.mjs');
+    await readonlyParity({f,snapshot,Connection,switcher,jsonAsync,report,save,arms:['shared','readonly']});
   }
 }

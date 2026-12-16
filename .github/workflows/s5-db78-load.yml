@@ -23,6 +23,26 @@ jobs:
         # with [s5-roulette-light], [s5-rooms-http], [s5-room-reuse], [s5-rooms-six], [s5-first-success], [s5-room-ink], [s5-room-wait], [s5-path], [s5-rooms], [s5-pool], [s5-end-http] or [s5-deadline] in a matching isolated push.
         include: >-
           ${{ fromJSON(
+            contains(github.event.head_commit.message, '[s5-readonly]') &&
+            '[
+              {"cell":"RDP","db":78,"mode":"F","rouletteLight":"parity","dispatchCore":"1","readonlyCandidates":"1"},
+              {"cell":"RDM","db":78,"mode":"F","rouletteLight":"memory","dispatchCore":"1","readonlyCandidates":"1"},
+              {"cell":"RC4","db":78,"pool":"4","rooms":"4x2","waitRooms":"1","rouletteRooms":"shared","dispatchCore":"1","readonlyCandidates":"1"},
+              {"cell":"RD4","db":78,"pool":"4","rooms":"4x2","waitRooms":"1","rouletteRooms":"readonly","dispatchCore":"1","readonlyCandidates":"1"},
+              {"cell":"RC6","db":78,"pool":"6","rooms":"4x2","waitRooms":"1","rouletteRooms":"shared","dispatchCore":"1","readonlyCandidates":"1"},
+              {"cell":"RD6","db":78,"pool":"6","rooms":"4x2","waitRooms":"1","rouletteRooms":"readonly","dispatchCore":"1","readonlyCandidates":"1"}
+            ]' ||
+            contains(github.event.head_commit.message, '[s5-readonly-parity]') &&
+            '[{"cell":"RDP","db":78,"mode":"F","rouletteLight":"parity","dispatchCore":"1","readonlyCandidates":"1"}]' ||
+            contains(github.event.head_commit.message, '[s5-readonly-memory]') &&
+            '[{"cell":"RDM","db":78,"mode":"F","rouletteLight":"memory","dispatchCore":"1","readonlyCandidates":"1"}]' ||
+            contains(github.event.head_commit.message, '[s5-readonly-rooms]') &&
+            '[
+              {"cell":"RC4","db":78,"pool":"4","rooms":"4x2","waitRooms":"1","rouletteRooms":"shared","dispatchCore":"1","readonlyCandidates":"1"},
+              {"cell":"RD4","db":78,"pool":"4","rooms":"4x2","waitRooms":"1","rouletteRooms":"readonly","dispatchCore":"1","readonlyCandidates":"1"},
+              {"cell":"RC6","db":78,"pool":"6","rooms":"4x2","waitRooms":"1","rouletteRooms":"shared","dispatchCore":"1","readonlyCandidates":"1"},
+              {"cell":"RD6","db":78,"pool":"6","rooms":"4x2","waitRooms":"1","rouletteRooms":"readonly","dispatchCore":"1","readonlyCandidates":"1"}
+            ]' ||
             contains(github.event.head_commit.message, '[s5-dispatch-core]') &&
             '[
               {"cell":"DCP","db":78,"mode":"F","rouletteLight":"parity","dispatchCore":"1"},
@@ -149,6 +169,7 @@ jobs:
       S5_ROULETTE_ROOMS: ${{ matrix.rouletteRooms || '' }}
       S5_ROULETTE_LIGHT: ${{ matrix.rouletteLight || '' }}
       S5_DISPATCH_CORE: ${{ matrix.dispatchCore || '' }}
+      S5_ROULETTE_READONLY: ${{ matrix.readonlyCandidates || '' }}
       S5_ROOMS_HTTP: ${{ matrix.httpOnly || '' }}
       S5_ROOM_REUSE: ${{ matrix.reuse || '' }}
       S5_FIRST_SUCCESS: ${{ matrix.firstSuccess || '' }}
