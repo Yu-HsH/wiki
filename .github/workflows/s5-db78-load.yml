@@ -23,6 +23,8 @@ jobs:
         # with [s5-roulette-light], [s5-rooms-http], [s5-room-reuse], [s5-rooms-six], [s5-first-success], [s5-room-ink], [s5-room-wait], [s5-path], [s5-rooms], [s5-pool], [s5-end-http] or [s5-deadline] in a matching isolated push.
         include: >-
           ${{ fromJSON(
+            contains(github.event.head_commit.message, '[s5-forced-frame]') &&
+            '[{"cell":"SFP","db":78,"mode":"L","forcedFrameOnly":"1"}]' ||
             contains(github.event.head_commit.message, '[s5-link-parity]') &&
             '[{"cell":"FMP2","db":78,"mode":"F","rouletteLight":"parity","dispatchCore":"1","readonlyCandidates":"1","sharedSql":"1","targetedLink":"1","targetedLinkOnly":"1"}]' ||
             contains(github.event.head_commit.message, '[s5-selection]') &&
@@ -218,6 +220,7 @@ jobs:
       S5_SHARED_SQL_ONLY: ${{ matrix.sharedSqlOnly || '' }}
       S5_TARGETED_LINK: ${{ matrix.targetedLink || '' }}
       S5_TARGETED_LINK_ONLY: ${{ matrix.targetedLinkOnly || '' }}
+      S5_FORCED_FRAME_ONLY: ${{ matrix.forcedFrameOnly || '' }}
       S5_DUAL_ROOMS: ${{ matrix.dualRooms || '' }}
       S5_DUAL_SECONDS: ${{ matrix.dualSeconds || '' }}
       S5_DUAL_ARM: ${{ matrix.dualArm || '' }}
@@ -259,7 +262,7 @@ jobs:
       - name: Install locked local dependencies
         run: |
           npm ci --no-audit --no-fund
-          if [[ "$LOAD_CELL" != F && "$LOAD_CELL" != H && "$LOAD_CELL" != M && "$LOAD_CELL" != P && -z "$S5_ROULETTE_ROOMS" && -z "$S5_DUAL_ROOMS" ]]; then npx --no-install playwright install --with-deps chromium; fi
+          if [[ "$LOAD_CELL" != F && "$LOAD_CELL" != H && "$LOAD_CELL" != M && "$LOAD_CELL" != P && -z "$S5_ROULETTE_ROOMS" && -z "$S5_DUAL_ROOMS" && -z "$S5_FORCED_FRAME_ONLY" ]]; then npx --no-install playwright install --with-deps chromium; fi
       - name: Verify UI tests and release build
         if: matrix.cell == 'L'
         run: |

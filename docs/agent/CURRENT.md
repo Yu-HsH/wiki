@@ -1,3 +1,12 @@
+## 2026-12-16 강제 이동 STATE 혼합 재현 및 일관된 프레임 후보
+
+- 이전 장시간 5개 실행(49719179251)을 모두 보존했다. A+C+D+E/연결 6/2×8만 부하 게이트를 통과했으며 DB 최고치 502.215 MiB로 512 MiB에 가까웠다. 연결 4의 2×8/4×4는 각각 418.824/398.945 MiB였으나 STATE 오류 또는 자연 손패 포화에 따른 커버리지 부족을 통과로 바꾸지 않았다.
+- HTTP 200 STATE를 생산용 파서가 거절한 기존 3건은 일반 또는 반사 lost_link와 겹쳤다. 전체 실패 본문이 없어 과거의 정확한 실패 조건은 아직 확정하지 않는다.
+- 소스에는 aligned self/wiki를 읽은 뒤 e를 새 문장으로 읽어 이전 progress와 이후 lastForcedMove를 혼합할 수 있는 구간이 있다. 기존 01-state 및 terminal reader에만 적용 가능한 03-state-forced-frame.sql은 e를 같은 SELECT에 포함하고 identity/progress/page/revision 일치를 검사한다.
+- [s5-forced-frame]은 disposable DB78에서 원래 시간과 실제 공개 공격/패링 요청으로 old/new×control/normal/reflection 6개를 검사한다. 전체 STATE, 변경 없는 파서 결과, 행·처리 기록, 잠금, 실제 writer 완료와 복구를 저장한다. 이 측정은 성능 수치로 사용하지 않는다.
+- 이어 03을 임시 설치한 상태에서 기존 일반 이동 동시성 18개와 epoch/session/binding/participant 경계 4개를 실행하고 정확히 복구한다. CI 확인 전 재현/수정 통과를 주장하지 않는다.
+- 변경은 investigate/s5-db78-load-20261211의 실험 SQL·계측기·workflow·이 문서뿐이다. main, 운영 설정, 게임 규칙은 변경하지 않았다.
+
 ## 2026-12-16 링크 조회 후보 F의 성능 정산과 판정 테스트 복구
 
 기준 커밋 `a32610d79c39f231bbc6c1a7243e873f50391bc6`.

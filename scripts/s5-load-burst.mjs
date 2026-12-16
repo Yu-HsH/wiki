@@ -30,6 +30,14 @@ if(deadlineFirst){
 }
 const manual = process.argv[4]==='--manual-check';
 const stateCheck = process.argv[4]==='--state-check';
+const forcedFrameOnly=process.env.S5_FORCED_FRAME_ONLY==='1';
+assert.ok(!process.env.S5_FORCED_FRAME_ONLY||forcedFrameOnly);
+if(forcedFrameOnly){
+  assert.ok(stateCheck);assert.equal(db,78);
+  assert.equal(process.env.S5_INTEGRATED,'1');assert.equal(process.env.LOAD_CELL,'L');
+  assert.equal(process.env.GITHUB_REPOSITORY,'Yu-HsH/wiki');
+  assert.equal(process.env.GITHUB_REF,'refs/heads/investigate/s5-db78-load-20261211');
+}
 const review = process.argv[4]==='--trap-review';
 assert.deepEqual(process.argv.slice(2), ['--local-only','--db='+db,...(manual?['--manual-check']:review?['--trap-review']:stateCheck?['--state-check']:[])]);
 if(review||stateCheck||manual)assert.equal(db,78);
@@ -89,6 +97,13 @@ if(stateCheck){
   report.mode='DB78-read-move-interleaving';
   report.design={actors:8,interleaveAfter:'product member snapshot, before heartbeat',clonesOnly:true};
   report.frames={};
+}
+if(forcedFrameOnly){
+  report.mode='DB78-forced-move-state-interleaving';
+  report.design={actors:8,forcedMove:'Actual normal lost_link and natural due-time resolution',
+    purpose:'Reproduce the private reader old-frame/new-S5-tail race and verify one-snapshot member projection.',
+    timing:'Deliberate advisory interleaving only; no performance inference.'};
+  report.forcedFrames={};
 }
 const save=()=>fs.writeFileSync(path.join(directory,'report.json'),JSON.stringify(report,null,2)+'\n');
 save();
@@ -511,7 +526,34 @@ try{
     });
     report.status='completed';
   }else if(stateCheck){
-    await stage('state-read-during-move',async()=>{
+    if(forcedFrameOnly){
+      await stage('state-read-during-forced-move',async()=>{
+        const {checkForcedFrames}=await import('./s5-load-state-forced.mjs');
+        await checkForcedFrames({f,Connection,hash,jsonAsync,sqlAsync,callRpc,stateArgs,actionArgs,
+          normalPayload,setupMove,readStates,databaseUser,report:report.forcedFrames,save});
+      });
+      await stage('state-normal-move-regression-with-forced-fix',async()=>{
+        const ref="'ink_product.read_match_state_v1_grant(uuid,uuid)'::regprocedure";
+        const definition=()=>jsonAsync('SELECT to_jsonb(pg_get_functiondef('+ref+'));');
+        const original=await definition();
+        assert.equal(hash(original),'d06bbc460ca67af5b692f33af6a2ebecbd254defa6765bad52890c8e3bff2b8c');
+        const source=fs.readFileSync('server-proposals/s5-integration-20261213/03-state-forced-frame.sql','utf8');
+        report.forcedFrameRegression={proposalSha256:hash(source),installed:false,restored:false};
+        try{
+          await sqlAsync("BEGIN; SET LOCAL lock_timeout='2s'; SET LOCAL statement_timeout='10s';\n"+source+'\nCOMMIT;');
+          report.forcedFrameRegression.installed=true;save();
+          const {checkFrames}=await import('./s5-load-state-check.mjs');
+          await checkFrames({f,Connection,hash,jsonAsync,callRpc,stateArgs,setupMove,report:report.frames,save});
+        }finally{
+          if(report.forcedFrameRegression.installed){
+            assert.equal(hash(await definition()),'f5ef9506f8e29ebcf1baede8dadd9e169807358095b50a61ddfe0000ea556011');
+            await sqlAsync("BEGIN; SET LOCAL lock_timeout='2s';\n"+original+';\nCOMMIT;');
+          }
+          assert.equal(await definition(),original);report.forcedFrameRegression.restored=true;save();
+        }
+      });
+    }
+    else await stage('state-read-during-move',async()=>{
       const {checkFrames}=await import('./s5-load-state-check.mjs');
       await checkFrames({f,Connection,hash,jsonAsync,callRpc,stateArgs,setupMove,report:report.frames,save});
     });

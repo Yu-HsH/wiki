@@ -40,7 +40,9 @@ export async function checkFrames({f,Connection,hash,jsonAsync,callRpc,stateArgs
   const beforeDef=integrated?JSON.parse(fs.readFileSync(path.join(process.env.RUNNER_TEMP,'s5-before-state.json'),'utf8')):def;
   report.originalSha=hash(beforeDef);report.functionSha=hash(def);
   assert.equal(report.originalSha,'f6fe6cc48ff09294bee9ca394dbc0f14509e6a15b914f10b66cc13501ea8d707');
-  if(integrated) assert.equal(report.functionSha,'d06bbc460ca67af5b692f33af6a2ebecbd254defa6765bad52890c8e3bff2b8c');
+  if(integrated) assert.equal(report.functionSha,process.env.S5_FORCED_FRAME_ONLY==='1'
+    ?'f5ef9506f8e29ebcf1baede8dadd9e169807358095b50a61ddfe0000ea556011'
+    :'d06bbc460ca67af5b692f33af6a2ebecbd254defa6765bad52890c8e3bff2b8c');
   report.conditions='Direct private reader clone with deliberate advisory wait immediately after initial snapshot. Authenticated public movement and document. Exact interleaving, not prevalence. Only first descriptor and version evaluated.';
   report.samples=[];
   const gate=new Connection('gate'), reader=new Connection('reader');
@@ -123,3 +125,4 @@ export async function checkFrames({f,Connection,hash,jsonAsync,callRpc,stateArgs
     assert.equal(await jsonAsync(stateSql),def);report.unchanged=true;
   }finally{await Promise.allSettled([reader.close(),gate.close()]);}
 }
+
