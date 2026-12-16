@@ -23,6 +23,16 @@ const statsSql=`SELECT coalesce(jsonb_object_agg(funcname,calls),'{}'::jsonb)
   FROM pg_catalog.pg_stat_xact_user_functions WHERE schemaname='ink_product_engine'
   AND funcname IN ('ink_s5_phase1_auto_execute_v1','ink_s5_phase1_auto_candidates_v1','s5_ci_auto_readonly_v1');`;
 
+async function counters(c){return JSON.parse(await c.exec(statsSql));}
+function counterDelta(before,after){
+  return Object.fromEntries([...new Set([...Object.keys(before),...Object.keys(after)])].sort().map(name=>{
+    const old=before[name]??0,current=after[name]??0;
+    assert.ok(Number.isSafeInteger(old)&&old>=0&&Number.isSafeInteger(current)&&current>=old,
+      'Function counters must be monotonic within one observed invocation: '+name);
+    return [name,current-old];
+  }));
+}
+
 const auth=(f,test={})=>{
   const user=f.users[test.authActor??0].id;
   return `SET LOCAL ROLE ink_product_owner;
@@ -222,6 +232,10 @@ function invocation(f,test,ids,at,name,excluded=test.excluded??[]){
 async function invoke(c,f,test,ids,at,name,excluded){
   const args=[f,test,ids,at,name];if(excluded!==undefined)args.push(excluded);
   const sql=invocation(...args);
+  // pg_stat_xact_user_functions can retain calls from earlier rolled-back
+  // transactions on this persistent backend. Compare samples around this
+  // invocation; zero means no new calls, not an empty historical counter.
+  const before=await counters(c);
   const result=JSON.parse(await c.exec(`${auth(f,test)}
     DO $readonly_observe$
     DECLARE m ink_product_engine.ink_members_v1;result jsonb;err jsonb;
@@ -234,8 +248,8 @@ async function invoke(c,f,test,ids,at,name,excluded){
       PERFORM set_config('app.s5_readonly_result',jsonb_build_object('result',result,'error',err)::text,true);
     END $readonly_observe$;
     RESET ROLE;SELECT current_setting('app.s5_readonly_result');`,120_000));
-  const calls=JSON.parse(await c.exec(statsSql));
-  return {...result,calls};
+  const after=await counters(c);
+  return {...result,calls:counterDelta(before,after),callCounters:{mode:'per-invocation-delta',before,after}};
 }
 
 function assertUnchanged(before,after,label){
@@ -318,7 +332,9 @@ async function sameStatementAndRoles({f,snapshot,Connection,switcher,data,save,f
     row.passed=true;
     data.directHelperRoles=[];
     for(const role of ['anon','authenticated','service_role']){
-      await c.exec(`BEGIN READ ONLY;SET LOCAL track_functions='all';SET LOCAL ROLE ${role};`);
+      await c.exec(`BEGIN READ ONLY;SET LOCAL track_functions='all';`);
+      const beforeCalls=await counters(c);
+      await c.exec(`SET LOCAL ROLE ${role};`);
       const denied=JSON.parse(await c.exec(`DO $role_denial$
         DECLARE result jsonb;err jsonb;
         BEGIN
@@ -328,11 +344,12 @@ async function sameStatementAndRoles({f,snapshot,Connection,switcher,data,save,f
         END $role_denial$;
         RESET ROLE;SELECT current_setting('app.s5_readonly_role_result');`));
       assert.equal(denied.error?.state,'42501',role+' must not invoke the owner-only helper');
-      const calls=JSON.parse(await c.exec(statsSql));
+      const afterCalls=await counters(c),calls=counterDelta(beforeCalls,afterCalls);
       assert.equal(calls.s5_ci_auto_readonly_v1??0,0,role+' must be denied before helper execution');
       const after=await captureRouletteSnapshot({connection:c,baseline:before,response:denied});
       assertUnchanged(before,after,'Direct helper denied '+role);await c.exec('ROLLBACK;');
-      data.directHelperRoles.push({role,...denied,calls,unchanged:true});save();
+      data.directHelperRoles.push({role,...denied,calls,
+        callCounters:{mode:'per-invocation-delta',before:beforeCalls,after:afterCalls},unchanged:true});save();
     }
     console.log('readonly-parity','same-statement-and-client-roles','passed');
   }catch(error){
@@ -352,6 +369,7 @@ export async function readonlyParity({f,snapshot,Connection,switcher,jsonAsync,r
   const data=report.readonlyParity={version:1,arms,cases:[],coverage:{},
     design:{oracle:'Unchanged ordered execute-and-rollback enumeration in A+C, same committed rows and authority time.',
       readOnly:'Dedicated READ ONLY transaction, owner invoker, helper call and fully covered item enumeration.',
+      counters:'Per-invocation before/after deltas on the persistent backend; raw samples retained because rollback does not guarantee a zero view.',
       nonVacuity:'Require positive ink/censor/shield decisions, fewer actual auto_execute calls, and zero calls in covered READ ONLY enumeration.',
       state:'83 table fingerprints, complete changed rows and the sequence before/after each RW and READ ONLY call.',
       fixtures:'Original guarded scenario setup, original supply/spend routines, valid receipts, triggers enabled, deferred constraints checked before COMMIT.',
