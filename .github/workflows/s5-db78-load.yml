@@ -23,6 +23,21 @@ jobs:
         # with [s5-roulette-light], [s5-rooms-http], [s5-room-reuse], [s5-rooms-six], [s5-first-success], [s5-room-ink], [s5-room-wait], [s5-path], [s5-rooms], [s5-pool], [s5-end-http] or [s5-deadline] in a matching isolated push.
         include: >-
           ${{ fromJSON(
+            contains(github.event.head_commit.message, '[s5-selection]') &&
+            '[
+              {"cell":"LC8","db":78,"pool":"6","rooms":"8x2","dualRooms":"1","dualSeconds":"1200","dualArm":"shared","dispatchCore":"1","readonlyCandidates":"1","sharedSql":"1"},
+              {"cell":"LE8","db":78,"pool":"4","rooms":"8x2","dualRooms":"1","dualSeconds":"1200","dualArm":"readonly_sql","dispatchCore":"1","readonlyCandidates":"1","sharedSql":"1"},
+              {"cell":"LE86","db":78,"pool":"6","rooms":"8x2","dualRooms":"1","dualSeconds":"1200","dualArm":"readonly_sql","dispatchCore":"1","readonlyCandidates":"1","sharedSql":"1"},
+              {"cell":"LC4","db":78,"pool":"6","rooms":"4x4","dualRooms":"1","dualSeconds":"1200","dualArm":"shared","dispatchCore":"1","readonlyCandidates":"1","sharedSql":"1"},
+              {"cell":"LE4","db":78,"pool":"4","rooms":"4x4","dualRooms":"1","dualSeconds":"1200","dualArm":"readonly_sql","dispatchCore":"1","readonlyCandidates":"1","sharedSql":"1"},
+              {"cell":"FMP","db":78,"mode":"F","rouletteLight":"parity","dispatchCore":"1","readonlyCandidates":"1","sharedSql":"1","targetedLink":"1","targetedLinkOnly":"1"},
+              {"cell":"FMS","db":78,"mode":"F","rouletteLight":"memory","dispatchCore":"1","readonlyCandidates":"1","sharedSql":"1","targetedLink":"1","memoryScreen":"links"}
+            ]' ||
+            contains(github.event.head_commit.message, '[s5-link-screen]') &&
+            '[
+              {"cell":"FMP","db":78,"mode":"F","rouletteLight":"parity","dispatchCore":"1","readonlyCandidates":"1","sharedSql":"1","targetedLink":"1","targetedLinkOnly":"1"},
+              {"cell":"FMS","db":78,"mode":"F","rouletteLight":"memory","dispatchCore":"1","readonlyCandidates":"1","sharedSql":"1","targetedLink":"1","memoryScreen":"links"}
+            ]' ||
             contains(github.event.head_commit.message, '[s5-dual-smoke-final]') &&
             '[
               {"cell":"DS8S","db":78,"pool":"4","rooms":"8x2","dualRooms":"1","dualSeconds":"60","dualArm":"readonly_sql","dispatchCore":"1","readonlyCandidates":"1","sharedSql":"1"},
@@ -199,6 +214,8 @@ jobs:
       S5_MEMORY_SCREEN: ${{ matrix.memoryScreen || '' }}
       S5_SHARED_SQL: ${{ matrix.sharedSql || '' }}
       S5_SHARED_SQL_ONLY: ${{ matrix.sharedSqlOnly || '' }}
+      S5_TARGETED_LINK: ${{ matrix.targetedLink || '' }}
+      S5_TARGETED_LINK_ONLY: ${{ matrix.targetedLinkOnly || '' }}
       S5_DUAL_ROOMS: ${{ matrix.dualRooms || '' }}
       S5_DUAL_SECONDS: ${{ matrix.dualSeconds || '' }}
       S5_DUAL_ARM: ${{ matrix.dualArm || '' }}

@@ -49,7 +49,9 @@ if(dualRoomsMode){
   const readonly=process.env.S5_ROULETTE_READONLY==='1',sharedSql=process.env.S5_SHARED_SQL==='1';
   assert.ok(!process.env.S5_ROULETTE_READONLY||readonly);
   assert.ok(!process.env.S5_SHARED_SQL||(sharedSql&&readonly));
-  assert.ok(['shared',...(readonly?['readonly']:[]),...(sharedSql?['shared_sql','readonly_sql']:[])].includes(process.env.S5_DUAL_ARM));
+  const targetedLink=process.env.S5_TARGETED_LINK==='1';
+  assert.ok(!process.env.S5_TARGETED_LINK||(targetedLink&&sharedSql&&readonly));
+  assert.ok(['shared',...(readonly?['readonly']:[]),...(sharedSql?['shared_sql','readonly_sql']:[]),...(targetedLink?['readonly_sql_link']:[])].includes(process.env.S5_DUAL_ARM));
   for(const name of ['S5_WAIT_ROOMS','S5_ROOMS_HTTP','S5_ROULETTE_ROOMS','S5_PAIRED_INK','S5_ROOM_REUSE',
     'S5_ROULETTE_LIGHT','S5_PATH_MEMORY','S5_DEADLINE_FIRST'])assert.ok(!process.env[name],name+' is incompatible with dual rooms');
 }else assert.ok(!process.env.S5_DUAL_ARM&&!process.env.S5_DUAL_SECONDS,'Dual arm/duration requires S5_DUAL_ROOMS=1');
