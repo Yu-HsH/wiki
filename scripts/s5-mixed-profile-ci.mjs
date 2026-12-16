@@ -122,6 +122,16 @@ if(cell){
     'Synthetic accounts, 870 links per document, actual UI after lobby setup, natural items. No synthetic exporter or overlap phase. Browser contexts share one runner.',
     'The timed observation starts once all players can act. An actual 20-minute session can expire during the last seconds of C.'];
 }
+if(releasePackageManifest){
+  report.mode='packaged-controlled-multiroom-http-realtime';
+  Object.assign(report.workload,{naturalItemsOnly:false,controlledFixture:true,
+    frontend:'Production JavaScript authority reader over actual HTTP and Realtime; no browser UI measurement'});
+  report.limitations=[
+    'Controlled fixture mode was explicitly selected. Actual authenticated HTTP and Realtime use the production authority reader; there is no browser, DOM, paint or external-Wikipedia latency claim.',
+    'Only once-assigned naturally issued synthetic grants may be used for the fixed normal ink/parry/correction scenario. The supply cadence, session deadline, RNG functions and game rules remain unchanged.',
+    'This report cannot qualify natural enhanced-roulette mixed traffic. Detailed controlled work, grant-ledger checks and terminal evidence are populated only if setup and execution complete.'
+  ];
+}
 const save = () => fs.writeFileSync(path.join(directory, "report.json"), JSON.stringify(report, null, cell?0:2) + "\n");
 const cleanError = error => String(error?.message ?? error).replace(/\beyJ[\w-]*\.[\w-]+\.[\w-]+\b/g, "[JWT]").replace(/https?:\/\/[^\s"'<>]+/g, "[URL]").replace(/\bBearer\s+\S+/gi,"Bearer [REDACTED]").slice(-2500);
 const activeConnections = new Set();
@@ -316,7 +326,7 @@ function createHttpProbe() {
   DO $guard$ BEGIN
     ASSERT current_setting('app.s5_latency_profile',true)='local-only';
     ASSERT current_database()='postgres' AND session_user=${q(databaseUser)} AND inet_server_addr() IS NULL;
-    ASSERT (SELECT count(*) FROM supabase_migrations.schema_migrations)=${dbLevel};
+    ASSERT (SELECT count(*) FROM supabase_migrations.schema_migrations)=${report.releasePackage?.migrationCount??dbLevel};
   END $guard$;
   CREATE FUNCTION public.${probeName}() RETURNS jsonb LANGUAGE sql STABLE SECURITY INVOKER SET search_path='' AS $probe$
     SELECT jsonb_build_object('pid',pg_backend_pid(),'sessionUser',session_user,'currentUser',current_user,

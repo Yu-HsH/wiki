@@ -88,6 +88,14 @@ export async function dualRooms({fixtures,report,callRpc,admin,until,q,sqlAsync,
     'Unexpected STATE reader failures retain bounded recent response evidence, not an assertion that a particular saved envelope caused the error. Capture omissions remain counted and the original failure still blocks selection.',
     smoke?'60-second smoke only: does not cross the prior 19.5-minute failure horizon or natural terminal settlement.':'The active schedule ends at the natural 20-minute server deadline; terminal reads and a fixed idle tail are retained separately.'
   ];
+  if(controlledMode){
+    report.mode='packaged-controlled-multiroom-http-realtime';
+    Object.assign(report.workload,{naturalItemsOnly:false,controlledFixture:true,
+      itemCatalog:['ink','parry','correction'],selectionScope:'fixed-normal-ink-parry-correction-only'});
+    report.limitations=report.limitations.filter(x=>!x.startsWith('Natural grants, RNG, rules')&&!x.startsWith('Different jobs have independent natural')
+      &&!x.startsWith('Ordinary movement, item and Kion offers use one bounded'));
+    report.limitations.push('Controlled fixture selected: item/tier may be assigned once to each naturally supplied unconsumed grant. This is not a natural-grant or enhanced-roulette qualification.');
+  }
   let phase='setup',stopped=false,quiescing=false,collectorsStopped=false,maintenance,observer,controlled,controlledTask;
   const actors=[],tasks=new Set(),collectorTasks=[];
   const loopLag=monitorEventLoopDelay({resolution:20});loopLag.enable();
@@ -623,8 +631,6 @@ export async function dualRooms({fixtures,report,callRpc,admin,until,q,sqlAsync,
         controlledPlanSha256:controlled.plan.sha256,itemCatalog:['ink','parry','correction'],
         itemAttemptIntervalMs:null,controlledSupplyIntervalMs:25000,
         movesPerActor:controlled.plan.movesPerActor,selectionScope:controlled.plan.scope});
-      report.limitations=report.limitations.filter(x=>!x.startsWith('Natural grants, RNG, rules')&&!x.startsWith('Different jobs have independent natural')
-        &&!x.startsWith('Ordinary movement, item and Kion offers use one bounded'));
       report.limitations.push(...controlled.evidence.limitations);
       report.limitations.push('Fixed attack/defense scripts use the production item/reaction lanes while ordinary movement uses its distinct movement lane. Additional STATE refreshes around each controlled assignment are identical planned traffic in both conditions; this is not an exact human UI schedule.');
       controlledTask=track(controlled.run().catch(error=>{fail('controlled-mix',error);return {failed:true};}));

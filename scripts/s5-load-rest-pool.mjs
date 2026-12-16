@@ -51,7 +51,13 @@ export async function configureRestPool({docker,inspect,db,pool}){
   assert.equal(process.env.GITHUB_REPOSITORY,'Yu-HsH/wiki');
   assert.equal(process.env.GITHUB_REF,'refs/heads/investigate/s5-db78-load-20261211');
   assert.equal(process.env.GITHUB_EVENT_NAME,'push');
-  assert.ok(['C','F'].includes(process.env.LOAD_CELL));
+  // The release browser cells use the exact main frontend (J). Admit that
+  // explicit package/pool pair without widening the historical C/F experiment.
+  const releaseBrowser=process.env.LOAD_CELL==='J'
+    && process.env.S5_RELEASE_PACKAGE_MANIFEST==='server-proposals/s5-memory-latency-release-20261216/manifest.json'
+    && process.env.S5_VALIDATION_DB_VARIANT==='memory-latency-release';
+  assert.ok(['C','F'].includes(process.env.LOAD_CELL)||releaseBrowser);
+  if(releaseBrowser)assert.equal(pool,6);
   assert.equal(process.env.S5_INTEGRATED,'1');
   assert.equal(process.env.LOAD_DB,'78');
   assert.equal(process.env.S5_BUFFER_TRIAL,'224');

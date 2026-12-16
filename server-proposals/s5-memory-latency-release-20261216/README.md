@@ -56,8 +56,14 @@ non-superuser `postgres`, with the verified original owner membership:
 validates all preconditions as postgres, then temporarily creates a separate
 SET-only membership granted by postgres inside the atomic statement. It switches to
 `ink_product_owner`, changes the exact definitions, resets the original role,
-and removes only that newly granted membership. It compares all memberships,
-role definitions and schema ACLs with their exact pre-operation values.
+and removes only that newly granted membership. The existing public wrapper
+requires CREATE on its schema even when the executor owns the function. The
+baseline deliberately grants its owner only public USAGE. The package therefore
+checks that the owner has no public CREATE and postgres has its grant option,
+temporarily grants only public CREATE inside the same atomic statement, and
+revokes it before commit. It compares all memberships, role definitions and
+full schema ACLs with their exact pre-operation values. No public CREATE
+capability is retained on either successful application or rollback.
 
 The same statement verifies every affected function and reviewed dependency,
 the unchanged application trigger contract, and the full existing function
@@ -81,9 +87,10 @@ node scripts/s5-release-package.mjs restore --local-only
 
 `S5_RELEASE_PACKAGE_MANIFEST` may only be
 `server-proposals/s5-memory-latency-release-20261216/manifest.json`.
-`S5_PACKAGE_NEGATIVE_PROBES=1` additionally checks an injected failure while
-running as the owner, a failure just before transaction commit, and refusal to
-repeat each already applied direction. Every failed transaction must leave
+`S5_PACKAGE_NEGATIVE_PROBES=1` additionally checks an injected failure immediately
+after the temporary public CREATE grant, a failure while running as the owner,
+a failure just before transaction commit, and refusal to repeat each already
+applied direction. Every failed transaction must leave
 the complete function catalog, roles, schema privileges and history identical.
 The actual migration bytes are not modified by these probes.
 
@@ -106,3 +113,15 @@ package or source check can turn that older run into a pass.
 This directory has not been applied to production. No operating pool setting,
 shared buffer, game timing, item selection or active match data is changed by
 the package authoring work.
+
+## First package rehearsal failure retained
+
+Actions run `49803342529`, source `c97fd401a7aa88921e6d5dc688173a6ccf733e64`,
+failed before the first migration committed. PCK reached the public wrapper
+replacement while executing as `ink_product_owner` and PostgreSQL returned
+`permission denied for schema public`. The earlier restricted-role rehearsal
+had covered the private state/trap functions; it had not packaged the terminal
+public wrapper under that role. P4S/P6S likewise stopped at package application
+and do not provide performance results. The original failure artifacts remain
+separate. The corrective package change is the scoped, fully reversed schema
+capability above; all sixteen product-function definition hashes are unchanged.

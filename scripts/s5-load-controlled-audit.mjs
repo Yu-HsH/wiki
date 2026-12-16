@@ -74,6 +74,10 @@ export function auditControlledReport(report){
     Object.keys(moveStrata).length===16&&Object.values(moveStrata).every(n=>n===expectedMoveN));
   check('no active HTTP errors',d.http.filter(x=>x.phase==='active').every(x=>x.status===200&&!x.error));
   check('no driver/collector errors',d.errors.length===0&&d.collectorErrors.length===0&&c.errors.length===0);
+  check('outer driver and cleanup passed',report.status===(smoke?'controlled_smoke_completed':'controlled_completed')&&
+    report.errors.length===0&&report.collectorErrors.length===0&&report.catalogUnchanged===true&&report.schemaUnchanged===true&&
+    report.originalNavigationUnchanged===true&&report.temporaryHttpProbe?.removed===true&&report.collectorsStopped===true&&
+    report.childProcessesRemaining===0);
   check('no full-minute work gaps',d.coverageGaps.length===0);
   check('Realtime delivered without reconnect errors',d.realtime?.actors?.length===16&&d.realtime.actors.every(x=>x.validSignals>0&&x.activeChannelErrors===0));
   check('accepted Kion delivered to all recipients',d.realtime.kionDeliveries.every(x=>x.recipients.every(r=>r.received)));

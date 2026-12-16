@@ -2999,16 +2999,24 @@
       "inherit": false
     }
   ],
+  "publicSchemaCapability": {
+    "ownerUsage": true,
+    "ownerCreate": false,
+    "postgresCreateGrant": true,
+    "temporaryPrivilege": "CREATE",
+    "revokeBeforeCommit": true,
+    "fullSchemaAclRestored": true
+  },
   "artifacts": {
     "forward": {
       "path": "apply/20261216124839_s5_memory_latency_release_v1.sql",
-      "sha256": "b782500b9574be6fce241d1df1381314663a838ddb8c1d8d75363a23d33a4509",
-      "bytes": 167318
+      "sha256": "655ef6908497d0ab5c595a3d5c7b7903ac4b91233c2c24f1c5bcfe132feea045",
+      "bytes": 168261
     },
     "reverse": {
       "path": "rollback/20261216124842_restore_s5_memory_latency_db78_v1.sql",
-      "sha256": "1aa42f291c2ef54de14f76165a06a8c94c0e863b4cd988715b27538e87697cda",
-      "bytes": 170341
+      "sha256": "7891497ba6ee2031da58f26daf0121894d1b3fe0b1663009434fc10649429ff2",
+      "bytes": 171284
     },
     "contractQuery": {
       "path": "contract-query.sql",
@@ -3023,5 +3031,5 @@
     "artifactSha256": "9b16ed66d69a78e547f69d2b269aca6998ee5bcfaba60a8a950b84f0413d2b62",
     "scope": "definition identity only; natural mixed-item gate remains held"
   },
-  "packageSha256": "5c0e1870d68d4d606a2fcd66e9b25c07fb7e0c4b151ba44d8010a03c67ff32cd"
+  "packageSha256": "f6f0eeb3f179fe3e31792782fb87a55cc0a051a658d7f72990638f4e44c3e02d"
 }

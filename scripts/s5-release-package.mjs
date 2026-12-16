@@ -99,13 +99,17 @@ function verifyState(container,state,pkg){
         'ownerLogin',(SELECT rolcanlogin FROM pg_roles WHERE rolname='ink_product_owner'),
         'ownerBypassRls',(SELECT rolbypassrls FROM pg_roles WHERE rolname='ink_product_owner'),
         'inherit',pg_has_role('postgres','ink_product_owner','USAGE'),'set',pg_has_role('postgres','ink_product_owner','SET'),
-        'createProduct',has_schema_privilege('postgres','ink_product','CREATE'),'createEngine',has_schema_privilege('postgres','ink_product_engine','CREATE')),
+        'createProduct',has_schema_privilege('postgres','ink_product','CREATE'),'createEngine',has_schema_privilege('postgres','ink_product_engine','CREATE'),
+        'ownerPublicUsage',has_schema_privilege('ink_product_owner','public','USAGE'),
+        'ownerPublicCreate',has_schema_privilege('ink_product_owner','public','CREATE'),
+        'postgresPublicCreateGrant',has_schema_privilege('postgres','public','CREATE WITH GRANT OPTION')),
       'triggers',${triggerQuery(manifest)});
     ROLLBACK;`));
   assert.equal(actual.local,true);assert.equal(actual.database,'postgres');assert.equal(actual.version,'170006');assert.equal(actual.planCacheMode,'auto');
   assert.deepEqual(actual.history,manifest.history[state].versions,'Exact cumulative migration history '+state);
   assert.deepEqual(actual.ownerMemberships,manifest.ownerMemberships,'Owner capability memberships unchanged');
-  assert.deepEqual(actual.capabilities,{postgresSuper:false,ownerSuper:false,ownerLogin:false,ownerBypassRls:false,inherit:false,set:false,createProduct:false,createEngine:false});
+  assert.deepEqual(actual.capabilities,{postgresSuper:false,ownerSuper:false,ownerLogin:false,ownerBypassRls:false,inherit:false,set:false,createProduct:false,createEngine:false,
+    ownerPublicUsage:true,ownerPublicCreate:false,postgresPublicCreateGrant:true});
   assert.deepEqual(actual.triggers,manifest.triggers,'Reviewed trigger definitions');
   assert.deepEqual(actual.helpers,state==='installed'?[...helperNames].sort():[],'Exact helper names/count');
   assert.equal(actual.functions.length,expected.size);
@@ -200,9 +204,12 @@ async function main(){
   const negative=(tag,input,expected)=>{
     const before=fingerprint(DB);
     const r=spawnSync('docker',pgArgs(DB,'postgres'),{input,encoding:'utf8',timeout:45000,maxBuffer:12e6});
-    assert.equal(r.status,3,tag+' must fail in psql');assert.match(r.stderr,expected,tag+' expected rejection');
     assert.deepEqual(fingerprint(DB),before,tag+' exact transaction rollback');
-    report.guards.push({name:tag,passed:true,catalogRolesSchemasHistoryUnchanged:true});save();
+    const matched=expected.test(r.stderr??'');
+    report.guards.push({name:tag,passed:r.status===3&&matched,exitStatus:r.status,expectedErrorMatched:matched,
+      error:(r.stderr??'').split('\n').find(line=>/ERROR:|FATAL:/.test(line))?.slice(0,300)??null,
+      catalogRolesSchemasHistoryUnchanged:true});save();
+    assert.equal(r.status,3,tag+' must fail in psql');assert.match(r.stderr,expected,tag+' expected rejection');
   };
   try{
     report.before=verifyState(DB,state,pkg);verifyWorkspaceMigrations(pkg.manifest.history[state].versions);save();
@@ -217,6 +224,9 @@ async function main(){
     }
     assert.ok(!process.env.S5_PACKAGE_NEGATIVE_PROBES||process.env.S5_PACKAGE_NEGATIVE_PROBES==='1');
     if(process.env.S5_PACKAGE_NEGATIVE_PROBES==='1'){
+      const publicAnchor='  -- S5_RELEASE_PUBLIC_CREATE_READY: local rehearsal fault-injection anchor only.';
+      assert.equal(source.split(publicAnchor).length,2);
+      negative(action+'-public-create',txn(source.replace(publicAnchor,"  RAISE EXCEPTION 'S5_PACKAGE_REHEARSAL_PUBLIC_CREATE_ABORT';\n"+publicAnchor)),/S5_PACKAGE_REHEARSAL_PUBLIC_CREATE_ABORT/);
       const anchor='  -- S5_RELEASE_OWNER_RESET: local rehearsal fault-injection anchor only.';
       assert.equal(source.split(anchor).length,2);
       negative(action+'-owner-stage',txn(source.replace(anchor,"  RAISE EXCEPTION 'S5_PACKAGE_REHEARSAL_OWNER_ABORT';\n"+anchor)),/S5_PACKAGE_REHEARSAL_OWNER_ABORT/);

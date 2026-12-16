@@ -9,6 +9,7 @@ on:
       - 'scripts/s5-release-package*'
       - 'scripts/s5-load-controlled-*.mjs'
       - 'scripts/s5-load-dual-rooms.mjs'
+      - 'scripts/s5-load-rest-pool.mjs'
       - 'scripts/s5-mixed-profile-ci.mjs'
       - 'scripts/s5-mixed-maintenance.mjs'
       - 'scripts/verify-s5-duel-v4-browser-ci.mjs'

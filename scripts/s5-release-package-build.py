@@ -361,6 +361,13 @@ BEGIN
           AND member='postgres'::regrole AND grantor='supabase_admin'::regrole
           AND admin_option AND NOT inherit_option AND NOT set_option)
   THEN RAISE EXCEPTION 'S5_RELEASE_OWNER_CAPABILITY_BASELINE_MISMATCH'; END IF;
+  -- Replacing an existing owned function also requires CREATE on its schema.
+  -- The public wrapper is owner-only, but its owner deliberately lacks this
+  -- capability at rest. Borrow only CREATE, never USAGE or client grants.
+  IF has_schema_privilege('ink_product_owner','public','CREATE')
+     OR NOT has_schema_privilege('ink_product_owner','public','USAGE')
+     OR NOT has_schema_privilege('postgres','public','CREATE WITH GRANT OPTION')
+  THEN RAISE EXCEPTION 'S5_RELEASE_PUBLIC_SCHEMA_CAPABILITY_BASELINE_MISMATCH'; END IF;
   IF {trigger_query} IS DISTINCT FROM {json_literal(baseline['triggers'])}
   THEN RAISE EXCEPTION 'S5_RELEASE_TRIGGER_DRIFT'; END IF;
   IF (SELECT count(*) FROM pg_proc p WHERE p.pronamespace='ink_product_engine'::regnamespace
@@ -384,6 +391,10 @@ BEGIN
           AND member='postgres'::regrole AND grantor='postgres'::regrole
           AND NOT admin_option AND NOT inherit_option AND set_option)
   THEN RAISE EXCEPTION 'S5_RELEASE_SET_ONLY_REQUIRED'; END IF;
+  GRANT CREATE ON SCHEMA public TO ink_product_owner;
+  IF NOT has_schema_privilege('ink_product_owner','public','CREATE')
+  THEN RAISE EXCEPTION 'S5_RELEASE_TEMPORARY_PUBLIC_CREATE_REQUIRED'; END IF;
+  -- S5_RELEASE_PUBLIC_CREATE_READY: local rehearsal fault-injection anchor only.
   PERFORM set_config('role','ink_product_owner',true);
   IF current_user<>'ink_product_owner' OR session_user<>'postgres'
   THEN RAISE EXCEPTION 'S5_RELEASE_OWNER_CONTEXT_MISMATCH'; END IF;
@@ -417,12 +428,14 @@ BEGIN
   PERFORM set_config('role',v_initial_role,true);
   IF current_user<>'postgres' OR current_setting('role') IS DISTINCT FROM v_initial_role
   THEN RAISE EXCEPTION 'S5_RELEASE_RESET_FAILED'; END IF;
+  REVOKE CREATE ON SCHEMA public FROM ink_product_owner;
   REVOKE ink_product_owner FROM postgres GRANTED BY postgres;
   IF {memberships_query} IS DISTINCT FROM v_initial_memberships
      OR {schemas_query} IS DISTINCT FROM v_initial_schemas
      OR {roles_query} IS DISTINCT FROM v_initial_roles
      OR pg_has_role('postgres','ink_product_owner','USAGE')
      OR pg_has_role('postgres','ink_product_owner','SET')
+     OR has_schema_privilege('ink_product_owner','public','CREATE')
   THEN RAISE EXCEPTION 'S5_RELEASE_CAPABILITIES_NOT_RESTORED'; END IF;
 """
     post = inspect_expected(after, 'AFTER')
@@ -484,6 +497,8 @@ payload = {
     'dependencies': [compact_record(x) for x in baseline['dependencies']],
     'triggerTables': trigger_tables, 'triggers': baseline['triggers'],
     'ownerMemberships': baseline['ownerMemberships'],
+    'publicSchemaCapability': {'ownerUsage':True,'ownerCreate':False,'postgresCreateGrant':True,
+        'temporaryPrivilege':'CREATE','revokeBeforeCommit':True,'fullSchemaAclRestored':True},
     'artifacts': {
         'forward': {'path':'apply/'+FORWARD_NAME,'sha256':sha(forward),'bytes':len(forward.encode())},
         'reverse': {'path':'rollback/'+REVERSE_NAME,'sha256':sha(reverse),'bytes':len(reverse.encode())},
