@@ -21,6 +21,20 @@ const functionContextSql=`SELECT coalesce(jsonb_agg(jsonb_build_object('ident',i
     OR position('s5_ci_auto_readonly_v1(' in coalesce(ident,''))>0
     OR position('s5_ci_roulette_apply_once_v1(' in coalesce(ident,''))>0);`;
 
+// Project signatures only; cached query text is represented only by a digest.
+// PostgreSQL truncates context identifiers, so equal hashes are a diagnostic
+// grouping of visible identifiers, not proof of identical complete SQL.
+const projectContextSql=`SELECT jsonb_build_object('projectFunctions',(SELECT coalesce(jsonb_agg(jsonb_build_object(
+  'ident',c.ident,'used',c.used_bytes,'reserved',c.total_bytes) ORDER BY c.ident),'[]'::jsonb)
+  FROM pg_backend_memory_contexts c WHERE c.name='PL/pgSQL function' AND EXISTS(
+    SELECT FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+    WHERE n.nspname IN('ink_product','ink_product_engine','ink_product_events','public')
+    AND position(n.nspname||'.'||p.proname||'(' in coalesce(c.ident,''))=1)),
+  'cachedSourceGroups',(SELECT coalesce(jsonb_agg(to_jsonb(g) ORDER BY g.used DESC),'[]'::jsonb) FROM(
+    SELECT md5(coalesce(ident,'')) AS visible_ident_md5,octet_length(coalesce(ident,'')) AS visible_ident_bytes,
+      count(*) AS count,sum(used_bytes) AS used,sum(total_bytes) AS reserved
+    FROM pg_backend_memory_contexts WHERE name='CachedPlanSource' GROUP BY 1,2)g));`;
+
 async function manualPath(c,f,frames,path,requests){
   const action=requests(f,frames,path)[path==='ink'?1:0],request=randomUUID();
   assert.equal(action.operation,{moves:'normal_link',ink:'attack'}[path]);
@@ -52,10 +66,13 @@ export async function rouletteMemory({f,snapshot,Connection,container,command,re
   const core=process.env.S5_DISPATCH_CORE==='1';
   const readonly=process.env.S5_ROULETTE_READONLY==='1';
   const screen=process.env.S5_MEMORY_SCREEN||'';
-  assert.ok(['','plans'].includes(screen));
+  assert.ok(['','plans','helpers'].includes(screen));
   const planScreen=screen==='plans';
+  const helperScreen=screen==='helpers';
   if(planScreen)assert.ok(core&&readonly);
-  const options=planScreen?['auto','force_generic_plan','force_custom_plan']:readonly?['single','shared','readonly']:core?['single','combined','shared']:['original','single','filter','combined'];
+  if(helperScreen)assert.ok(core&&readonly&&process.env.S5_SHARED_SQL==='1');
+  const options=helperScreen?['shared','readonly','shared_sql','readonly_sql','readonly_custom']:planScreen?['auto','force_generic_plan','force_custom_plan']:readonly?['single','shared','readonly']:core?['single','combined','shared']:['original','single','filter','combined'];
+  const blocks=helperScreen?options.length:3;
   const counters=await openBackendReader(container,command);
   const parents=await jsonAsync(`WITH p AS MATERIALIZED(SELECT i,md5('s5-memory/'||i)::uuid id FROM generate_series(1,300)i),
     d AS(SELECT *,ink_product_engine.ink_s5_draw_v1(${q(f.session)}::uuid,id,'roulette:outcome',10000)<5000 success,
@@ -65,18 +82,22 @@ export async function rouletteMemory({f,snapshot,Connection,container,command,re
   assert.equal(wins.length,16);assert.equal(losses.length,16);
   const chosen=[...(core?[...wins.filter(x=>x.effects===1).slice(0,6),...wins.filter(x=>x.effects===2).slice(0,6)]:wins.slice(0,12)),...losses.slice(0,4)].sort((a,b)=>a.i-b.i);
   assert.equal(chosen.length,16);
-  report.mode=planScreen?'DB78-plan-cache-screen':readonly?'DB78-readonly-candidates-retained-memory':core?'DB78-dispatch-core-retained-memory':'DB78-roulette-retained-memory';
-  report.design={players:8,arms:options,freshBackendsPerArm:3,
+  report.mode=helperScreen?'DB78-shared-sql-helper-screen':planScreen?'DB78-plan-cache-screen':readonly?'DB78-readonly-candidates-retained-memory':core?'DB78-dispatch-core-retained-memory':'DB78-roulette-retained-memory';
+  report.design={players:8,arms:options,freshBackendsPerArm:blocks,
     callsPerBackend:chosen.length+1+(core?12:0),matchedParentReceipts:true,deterministicChildIds:false,
     firstCall:'Tracked function call on each fresh socket; subsequent calls untracked. No parity instrumentation.',
     timing:'Roulette: DB clock around apply_match_command_v1 on owner socket with authenticated claims. Manual paths: DB clock around public.act_group_items_product_v1 on authenticated socket. Separate timing populations; post-COMMIT memory sampling.',
     warmup:'Public authenticated room and state, twice each on every fresh socket.',
     manualPaths:core?'After17roulette COMMITs,6normal_link then6enhanced ink public RPCs on SAME PID. Snapshot restored percall. Not all item paths.':null,
-    order:core?'Three Latin rotations of '+options.join('/')+'; every arm appears in every position once.':'Forward/reverse/forward',
+    order:core?blocks+' Latin rotations of '+options.join('/')+'; every arm appears in every position once.':'Forward/reverse/forward',
     fixture:'Full83-table snapshot restored and8HTTP states checked before each call. Not cumulative gameplay.'};
   if(planScreen)report.design.planCacheScreen={proposal:'A+C+D',settings:options,
     scope:'SET on each fresh measured local socket only, before identical public warmup. No role or HTTP pool setting changed.',
     diagnostic:'After the final measured point only: DISCARD PLANS, sample, one public normal_link after fixture restore, sample. Diagnostic action excluded from primary timing/memory endpoints.'};
+  if(helperScreen)report.design.sharedSqlScreen={shared:'A+C',readonly:'A+C+D',shared_sql:'A+C+E',readonly_sql:'A+C+D+E',readonly_custom:'A+C+D / force_custom_plan',
+    proposal:'Four scalar SQL policy predicates retain shared PL/pgSQL statement plans; predicates themselves unchanged.',
+    settings:'readonly_custom uses force_custom_plan; all other arms use auto. Checked on every fresh socket before warmup.',
+    profile:'Project PL/pgSQL function signatures and hashed visible CachedPlanSource identifiers. Never SQL text; visible identifiers may be truncated.'};
   report.limitations=['Socket timings omit REST, network and browser; not production latency.',
     'Parent RNG is matched, but child UUID-dependent random navigation remains original. All effects and destinations are retained.',
     'Context/anonymous RSS deltas measure retained allocation, not peak or leak. Observer allocation is common to all arms.',
@@ -105,20 +126,22 @@ export async function rouletteMemory({f,snapshot,Connection,container,command,re
       purpose:'All restored fixtures have natural supply due before public-state warmup. Source 20s then 25s rounds; no clock override.'};
     save();
   }
-  for(let block=0;block<3;block++){
+  for(let block=0;block<blocks;block++){
     const arms=core?[...options.slice(block),...options.slice(0,block)]:(block%2?['combined','filter','single','original']:['original','single','filter','combined']);
     for(const arm of arms){
-      const proposal=planScreen?'readonly':arm;
+      const proposal=planScreen||arm==='readonly_custom'?'readonly':arm;
+      const coreProposal=['shared','readonly','shared_sql','readonly_sql'].includes(proposal);
       await switcher.select(proposal);
       await snapshot.restore();
       const c=new Connection('roulette-memory-'+block+'-'+arm);
       try{
         let settings;
-        if(planScreen){
-          await c.exec(`SET plan_cache_mode=${q(arm)};`);
+        if(planScreen||helperScreen){
+          const planMode=planScreen?arm:arm==='readonly_custom'?'force_custom_plan':'auto';
+          await c.exec(`SET plan_cache_mode=${q(planMode)};`);
           settings=JSON.parse(await c.exec(`SELECT jsonb_build_object('plan_cache_mode',current_setting('plan_cache_mode'),
             'jit',current_setting('jit'),'work_mem',current_setting('work_mem'),'version',current_setting('server_version'));`));
-          assert.deepEqual(settings,{plan_cache_mode:arm,jit:'off',work_mem:'2184kB',version:'17.6'});
+          assert.deepEqual(settings,{plan_cache_mode:planMode,jit:'off',work_mem:'2184kB',version:'17.6'});
         }
         const actor=f.users[0].id;
         const auth=`SET LOCAL ROLE authenticated; SET LOCAL request.jwt.claims=${q(JSON.stringify({sub:actor,role:'authenticated'}))}; SET LOCAL request.jwt.claim.sub=${q(actor)};`;
@@ -127,11 +150,13 @@ export async function rouletteMemory({f,snapshot,Connection,container,command,re
           SELECT public.get_group_items_product_room_v1(${q(f.room)}::uuid,${j(f.binding)})->>'phase';
           SELECT public.get_group_items_product_state_v1(${q(f.room)}::uuid,${q(f.session)}::uuid,${j(f.binding)})->'body'->>'code'; COMMIT;`));
         if(core)await c.exec(functionContextSql);
+        if(helperScreen)await c.exec(projectContextSql);
         const warm=await sample(c,counters),baseline=await sample(c,counters,warm);
         if(core)baseline.functionContexts=JSON.parse(await c.exec(functionContextSql));
+        if(helperScreen)baseline.projectProfile=JSON.parse(await c.exec(projectContextSql));
         assert.ok(!results.sessions.some(s=>s.baseline.pid===baseline.pid));
-        const row={block,arm,...(planScreen?{proposal,settings}:{}),warmupReplies,baseline,points:[]};results.sessions.push(row);let prev=baseline;
-        if(readonly)assert.ok(baseline.functionContexts.some(x=>x.ident.includes(['shared','readonly'].includes(proposal)?'s5_ci_dispatch_core_v1(':'ink_s4_dispatch_v1_grant(')),arm+' warmup loaded its dispatcher');
+        const row={block,arm,...(planScreen||helperScreen?{proposal,settings}:{}),warmupReplies,baseline,points:[]};results.sessions.push(row);let prev=baseline;
+        if(readonly)assert.ok(baseline.functionContexts.some(x=>x.ident.includes(coreProposal?'s5_ci_dispatch_core_v1(':'ink_s4_dispatch_v1_grant(')),arm+' warmup loaded its dispatcher');
         const first=wins.filter(x=>x.effects===(block%2?1:2))[block];assert.ok(first);
         for(const [i,parent]of [first,...chosen].entries()){
           const restored=await snapshot.restore();
@@ -162,6 +187,7 @@ export async function rouletteMemory({f,snapshot,Connection,container,command,re
         row.retained=delta(prev,baseline);
         if(core){
           row.afterRoulette={...prev,functionContexts:JSON.parse(await c.exec(functionContextSql))};
+          if(helperScreen)row.afterRoulette.projectProfile=JSON.parse(await c.exec(projectContextSql));
           row.manualBlocks=[];
           for(const path of ['moves','ink']){
             const start=prev,block={path,points:[]};row.manualBlocks.push(block);
@@ -176,8 +202,9 @@ export async function rouletteMemory({f,snapshot,Connection,container,command,re
             block.delta=delta(prev,start);block.functionContexts=JSON.parse(await c.exec(functionContextSql));
           }
           row.afterManual={...prev,functionContexts:JSON.parse(await c.exec(functionContextSql))};
+          if(helperScreen)row.afterManual.projectProfile=JSON.parse(await c.exec(projectContextSql));
           row.totalRetained=delta(prev,baseline);
-          assert.ok(row.afterManual.functionContexts.some(x=>x.ident.includes(['shared','readonly'].includes(proposal)?'s5_ci_dispatch_core_v1(':'ink_s4_dispatch_v1_grant(')));
+          assert.ok(row.afterManual.functionContexts.some(x=>x.ident.includes(coreProposal?'s5_ci_dispatch_core_v1(':'ink_s4_dispatch_v1_grant(')));
           if(planScreen){
             await c.exec('DISCARD PLANS;');
             const afterDiscard=await sample(c,counters,prev);
@@ -195,6 +222,6 @@ export async function rouletteMemory({f,snapshot,Connection,container,command,re
     }
   }
   await snapshot.restore();
-  assert.equal(results.sessions.length,options.length*3);
+  assert.equal(results.sessions.length,options.length*blocks);
   save();
 }

@@ -15,8 +15,11 @@ const refs = [
 const helper = 'ink_product_engine.s5_ci_roulette_apply_once_v1(uuid,ink_product_engine.ink_members_v1,jsonb,timestamptz,uuid,text)';
 const coreHelper = 'ink_product_engine.s5_ci_dispatch_core_v1(boolean,timestamptz,uuid,uuid,jsonb,text,uuid,text,jsonb)';
 const readonlyHelper = 'ink_product_engine.s5_ci_auto_readonly_v1(ink_product_engine.ink_members_v1,uuid,integer,text[],timestamptz)';
+const sqlHelperRefs = ['ink_s5_enabled_v1','ink_s5_phase1_enabled_v1','ink_s5_phase2_enabled_v1','ink_s5_phase3_enabled_v1']
+  .map(name=>'ink_product_engine.'+name+'(uuid)');
 const catalogSql = `SELECT jsonb_object_agg(p.oid::text,jsonb_build_object('name',p.proname,
   'meta',md5((to_jsonb(p)-'prosrc')::text),'body',encode(sha256(convert_to(pg_get_functiondef(p.oid),'UTF8')),'hex'),
+  'metaWithoutLanguage',md5((to_jsonb(p)-ARRAY['prosrc','prolang'])::text),'language',(SELECT lanname FROM pg_language WHERE oid=p.prolang),
   'owner',pg_get_userbyid(p.proowner),'acl',p.proacl::text,'definer',p.prosecdef,
   'client',has_function_privilege('anon',p.oid,'execute') OR has_function_privilege('authenticated',p.oid,'execute') OR has_function_privilege('service_role',p.oid,'execute')))
   FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE p.prokind='f'
@@ -28,8 +31,10 @@ export async function rouletteSwitch({connection,Connection,report,save}) {
   const rooms=!!e.S5_ROULETTE_ROOMS;
   const core=e.S5_DISPATCH_CORE==='1';
   const readonly=e.S5_ROULETTE_READONLY==='1';
+  const sharedSql=e.S5_SHARED_SQL==='1';
   assert.ok(!e.S5_DISPATCH_CORE||core);
   assert.ok(!e.S5_ROULETTE_READONLY||(readonly&&core));
+  assert.ok(!e.S5_SHARED_SQL||(sharedSql&&readonly&&core));
   assert.deepEqual([e.GITHUB_ACTIONS,e.GITHUB_EVENT_NAME,e.GITHUB_REPOSITORY,e.GITHUB_REF,e.S5_INTEGRATED,e.LOAD_CELL,e.LOAD_DB],
     ['true','push','Yu-HsH/wiki','refs/heads/investigate/s5-db78-load-20261211','1',rooms?'C':'F','78']);
   if(rooms){
@@ -54,11 +59,12 @@ export async function rouletteSwitch({connection,Connection,report,save}) {
   assert.equal(await connection.exec(`SELECT to_regprocedure(${q(helper)}) IS NULL;`),'t');
   assert.equal(await connection.exec(`SELECT to_regprocedure(${q(coreHelper)}) IS NULL;`),'t');
   assert.equal(await connection.exec(`SELECT to_regprocedure(${q(readonlyHelper)}) IS NULL;`),'t');
+  const capturedRefs=[...refs,...(sharedSql?sqlHelperRefs:[])];
   const definitions=[];
   // One psql stream cannot execute concurrently.
-  for(let i=0;i<refs.length;i++) definitions[i]=JSON.parse(await connection.exec(`SELECT to_jsonb(pg_get_functiondef(${q(refs[i])}::regprocedure));`));
-  const scripts=['01-single-pass','02-filter',...(core?['03-shared-dispatch']:[]),...(readonly?['04-readonly-candidates']:[])].map(name=>fs.readFileSync('server-proposals/s5-roulette-light-20261215/'+name+'.sql','utf8'));
-  report.switch={originalCount:Object.keys(original).length,sourceHashes:Object.fromEntries(refs.map((r,i)=>[r,hash(definitions[i])])),
+  for(let i=0;i<capturedRefs.length;i++) definitions[i]=JSON.parse(await connection.exec(`SELECT to_jsonb(pg_get_functiondef(${q(capturedRefs[i])}::regprocedure));`));
+  const scripts=['01-single-pass','02-filter',...(core?['03-shared-dispatch']:[]),...(readonly?['04-readonly-candidates']:[]),...(sharedSql?['05-shared-sql-helpers']:[])].map(name=>fs.readFileSync('server-proposals/s5-roulette-light-20261215/'+name+'.sql','utf8'));
+  report.switch={originalCount:Object.keys(original).length,sourceHashes:Object.fromEntries(capturedRefs.map((r,i)=>[r,hash(definitions[i])])),
     scriptHashes:scripts.map(hash),arms:[],restored:false};
   const ddl=sql=>connection.exec("BEGIN; SET LOCAL lock_timeout='2s'; SET LOCAL statement_timeout='10s';\n"+sql+'\n;\nCOMMIT;');
   async function restore() {
@@ -70,21 +76,30 @@ export async function rouletteSwitch({connection,Connection,report,save}) {
     assert.deepEqual(await read(),original,'All function definitions and metadata must match the starting catalog');
   }
   async function select(arm,{deterministic=false,fault=null}={}) {
-    assert.ok(['original','single','filter','combined',...(core?['shared']:[]),...(readonly?['readonly']:[])].includes(arm));
+    assert.ok(['original','single','filter','combined',...(core?['shared']:[]),...(readonly?['readonly']:[]),...(sharedSql?['shared_sql','readonly_sql']:[])].includes(arm));
+    const usesCore=['shared','readonly','shared_sql','readonly_sql'].includes(arm);
+    const usesReadonly=['readonly','readonly_sql'].includes(arm);
+    const usesSharedSql=['shared_sql','readonly_sql'].includes(arm);
     await restore();
-    if(['single','combined','shared','readonly'].includes(arm))await ddl(scripts[0]);
+    if(['single','combined'].includes(arm)||usesCore)await ddl(scripts[0]);
     if(arm==='filter'||arm==='combined')await ddl(scripts[1]);
-    if(['shared','readonly'].includes(arm))await ddl(scripts[2]);
-    if(arm==='readonly')await ddl(scripts[3]);
+    if(usesCore)await ddl(scripts[2]);
+    if(usesReadonly)await ddl(scripts[3]);
+    if(usesSharedSql)await ddl(scripts[4]);
     const beforeProbe=await read();
     for(const [oid,b] of Object.entries(original)){
       const a=beforeProbe[oid];assert.ok(a);
-      assert.deepEqual({...a,body:b.body},b,'Function metadata is immutable');
-      if(a.body!==b.body)assert.ok(['ink_s5_apply_v1_grant','ink_s5_phase1_auto_candidates_v1',...(['shared','readonly'].includes(arm)?['ink_s4_dispatch_v1_grant','ink_s5_phase1_auto_dispatch_v1']:[])].includes(b.name));
+      const converted=usesSharedSql&&sqlHelperRefs.includes('ink_product_engine.'+b.name+'(uuid)');
+      if(converted){
+        assert.notEqual(a.language,b.language,'SQL helper language must change');
+        assert.equal(a.metaWithoutLanguage,b.metaWithoutLanguage,'Only language/body may change');
+        assert.deepEqual({...a,body:b.body,meta:b.meta,language:b.language},b,'All other helper metadata is immutable');
+      }else assert.deepEqual({...a,body:b.body},b,'Function metadata is immutable');
+      if(a.body!==b.body)assert.ok(['ink_s5_apply_v1_grant','ink_s5_phase1_auto_candidates_v1',...(usesCore?['ink_s4_dispatch_v1_grant','ink_s5_phase1_auto_dispatch_v1']:[]),...(converted?[b.name]:[])].includes(b.name));
     }
     const extras=Object.keys(beforeProbe).filter(k=>!original[k]).map(k=>beforeProbe[k]);
-    assert.equal(extras.length,Number(['single','combined','shared','readonly'].includes(arm))+Number(['shared','readonly'].includes(arm))+Number(arm==='readonly'));
-    for(const x of extras)assert.ok(['s5_ci_roulette_apply_once_v1',...(['shared','readonly'].includes(arm)?['s5_ci_dispatch_core_v1']:[]),...(arm==='readonly'?['s5_ci_auto_readonly_v1']:[])].includes(x.name) && x.owner==='ink_product_owner' && !x.definer && !x.client && x.acl==='{ink_product_owner=X/ink_product_owner}');
+    assert.equal(extras.length,Number(['single','combined'].includes(arm)||usesCore)+Number(usesCore)+Number(usesReadonly));
+    for(const x of extras)assert.ok(['s5_ci_roulette_apply_once_v1',...(usesCore?['s5_ci_dispatch_core_v1']:[]),...(usesReadonly?['s5_ci_auto_readonly_v1']:[])].includes(x.name) && x.owner==='ink_product_owner' && !x.definer && !x.client && x.acl==='{ink_product_owner=X/ink_product_owner}');
     if(deterministic){
       assert.equal(e.S5_ROULETTE_LIGHT,'parity');
       let auto=definitions[2];

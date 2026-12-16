@@ -12,7 +12,9 @@ export async function rouletteParity({f,snapshot,Connection,switcher,jsonAsync,r
   assert.equal(process.env.S5_ROULETTE_LIGHT,'parity');
   const coreMode=process.env.S5_DISPATCH_CORE==='1';
   const readonlyMode=process.env.S5_ROULETTE_READONLY==='1';
-  const arms=readonlyMode?['single','shared','readonly']:coreMode?['single','combined','shared']:['original','single','filter','combined'];
+  const sharedSql=process.env.S5_SHARED_SQL==='1';
+  if(sharedSql)assert.ok(coreMode&&readonlyMode);
+  const arms=sharedSql?['single','shared','readonly','shared_sql','readonly_sql']:readonlyMode?['single','shared','readonly']:coreMode?['single','combined','shared']:['original','single','filter','combined'];
   const folder='test-results/s5-load-roulette-parity';fs.mkdirSync(folder,{recursive:true});
   report.mode='DB78-roulette-semantic-parity';
   report.comparator=selfTestRouletteComparator();
@@ -194,5 +196,9 @@ export async function rouletteParity({f,snapshot,Connection,switcher,jsonAsync,r
   if(readonlyMode){
     const {readonlyParity}=await import('./s5-load-readonly-parity.mjs');
     await readonlyParity({f,snapshot,Connection,switcher,jsonAsync,report,save,arms:['shared','readonly']});
+  }
+  if(sharedSql){
+    const {sharedSqlParity}=await import('./s5-load-shared-sql-parity.mjs');
+    await sharedSqlParity({f,snapshot,Connection,switcher,jsonAsync,report,save,arms:['shared','shared_sql']});
   }
 }

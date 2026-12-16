@@ -23,6 +23,13 @@ jobs:
         # with [s5-roulette-light], [s5-rooms-http], [s5-room-reuse], [s5-rooms-six], [s5-first-success], [s5-room-ink], [s5-room-wait], [s5-path], [s5-rooms], [s5-pool], [s5-end-http] or [s5-deadline] in a matching isolated push.
         include: >-
           ${{ fromJSON(
+            contains(github.event.head_commit.message, '[s5-helper-screen]') &&
+            '[
+              {"cell":"E4P","db":78,"mode":"F","rouletteLight":"parity","dispatchCore":"1","readonlyCandidates":"1","sharedSql":"1"},
+              {"cell":"E4M","db":78,"mode":"F","rouletteLight":"memory","dispatchCore":"1","readonlyCandidates":"1","sharedSql":"1","memoryScreen":"helpers"}
+            ]' ||
+            contains(github.event.head_commit.message, '[s5-helper-parity]') &&
+            '[{"cell":"E4P","db":78,"mode":"F","rouletteLight":"parity","dispatchCore":"1","readonlyCandidates":"1","sharedSql":"1"}]' ||
             contains(github.event.head_commit.message, '[s5-plan-screen]') &&
             '[{"cell":"DPM","db":78,"mode":"F","rouletteLight":"memory","dispatchCore":"1","readonlyCandidates":"1","memoryScreen":"plans"}]' ||
             contains(github.event.head_commit.message, '[s5-readonly]') &&
@@ -173,6 +180,7 @@ jobs:
       S5_DISPATCH_CORE: ${{ matrix.dispatchCore || '' }}
       S5_ROULETTE_READONLY: ${{ matrix.readonlyCandidates || '' }}
       S5_MEMORY_SCREEN: ${{ matrix.memoryScreen || '' }}
+      S5_SHARED_SQL: ${{ matrix.sharedSql || '' }}
       S5_ROOMS_HTTP: ${{ matrix.httpOnly || '' }}
       S5_ROOM_REUSE: ${{ matrix.reuse || '' }}
       S5_FIRST_SUCCESS: ${{ matrix.firstSuccess || '' }}
