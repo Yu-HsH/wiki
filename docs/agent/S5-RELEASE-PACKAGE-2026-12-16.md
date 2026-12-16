@@ -138,3 +138,17 @@ Q4G 60초 결과(동일 Actions): artifact digest `fca53620b02acffbd08e097bba60a
 freeze 이전 실제 문서/route 일치·playing·visible·not readOnly·not reconnecting·유효 digest를 최대30초 이내 엄격 확인한다. 최초/최종 sample과 대기횟수/시간 보존, 못 얻으면 실패. 12초 freeze 및 복귀 후 article/path digest와 authoritative progress/move 불변·healthy 조건 유지, ready 조건 추가. 관련31/31/전체1016/1016. 별도 B8L-only CI, 제품/SQL/시간/장기 합격기준 변경 없음.
 
 Q 비교: Q4P raw artifact `43e43d8d9fbe7ecb2bc484671a25482bddca6b5985b6b80e01dab4f126f8391e`; Q6G `4be03cae929587322c80ba9e4f50ecab99aa46a3415608705bf6f8d413e9cbe0`. 60초 Q4G/Q4P 동일 strata/패키지/plan 각각 PASS. 관측된 전역 대기 중앙58.5→0ms, STATE 읽기 중앙51.5→35.5ms, 마감 slack 중앙1195.5→1367ms·최소913→1263ms, server logical min margin888.846→1208.339ms, 전체 완료 전 방어 읽기14/16; peak DB292.922→295.227MiB. Q6G 48/112/16, 중앙32ms 대기, 제출 slack1361ms·최소1307ms, DB peak335.516MiB. Q6P 결과 대기. 원래 round18 실패를 재현하지 않은 60초 진단으로서 운영 및 장시간 판정 HOLD.
+
+
+### 4개 Q 셀 최종 원자료 확인
+
+`49821107275`, Q6P digest `6ecc88d1d174e229eedcc01538f8a7a3fc6d7e0d64a7654b6eb77a66ecf450d8`. 네 Q 모두 단독 CI+독립 audit PASS, 동일 source/package/plan/실제 strata 48/112(패링16)×4, warning 누락/closed 없음, 복구/권한 exact PASS. enclosing workflow는 B8L 실패로 failure.
+
+| cell | own attack complete→defense STATE median ms | defense STATE median ms | submit slack median/min ms | authority min margin ms | active peak MiB | move doc ready median/p95 ms |
+|---|---:|---:|---:|---:|---:|---:|
+| Q4G | 58.5 | 51.5 | 1195.5 / 913 | 888.846 | 292.922 | 57.060 / 230.896 |
+| Q4P | 0 | 35.5 | 1367 / 1263 | 1208.339 | 295.227 | 42.684 / 63.401 |
+| Q6G | 32 | 25 | 1361 / 1307 | 1277.959 | 335.516 | 43.361 / 66.975 |
+| Q6P | 0 | 57 | 1344.5 / 1258 | 1227.023 | 335.695 | 61.260 / 106.297 |
+
+Pair arms 모두 14/16 대상이 전역 공격 완료 이전 방어 STATE 읽기 시작. 전역 대기 제거는 입증되었고 pool4 slack 개선; pool6은 STATE 읽기 지연 증가와 slack/movement 악화도 관찰되었다. 60초 독립 runner 1회씩이므로 causal effect size 또는 20분 안정성을 확정하지 않는다. 19번째 natural supply까지의 누적 부하를 별도 긴 pair 진단으로 검증할 필요가 있다. 원래 장시간 failure 및 pool4/운영 배포 보류 유지. `6414ae815054b536059133d5068a4e59d489c68f`의 B8L-only `49824029314` 진행 중, 새 12초 freeze 전 baseline 조건 강화 반영. 1016/1016 로컬 test, 이번 제품·SQL 변경 0.

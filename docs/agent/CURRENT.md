@@ -1,3 +1,12 @@
+## 2026-12-16 Q4/Q6 독립 반응 60초 진단 4/4 완료 — 장시간/운영 HOLD
+
+기준 커밋 `6414ae815054b536059133d5068a4e59d489c68f`; Q source `4b6b6c84bf199b5273babd6d4c80ca6c51e4a201`, Actions `49821107275`; 새 B8L Actions `49824029314` 실행중 (최종 미확인).
+
+- Q4G/Q4P/Q6G/Q6P 실제 60초 workload + raw independent audit 모두 PASS, package identity/plan/strata(각48 item·112 move·16 parry) 동일, 4개 셀 192 item/448 move/64 parry 수락, warningMissing0/closed0/실험별 cleanup/복구 exact PASS. 같은 enclosing Actions 전체는 B8L 실패 때문에 failure다. Q6P artifact SHA256 `6ecc88d1d174e229eedcc01538f8a7a3fc6d7e0d64a7654b6eb77a66ecf450d8`.
+- 풀4 global→pair: 자기 공격완료→방어 STATE 시작 중앙58.5→0ms, STATE 읽기 중앙51.5→35.5ms, slack 중앙1195.5→1367ms·최소913→1263ms, server authority 마감 최소 여유888.846→1208.339ms. 문서 준비 중앙57.060→42.684ms / p95 230.896→63.401ms, DB peak292.922→295.227MiB. 16쌍 중14쌍이 전체 공격 완료 전 실제 target STATE 시작.
+- 풀6 global→pair: 자기 공격완료→방어 STATE 중앙32→0ms, STATE 읽기 중앙25→57ms, slack 중앙1361→1344.5ms·최소1307→1258ms (악화), server authority 마감 최소 여유1277.959→1227.023ms. 문서 준비 중앙43.361→61.260ms / p95 66.975→106.297ms (악화), DB peak335.516→335.695MiB. 16쌍 중14쌍 전체 완료 전 시작. 독립 스케줄이 전역 장벽은 실제로 없앴지만 전체 지연/메모리 개선을 보장하지 않는다는 반증도 보존.
+- 각 Q source/plan/패키지 동일, 서로 독립 runner의 단일 짧은 표본임을 유지. 19번째 공급(round18) 장시간 실패는 새로 재현/해소했다고 주장하지 않는다. 다음은 20분 pair 장기 진단을 별도 승인/사전등록하고 실제 서버 수신·lock/queue 미계측을 해결하는 것. 기존 P4L/P6L failure 및 B8L 원본 실패는 그대로다. 운영·main·pool 변경 0. 새 B8는 실제 playable baseline 강화를 반영한 검사기 커밋에서 독립 실행 중.
+
 ## 2026-12-16 B8L 세 번째 실행: 실제 렌더 전 baseline 오류 및 Q smoke 3셀 확인
 
 기준 커밋 `9ca1cd239b23d6b12cb7d5ed62719d6b7374917d` · B8 Actions `49822712134` (setup preflight 실패), Q Actions `49821107275`.
