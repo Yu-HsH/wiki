@@ -35,6 +35,24 @@ assert.ok(["--include-pgss-text=true", "--include-pgss-text=false"].includes(arg
 }
 const dbLevel = cell ? Number(args[2].slice(-2)) : 77;
 const topology=process.env.S5_TOPOLOGY||'';
+const dualRoomsMode=process.env.S5_DUAL_ROOMS==='1';
+assert.ok(!process.env.S5_DUAL_ROOMS||dualRoomsMode,'S5_DUAL_ROOMS must be 1 when present');
+if(dualRoomsMode){
+  assert.deepEqual(args,['--local-only','--load=C','--db=78']);
+  assert.deepEqual([process.env.GITHUB_ACTIONS,process.env.GITHUB_EVENT_NAME,process.env.GITHUB_REPOSITORY,
+    process.env.GITHUB_REF,process.env.S5_INTEGRATED,process.env.LOAD_CELL,process.env.LOAD_DB],
+    ['true','push','Yu-HsH/wiki','refs/heads/investigate/s5-db78-load-20261211','1','C','78']);
+  assert.ok(['8x2','4x4'].includes(topology));
+  assert.ok(['4','6'].includes(process.env.S5_REST_POOL));
+  assert.ok(['60','1200'].includes(process.env.S5_DUAL_SECONDS||'1200'));
+  assert.equal(process.env.S5_DISPATCH_CORE,'1');
+  const readonly=process.env.S5_ROULETTE_READONLY==='1',sharedSql=process.env.S5_SHARED_SQL==='1';
+  assert.ok(!process.env.S5_ROULETTE_READONLY||readonly);
+  assert.ok(!process.env.S5_SHARED_SQL||(sharedSql&&readonly));
+  assert.ok(['shared',...(readonly?['readonly']:[]),...(sharedSql?['shared_sql','readonly_sql']:[])].includes(process.env.S5_DUAL_ARM));
+  for(const name of ['S5_WAIT_ROOMS','S5_ROOMS_HTTP','S5_ROULETTE_ROOMS','S5_PAIRED_INK','S5_ROOM_REUSE',
+    'S5_ROULETTE_LIGHT','S5_PATH_MEMORY','S5_DEADLINE_FIRST'])assert.ok(!process.env[name],name+' is incompatible with dual rooms');
+}else assert.ok(!process.env.S5_DUAL_ARM&&!process.env.S5_DUAL_SECONDS,'Dual arm/duration requires S5_DUAL_ROOMS=1');
 if(topology){
   assert.ok(cell==='C' && integrated && dbLevel===78 && process.env.GITHUB_EVENT_NAME==='push');
   assert.ok(['8x1','4x2','8x2','4x4'].includes(topology));
@@ -821,8 +839,34 @@ try {
   report.setupWitness=await jsonAsync(gameWitnessSql(fixtureState));
   assert.equal(report.setupWitness.freeWiki,true);assert.equal(report.setupWitness.phase,'waiting');
   assert.equal(report.setupWitness.session,null);assert.equal(report.setupWitness.candidateDocuments,0);
-  createHttpProbe();await settingsProbes(fixtureState,'before-browser');
-  if(process.env.S5_ROOMS_HTTP==='1'){
+  createHttpProbe();await settingsProbes(fixtureState,dualRoomsMode?'before-dual-install':'before-browser');
+  if(dualRoomsMode){
+    const {rouletteSwitch}=await import('./s5-load-roulette-switch.mjs');
+    const {dualRooms}=await import('./s5-load-dual-rooms.mjs');
+    const connection=new Connection('dual-rooms-switch');let switcher,primary;
+    report.dualIntegration={arm:process.env.S5_DUAL_ARM,topology,pool:Number(process.env.S5_REST_POOL),
+      seconds:Number(process.env.S5_DUAL_SECONDS||1200),fixtures:fixtures.map(f=>({group:f.group,...f.evidence})),
+      selected:false,restored:false,connectionClosed:false};
+    try{
+      await connection.exec("SET application_name='s5_dual_proposal_switch';");
+      switcher=await rouletteSwitch({connection,Connection,report,save});
+      await switcher.select(process.env.S5_DUAL_ARM);report.dualIntegration.selected=true;save();
+      await settingsProbes(fixtureState,'after-dual-install');
+      const result=await dualRooms({fixtures,report,callRpc,admin,until,q,sqlAsync,jsonAsync,save,Connection,container,command});
+      report.dualIntegration.outcome={status:result.status,failures:result.failures,selectionEligible:result.selectionEligible};
+      await settingsProbes(fixtureState,'after-observation');
+      report.status=result.status;
+      if(result.failures||(report.dualIntegration.seconds===1200&&!result.selectionEligible))process.exitCode=1;
+    }catch(error){
+      primary=error;report.dualIntegration.primaryError={message:cleanError(error),sqlDiagnostic:cleanError(connection.stderr??'')};
+      save();throw error;
+    }finally{
+      try{if(switcher){await switcher.close();report.dualIntegration.restored=report.switch.restored;save();}}
+      catch(error){report.dualIntegration.restoreError=cleanError(error);report.errors.push('Dual proposal restoration: '+cleanError(error));
+        process.exitCode=1;save();if(!primary)throw error;}
+      finally{await connection.close();report.dualIntegration.connectionClosed=connection.closed;save();}
+    }
+  }else if(process.env.S5_ROOMS_HTTP==='1'){
     const {movementOnly}=await import('./s5-load-rooms-http.mjs');
     await movementOnly({fixtures,report,callRpc,admin,until,q,sqlAsync,jsonAsync,save});
     await settingsProbes(fixtureState,'after-observation');
@@ -994,3 +1038,4 @@ try {
   console.log(JSON.stringify({status:report.status,elapsedMs:Math.round(report.elapsedMs),errors:report.errors,collectorErrors:report.collectorErrors,
     requestFailures:report.requestFailures??null,artifact:artifactDirectory+'/report.json'}));
 }
+

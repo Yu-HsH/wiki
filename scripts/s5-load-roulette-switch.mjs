@@ -29,6 +29,11 @@ export async function rouletteSwitch({connection,Connection,report,save}) {
   const initialConnection=connection;
   const e=process.env;
   const rooms=!!e.S5_ROULETTE_ROOMS;
+  const dual=e.S5_DUAL_ROOMS==='1';
+  assert.ok(!e.S5_DUAL_ROOMS||dual,'S5_DUAL_ROOMS must be 1 when present');
+  assert.ok(!(dual&&rooms),'Dual rooms and the previous roulette-room mode are separate');
+  if(!dual)assert.ok(!e.S5_DUAL_ARM&&!e.S5_DUAL_SECONDS,'Dual arm/duration requires S5_DUAL_ROOMS=1');
+  const roomMode=rooms||dual;
   const core=e.S5_DISPATCH_CORE==='1';
   const readonly=e.S5_ROULETTE_READONLY==='1';
   const sharedSql=e.S5_SHARED_SQL==='1';
@@ -36,8 +41,17 @@ export async function rouletteSwitch({connection,Connection,report,save}) {
   assert.ok(!e.S5_ROULETTE_READONLY||(readonly&&core));
   assert.ok(!e.S5_SHARED_SQL||(sharedSql&&readonly&&core));
   assert.deepEqual([e.GITHUB_ACTIONS,e.GITHUB_EVENT_NAME,e.GITHUB_REPOSITORY,e.GITHUB_REF,e.S5_INTEGRATED,e.LOAD_CELL,e.LOAD_DB],
-    ['true','push','Yu-HsH/wiki','refs/heads/investigate/s5-db78-load-20261211','1',rooms?'C':'F','78']);
-  if(rooms){
+    ['true','push','Yu-HsH/wiki','refs/heads/investigate/s5-db78-load-20261211','1',roomMode?'C':'F','78']);
+  if(dual){
+    assert.deepEqual(process.argv.slice(2),['--local-only','--load=C','--db=78']);
+    assert.equal(core,true);
+    assert.ok(['shared',...(readonly?['readonly']:[]),...(sharedSql?['shared_sql','readonly_sql']:[])].includes(e.S5_DUAL_ARM));
+    assert.ok(['8x2','4x4'].includes(e.S5_TOPOLOGY));
+    assert.ok(['4','6'].includes(e.S5_REST_POOL));
+    assert.ok(['60','1200'].includes(e.S5_DUAL_SECONDS||'1200'));
+    for(const name of ['S5_WAIT_ROOMS','S5_ROOMS_HTTP','S5_ROULETTE_ROOMS','S5_PAIRED_INK','S5_ROOM_REUSE',
+      'S5_ROULETTE_LIGHT'])assert.ok(!e[name],name+' is incompatible with dual rooms');
+  }else if(rooms){
     assert.ok((readonly?['shared','readonly']:core?['single','combined','shared']:['original','single','combined']).includes(e.S5_ROULETTE_ROOMS));
     assert.equal(e.S5_TOPOLOGY,'4x2');assert.equal(e.S5_WAIT_ROOMS,'1');
     assert.ok(['4','6'].includes(e.S5_REST_POOL));assert.ok(!e.S5_ROULETTE_LIGHT);
@@ -50,8 +64,8 @@ export async function rouletteSwitch({connection,Connection,report,save}) {
     AND (SELECT count(*) FROM supabase_migrations.schema_migrations)=78);`)),true);
   const read=async()=>JSON.parse(await connection.exec(catalogSql));
   const original=await read();
-  assert.equal(Object.keys(original).length,rooms?287:286,'DB78 with reviewed state/trap proposals and optional settings observer');
-  if(rooms){
+  assert.equal(Object.keys(original).length,roomMode?287:286,'DB78 with reviewed state/trap proposals and optional settings observer');
+  if(roomMode){
     const probes=Object.values(original).filter(x=>x.name==='s5_ci_runtime_settings_v1');
     assert.equal(probes.length,1);assert.equal(probes[0].definer,false);
     assert.equal(await connection.exec("SELECT p.prorettype='jsonb'::regtype AND p.pronargs=0 AND p.provolatile='s' AND NOT p.prosecdef FROM pg_proc p WHERE p.oid='public.s5_ci_runtime_settings_v1()'::regprocedure;"),'t');
@@ -64,7 +78,7 @@ export async function rouletteSwitch({connection,Connection,report,save}) {
   // One psql stream cannot execute concurrently.
   for(let i=0;i<capturedRefs.length;i++) definitions[i]=JSON.parse(await connection.exec(`SELECT to_jsonb(pg_get_functiondef(${q(capturedRefs[i])}::regprocedure));`));
   const scripts=['01-single-pass','02-filter',...(core?['03-shared-dispatch']:[]),...(readonly?['04-readonly-candidates']:[]),...(sharedSql?['05-shared-sql-helpers']:[])].map(name=>fs.readFileSync('server-proposals/s5-roulette-light-20261215/'+name+'.sql','utf8'));
-  report.switch={originalCount:Object.keys(original).length,sourceHashes:Object.fromEntries(capturedRefs.map((r,i)=>[r,hash(definitions[i])])),
+  report.switch={mode:dual?'dual-rooms':rooms?'roulette-rooms':'roulette',originalCount:Object.keys(original).length,sourceHashes:Object.fromEntries(capturedRefs.map((r,i)=>[r,hash(definitions[i])])),
     scriptHashes:scripts.map(hash),arms:[],restored:false};
   const ddl=sql=>connection.exec("BEGIN; SET LOCAL lock_timeout='2s'; SET LOCAL statement_timeout='10s';\n"+sql+'\n;\nCOMMIT;');
   async function restore() {
@@ -77,6 +91,7 @@ export async function rouletteSwitch({connection,Connection,report,save}) {
   }
   async function select(arm,{deterministic=false,fault=null}={}) {
     assert.ok(['original','single','filter','combined',...(core?['shared']:[]),...(readonly?['readonly']:[]),...(sharedSql?['shared_sql','readonly_sql']:[])].includes(arm));
+    if(dual){assert.equal(arm,e.S5_DUAL_ARM);assert.equal(deterministic,false);assert.equal(fault,null);}
     const usesCore=['shared','readonly','shared_sql','readonly_sql'].includes(arm);
     const usesReadonly=['readonly','readonly_sql'].includes(arm);
     const usesSharedSql=['shared_sql','readonly_sql'].includes(arm);

@@ -66,13 +66,14 @@ export async function rouletteMemory({f,snapshot,Connection,container,command,re
   const core=process.env.S5_DISPATCH_CORE==='1';
   const readonly=process.env.S5_ROULETTE_READONLY==='1';
   const screen=process.env.S5_MEMORY_SCREEN||'';
-  assert.ok(['','plans','helpers'].includes(screen));
+  assert.ok(['','plans','helpers','confirm'].includes(screen));
   const planScreen=screen==='plans';
   const helperScreen=screen==='helpers';
+  const confirmScreen=screen==='confirm';
   if(planScreen)assert.ok(core&&readonly);
-  if(helperScreen)assert.ok(core&&readonly&&process.env.S5_SHARED_SQL==='1');
-  const options=helperScreen?['shared','readonly','shared_sql','readonly_sql','readonly_custom']:planScreen?['auto','force_generic_plan','force_custom_plan']:readonly?['single','shared','readonly']:core?['single','combined','shared']:['original','single','filter','combined'];
-  const blocks=helperScreen?options.length:3;
+  if(helperScreen||confirmScreen)assert.ok(core&&readonly&&process.env.S5_SHARED_SQL==='1');
+  const options=confirmScreen?['shared','readonly','readonly_custom','readonly_sql','readonly_sql_custom']:helperScreen?['shared','readonly','shared_sql','readonly_sql','readonly_custom']:planScreen?['auto','force_generic_plan','force_custom_plan']:readonly?['single','shared','readonly']:core?['single','combined','shared']:['original','single','filter','combined'];
+  const blocks=helperScreen||confirmScreen?options.length:3;
   const counters=await openBackendReader(container,command);
   const parents=await jsonAsync(`WITH p AS MATERIALIZED(SELECT i,md5('s5-memory/'||i)::uuid id FROM generate_series(1,300)i),
     d AS(SELECT *,ink_product_engine.ink_s5_draw_v1(${q(f.session)}::uuid,id,'roulette:outcome',10000)<5000 success,
@@ -82,7 +83,7 @@ export async function rouletteMemory({f,snapshot,Connection,container,command,re
   assert.equal(wins.length,16);assert.equal(losses.length,16);
   const chosen=[...(core?[...wins.filter(x=>x.effects===1).slice(0,6),...wins.filter(x=>x.effects===2).slice(0,6)]:wins.slice(0,12)),...losses.slice(0,4)].sort((a,b)=>a.i-b.i);
   assert.equal(chosen.length,16);
-  report.mode=helperScreen?'DB78-shared-sql-helper-screen':planScreen?'DB78-plan-cache-screen':readonly?'DB78-readonly-candidates-retained-memory':core?'DB78-dispatch-core-retained-memory':'DB78-roulette-retained-memory';
+  report.mode=confirmScreen?'DB78-memory-latency-confirmation':helperScreen?'DB78-shared-sql-helper-screen':planScreen?'DB78-plan-cache-screen':readonly?'DB78-readonly-candidates-retained-memory':core?'DB78-dispatch-core-retained-memory':'DB78-roulette-retained-memory';
   report.design={players:8,arms:options,freshBackendsPerArm:blocks,
     callsPerBackend:chosen.length+1+(core?12:0),matchedParentReceipts:true,deterministicChildIds:false,
     firstCall:'Tracked function call on each fresh socket; subsequent calls untracked. No parity instrumentation.',
@@ -98,6 +99,11 @@ export async function rouletteMemory({f,snapshot,Connection,container,command,re
     proposal:'Four scalar SQL policy predicates retain shared PL/pgSQL statement plans; predicates themselves unchanged.',
     settings:'readonly_custom uses force_custom_plan; all other arms use auto. Checked on every fresh socket before warmup.',
     profile:'Project PL/pgSQL function signatures and hashed visible CachedPlanSource identifiers. Never SQL text; visible identifiers may be truncated.'};
+  if(confirmScreen)report.design.confirmation={shared:'A+C',readonly:'A+C+D',readonly_custom:'A+C+D / force_custom_plan',
+    readonly_sql:'A+C+D+E',readonly_sql_custom:'A+C+D+E / force_custom_plan',
+    purpose:'Repeat without detailed project/source profiling and test whether E recovers the custom-plan CPU cost.',
+    settings:'Arms ending _custom use force_custom_plan; other arms use auto. Checked on each fresh socket before warmup.',
+    profile:'Same standard samples and function-context check as earlier memory tests; no projectContextSql executed.'};
   report.limitations=['Socket timings omit REST, network and browser; not production latency.',
     'Parent RNG is matched, but child UUID-dependent random navigation remains original. All effects and destinations are retained.',
     'Context/anonymous RSS deltas measure retained allocation, not peak or leak. Observer allocation is common to all arms.',
@@ -129,15 +135,15 @@ export async function rouletteMemory({f,snapshot,Connection,container,command,re
   for(let block=0;block<blocks;block++){
     const arms=core?[...options.slice(block),...options.slice(0,block)]:(block%2?['combined','filter','single','original']:['original','single','filter','combined']);
     for(const arm of arms){
-      const proposal=planScreen||arm==='readonly_custom'?'readonly':arm;
+      const proposal=planScreen?'readonly':arm.endsWith('_custom')?arm.slice(0,-7):arm;
       const coreProposal=['shared','readonly','shared_sql','readonly_sql'].includes(proposal);
       await switcher.select(proposal);
       await snapshot.restore();
       const c=new Connection('roulette-memory-'+block+'-'+arm);
       try{
         let settings;
-        if(planScreen||helperScreen){
-          const planMode=planScreen?arm:arm==='readonly_custom'?'force_custom_plan':'auto';
+        if(planScreen||helperScreen||confirmScreen){
+          const planMode=planScreen?arm:arm.endsWith('_custom')?'force_custom_plan':'auto';
           await c.exec(`SET plan_cache_mode=${q(planMode)};`);
           settings=JSON.parse(await c.exec(`SELECT jsonb_build_object('plan_cache_mode',current_setting('plan_cache_mode'),
             'jit',current_setting('jit'),'work_mem',current_setting('work_mem'),'version',current_setting('server_version'));`));
@@ -155,7 +161,7 @@ export async function rouletteMemory({f,snapshot,Connection,container,command,re
         if(core)baseline.functionContexts=JSON.parse(await c.exec(functionContextSql));
         if(helperScreen)baseline.projectProfile=JSON.parse(await c.exec(projectContextSql));
         assert.ok(!results.sessions.some(s=>s.baseline.pid===baseline.pid));
-        const row={block,arm,...(planScreen||helperScreen?{proposal,settings}:{}),warmupReplies,baseline,points:[]};results.sessions.push(row);let prev=baseline;
+        const row={block,arm,...(planScreen||helperScreen||confirmScreen?{proposal,settings}:{}),warmupReplies,baseline,points:[]};results.sessions.push(row);let prev=baseline;
         if(readonly)assert.ok(baseline.functionContexts.some(x=>x.ident.includes(coreProposal?'s5_ci_dispatch_core_v1(':'ink_s4_dispatch_v1_grant(')),arm+' warmup loaded its dispatcher');
         const first=wins.filter(x=>x.effects===(block%2?1:2))[block];assert.ok(first);
         for(const [i,parent]of [first,...chosen].entries()){

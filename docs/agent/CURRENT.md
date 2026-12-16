@@ -1,3 +1,14 @@
+## 2026-12-16 다중 방 지속 부하 통합 smoke와 관측 축소 재확인
+
+기준 커밋 `bad51faa09d7f2b00712666dd17507d1e804ecf7`.
+
+- 새 지속 부하 모듈은 실제 인증 RPC와 참가자별 Realtime, production payload builder/reader를 사용한다. 16명을 2방×8명과4방×4명으로 나누며 자연 지급·추첨·20분 시계는 유지한다. 문서 fixture는 기존 검증 범위를 사용한다.
+- 이번 push [s5-dual-smoke]는 pool4의 A+C+D+E(2방×8명), pool6의 A+C(4방×4명)를 각각60초 검사한다. 짧은 smoke는 도구 통합 확인이고 장기 안전성·채택 증거가 아니다.
+- 실제 처리량과 lane-busy 등 미제출량, 자연 아이템 소비 원장, API/문서 시간, 실제 signal/Kion 수신,200ms cgroup 메모리와5초 PID/익명 RSS·호스트 부하를 기록한다. 브라우저 표시 시간은 측정하지 않는다.
+- 새로운 S5_DUAL_ROOMS/S5_DUAL_ARM 경로를 별도 검증하고 기존 WAIT/ROOMS_HTTP 플래그와 동시에 허용하지 않는다. proposal 원복·HTTP 설정 관측·전체 fixture 정리를 유지한다.
+- 같은 push의 ECM은 상세 프로젝트 함수/계획 식별자 관측을 제거한5조건×5새PID 재확인이다. A+C / A+C+D / D(custom) / D+E / D+E(custom)의 주요725동작에서 일반 이동·먹물도 함께 비교한다. E와custom의 결합이 재계획 비용까지 회복하는지는 아직 미확정이다.
+- E4P/E4M Actions49714887000은 실행 중이다. 검증 전 새후보를 PASS 또는 채택으로 표기하지 않는다. 현재 운영/main 변경 없음.
+
 ## 2026-12-16 계획 캐시 비교 완료와 조회 helper 조합 실측 시작
 
 기준 커밋 `49c3146d523f44943551355b59846b9d354d65f8`.
