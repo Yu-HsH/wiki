@@ -8,6 +8,7 @@ import os from "node:os";
 import { createHash } from "node:crypto";
 import { execFileSync, spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { itemRaceActionLabel } from "../components/wiki-race/race/itemRaceGuidance.js";
 
 export const S5_SUSTAINED_DURATION_MS = 15 * 60_000;
 const STATE = "/rest/v1/rpc/get_group_items_product_state_v1";
@@ -22,6 +23,12 @@ const digest = value => createHash("sha256").update(String(value)).digest("hex")
 const safeCode = value => typeof value === "string" && /^[A-Z0-9][A-Z0-9_]{0,79}$/.test(value) ? value : null;
 const MOVEMENT_ITEMS = new Set(["undo","lost_link","cannon"]);
 const ITEM_OPERATIONS = { ink:"attack", shield:"protect", bookmark:"bookmark_install", trap:"trap_options" };
+
+// The production group HUD uses action-specific accessible names. Never fall
+// back to a generic button or skip a missing action: that would hide UI faults.
+export function sustainedItemUseButton(panel,itemId) {
+  return panel.getByRole("button",{name:itemRaceActionLabel(itemId,"group"),exact:true});
+}
 
 function failureDetail(error) {
   return String(error?.message??error).replace(/https?:\/\/[^\s"'<>]+/g,"[URL]")
@@ -692,7 +699,7 @@ export async function verifyS5SustainedPlay({agents,room,session,apiUrl,director
       const required=Math.min(grant.effectiveTier==="enhanced"?2:1,await options.count());
       for(let i=0;i<required;i++)await options.nth(i).check({timeout:2000});
     }
-    const use=panel.getByRole("button",{name:"사용하기",exact:true});
+    const use=sustainedItemUseButton(panel,itemId);
     if(!(await use.isEnabled())){recordSkip(control,"use-disabled-by-current-contract",itemId);await closeTools(page);return;}
     control.itemAttempts++;
     const operation=ITEM_OPERATIONS[itemId]??itemId;
