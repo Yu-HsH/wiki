@@ -75,7 +75,7 @@ async function oracle(c,cases){
 
 function syntheticSpec(f,facts){
   const freshPage=()=>String(98000000000000000n+BigInt('0x'+randomUUID().replaceAll('-','').slice(0,12)));
-  const documents=Object.fromEntries(['source','empty','good','alias','title','foreign','unpublished'].map(name=>[name,{
+  const documents=Object.fromEntries(['source','empty','good','alias','title','foreign','unpublished','mismatch'].map(name=>[name,{
     id:randomUUID(),page:freshPage(),revision:'1',title:'F6 oracle '+name,publicId:randomUUID(),
   }]));
   documents.unpublished.publicId=facts.publicSnapshot; // A misleading pointer must not substitute for page/revision/title mapping.
@@ -109,13 +109,16 @@ function syntheticSetup(f,facts,s){
     INSERT INTO ink_product.wiki_course_pages(binding,page_id,snapshot_id) VALUES
       ${['source','empty','good','title'].map(name=>'('+j(r.fixed.binding)+','+q(d[name].page)+','+q(d[name].id)+')').join(',')},
       (${j(r.fixed.binding)},${q(s.aliasKey)},${q(d.alias.id)}),
-      (${j(r.fixed.binding)},${q(s.mismatchKey)},${q(d.source.id)}),
+      -- Each binding/snapshot pair is unique. This separate source still has a
+      -- real exit; only its course-map page differs from the snapshot page.
+      (${j(r.fixed.binding)},${q(s.mismatchKey)},${q(d.mismatch.id)}),
       (${j(r.foreign.binding)},${q(d.foreign.page)},${q(d.foreign.id)});
     INSERT INTO ink_product.wiki_links(snapshot_id,page_id,canonical_title,aliases) VALUES
       ${['good','alias','foreign'].map(name=>'('+q(d.source.id)+','+q(d[name].page)+','+q(d[name].title)+",'{}')").join(',')},
       (${q(d.source.id)},${q(d.title.page)},'Deliberately different canonical title','{}'),
       (${q(d.source.id)},${q(d.source.page)},${q(d.source.title)},'{}'),
       (${q(d.source.id)},${q(s.missing)},'No destination snapshot','{}'),
+      (${q(d.mismatch.id)},${q(d.good.page)},${q(d.good.title)},'{}'),
       (${q(d.unpublished.id)},${q(d.good.page)},${q(d.good.title)},'{}');
     SET CONSTRAINTS ALL IMMEDIATE;`;
 }
