@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { sustainedItemUseButton, readSustainedParryWarning, sustainedParryChildLocator, sustainedParryTimeoutReason } from "../scripts/verify-s5-sustained-play-check.mjs";
+import { sustainedItemUseButton, readSustainedParryWarning, sustainedParryChildLocator, sustainedParryTimeoutReason, sustainedPlayableDocumentReady } from "../scripts/verify-s5-sustained-play-check.mjs";
 
 const labels={
   ink:"사용하기", censor:"사용하기", trap:"설치할 링크 고르기", lost_link:"사용하기",
@@ -62,4 +62,23 @@ test("dispatch observed, non-click timeout or non-timeout error stays a failure"
   assert.equal(sustainedParryTimeoutReason({...clickFailure,dispatchObserved:true,after:null}),null);
   assert.equal(sustainedParryTimeoutReason({...clickFailure,clickTimedOut:false,after:null}),null);
   assert.equal(sustainedParryTimeoutReason({...clickFailure,error:new Error("failure"),after:null}),null);
+});
+
+
+const readyDocument={articlePresent:true,phase:"playing",readOnly:false,reconnecting:false,
+  visibility:"visible",hidden:false,pathLength:1,title:"실제 시작 문서",pathHead:"실제 시작 문서",
+  articleDigest:"body",pathDigest:"path"};
+test("playable actual render is eligible as freeze baseline",()=>{
+  assert.equal(sustainedPlayableDocumentReady(readyDocument),true);
+});
+test("original failed sample placeholder/read-only cannot become the freeze baseline",()=>{
+  const oldSample={...readyDocument,title:"현재 문서",readOnly:true};
+  assert.equal(sustainedPlayableDocumentReady(oldSample),false);
+  assert.equal(sustainedPlayableDocumentReady({...oldSample,readOnly:false}),false);
+});
+test("missing, loading, reconnecting, hidden or route-mismatched article is rejected",()=>{
+  for(const patch of [{articlePresent:false},{phase:"waiting"},{reconnecting:true},{readOnly:true},
+    {hidden:true},{visibility:"hidden"},{pathLength:0},{pathHead:"다른 문서"},{articleDigest:null},{pathDigest:null}])
+    assert.equal(sustainedPlayableDocumentReady({...readyDocument,...patch}),false,JSON.stringify(patch));
+  assert.equal(sustainedPlayableDocumentReady(null),false);
 });

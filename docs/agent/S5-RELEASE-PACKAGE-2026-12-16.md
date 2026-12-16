@@ -129,3 +129,12 @@ P4L/P6L은 각 먹물 384·패링 192·정정 192의 768개 소비, 일반 이�
 검사기 `react`에서 원인인 비원자적 isVisible→getAttribute를 제거한다. DOM을 한 번 읽어 실제 visible/enabled child를 획득하고 고정된 childId에 기존 1200ms click. dispatch가 없고 click 자체 timeout이며 경고가 만료/사라졌을 때만 별도 skip count, 여전히 활성 경고·dispatch 후 timeout·기타 실패는 보존. 6개 관련 단위검사, 전체 JS1013/1013. 제품/게임 규칙/판정 기준 변경 없음. 새 B8L-only CI.
 
 Q4G 60초 결과(동일 Actions): artifact digest `fca53620b02acffbd08e097bba60a1b94c609cb13f56418cf7c68f2ad1c76129`, 독립 raw audit PASS, 48 아이템 / 112 이동 / 16 패링, 경고 미관측0/closed0, 자기 공격→방어 STATE 중앙58.5ms / p95 164ms, 방어 STATE 중앙51.5ms, 제출 잔여시간 중앙1195.5ms; DB active peak 292.922MiB. Q4G 단독 통과 = 60초 global smoke, 원래 장기 실패 수정/풀 선택 근거 아님.
+
+
+### 49822712134: 미완료 baseline과 새 preflight 강화
+
+`9ca1cd2`의 B8L이 8인 playing/native capability까지 통과한 후 12초 실제 freeze preflight 보존 assertion에서 실패했으며 실제 15분 workload clock 이전이다. 원본 before title=현재 문서/readOnly=true/pathHead=실제 시작 문서, after title=pathHead/readOnly=false. route digest와 길이1, STATE progressVersion0/moveCount0, native sameDocument/전체 frame navigation0 모두 일치한다. 아직 로딩 중인 placeholder가 before baseline이었다. 이는 관찰된 차이를 설명하지만 실제 제품 recovery 전체 합격을 증명하지 않는다. 원본 artifact digest `c9c5cc1fedd38e7f001fc348e6464fb2f941d2cf98284e8eda9a75f7b3a08617`, 복구 exact PASS. 경고 locator 수정 경로는 실행되지 않았다.
+
+freeze 이전 실제 문서/route 일치·playing·visible·not readOnly·not reconnecting·유효 digest를 최대30초 이내 엄격 확인한다. 최초/최종 sample과 대기횟수/시간 보존, 못 얻으면 실패. 12초 freeze 및 복귀 후 article/path digest와 authoritative progress/move 불변·healthy 조건 유지, ready 조건 추가. 관련31/31/전체1016/1016. 별도 B8L-only CI, 제품/SQL/시간/장기 합격기준 변경 없음.
+
+Q 비교: Q4P raw artifact `43e43d8d9fbe7ecb2bc484671a25482bddca6b5985b6b80e01dab4f126f8391e`; Q6G `4be03cae929587322c80ba9e4f50ecab99aa46a3415608705bf6f8d413e9cbe0`. 60초 Q4G/Q4P 동일 strata/패키지/plan 각각 PASS. 관측된 전역 대기 중앙58.5→0ms, STATE 읽기 중앙51.5→35.5ms, 마감 slack 중앙1195.5→1367ms·최소913→1263ms, server logical min margin888.846→1208.339ms, 전체 완료 전 방어 읽기14/16; peak DB292.922→295.227MiB. Q6G 48/112/16, 중앙32ms 대기, 제출 slack1361ms·최소1307ms, DB peak335.516MiB. Q6P 결과 대기. 원래 round18 실패를 재현하지 않은 60초 진단으로서 운영 및 장시간 판정 HOLD.

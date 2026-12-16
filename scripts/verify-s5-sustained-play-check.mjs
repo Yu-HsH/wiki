@@ -475,12 +475,22 @@ async function installDocumentObserver(page) {
   },TRACKER);
 }
 
-async function documentSample(page) {
-  const sample=await page.evaluate(key=>window[key]?.read()??null,TRACKER);
+function formatDocumentSample(sample) {
   assert.ok(sample?.articlePresent,"Sustained article is present");
   const {text,links,route,...rest}=sample;
   return {...rest,articleDigest:digest(JSON.stringify([sample.title,text,links])),
     pathDigest:digest(JSON.stringify(route)),pathLength:route.length,pathHead:route.at(-1)??null};
+}
+async function documentSample(page) {
+  return formatDocumentSample(await page.evaluate(key=>window[key]?.read()??null,TRACKER));
+}
+// A healthy STATE response can precede the real article render. A visible
+// read-only placeholder is not an eligible baseline for a retention test.
+export function sustainedPlayableDocumentReady(sample) {
+  return Boolean(sample?.articlePresent&&sample.phase==="playing"&&
+    sample.readOnly===false&&sample.reconnecting===false&&sample.visibility==="visible"&&
+    sample.hidden===false&&sample.pathLength>0&&sample.title&&sample.title===sample.pathHead&&
+    sample.articleDigest&&sample.pathDigest);
 }
 
 /** Run on the real game document before the independent 15-minute clock starts. */
@@ -515,10 +525,22 @@ export async function verifyS5GameLifecyclePreflight({agent,room,session,apiUrl}
     assert.ok(sustainedTransport.snapshot().accepted>0&&sustainedTransport.snapshot().serverMessages>0,
       "Actual game realtime delivered server frames before the lifecycle preflight");
     evidence.transportBefore=sustainedTransport.snapshot();
-    evidence.before=await documentSample(page);
+    const renderReady=evidence.renderReadiness={startedAtMs:Date.now(),samples:0,first:null,last:null};
+    const renderDeadline=Date.now()+30_000;
+    while(Date.now()<renderDeadline) {
+      const observed=await page.evaluate(key=>window[key]?.read()??null,TRACKER);
+      const sample=observed?.articlePresent?formatDocumentSample(observed):null;
+      if(renderReady.samples===0)renderReady.first=sample;
+      renderReady.samples++;renderReady.last=sample;
+      if(sustainedPlayableDocumentReady(sample)){evidence.before=sample;break;}
+      await delay(100);
+    }
+    renderReady.waitedMs=Date.now()-renderReady.startedAtMs;
+    assert.ok(sustainedPlayableDocumentReady(evidence.before),"Real playable article, matching route and healthy visible document must render before native freeze");
     evidence.nativeProbe=await lifecycle.cycle({holdMs:12_000});
     evidence.stateAfter=await freshState();
     evidence.after=await documentSample(page);
+    assert.ok(sustainedPlayableDocumentReady(evidence.after),"Game preflight recovers to a real playable article");
     assert.equal(evidence.before.articleDigest,evidence.after.articleDigest,"Game preflight preserves the current article");
     assert.equal(evidence.before.pathDigest,evidence.after.pathDigest,"Game preflight preserves the existing route");
     assert.equal(evidence.after.readOnly,false);assert.equal(evidence.after.reconnecting,false);

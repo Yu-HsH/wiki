@@ -1,3 +1,11 @@
+## 2026-12-16 B8L 세 번째 실행: 실제 렌더 전 baseline 오류 및 Q smoke 3셀 확인
+
+기준 커밋 `9ca1cd239b23d6b12cb7d5ed62719d6b7374917d` · B8 Actions `49822712134` (setup preflight 실패), Q Actions `49821107275`.
+
+- B8L은 8명 실제 playing/Kion/native capability 확인 후 15분 clock 전에 `GAME_LIFECYCLE_PREFLIGHT_FAILED`로 중단. 원본 증거 `sustained-runner-failure.json`: before articlePresent=true나 title=현재 문서, readOnly=true, pathHead=실제 시작 문서; after title=동일 실제 시작 문서, readOnly=false; pathDigest·pathLength1·서버 progressVersion0/moveCount0·native sameDocument 및 frame navigation0 일치. before가 실제 플레이 가능한 문서가 아닌 초기 placeholder였다. 실제 경고 locator 수정은 이번 execution에서 도달하지 않았다. 제품 복구 오류인지 일반화하지 않으며 정상 baseline부터 반드시 재검증. artifact SHA256 `c9c5cc1fedd38e7f001fc348e6464fb2f941d2cf98284e8eda9a75f7b3a08617`, 패키지 복구 및 권한 79→80 PASS.
+- 검사기 baseline 강화: 최대30초 동안 현재 title=pathHead, 실제 articlePresent/playing/visible/!readonly/!reconnecting/유효 digest가 함께 충족될 때만 native freeze 시작. 처음/마지막 후보와 대기 샘플 수/경과 기록, 30초 내 못 얻으면 FAIL. freeze 이후 기존 12초, article/path digest·서버 progress/moves 및 healthy 기준 동일, 추가로 ready predicate 확인. 원본 실패를 무효로 하지 않으며 제품·SQL·게임 규칙 변경 없음. 관련 단위검사31/31, 전체 JS1016/1016, 실제 브라우저 검증은 이후 B8L-only CI.
+- Q4G/Q4P 두 60초 고정 비교 셀 원본 digest/independent audit PASS, 같은 source/package/plan+48 아이템/112 이동/16 패링. 자기 공격 완료→방어 STATE 시작 중앙 58.5→0ms, 제출 slack 중앙1195.5→1367ms/최소913→1263ms, 16쌍 중14쌍이 전체 공격 완료 전 시작. DB peak292.922→295.227MiB(오히려 소폭 상승, 선택 비교로 확대 금지). Q6G 원본 독립 audit PASS(48/112/16, 중앙32ms 대기, slack1361ms, 최소1307ms, peak335.516MiB), Q6P 최종 아직 미확인. 20분 실패/운영 pool4/Release HOLD.
+
 ## 2026-12-16 B8L 재검사 원인 분리 및 새 경고 locator 수정
 
 기준 커밋 `4e964e2f1a00500184fedf183905f9068ebcf1fc`; gameplay source `4b6b6c84bf199b5273babd6d4c80ca6c51e4a201`, Actions `49821107275`.
