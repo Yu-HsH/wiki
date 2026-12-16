@@ -37,6 +37,27 @@ export function auditControlledReport(report){
     check('source grant was unconsumed and held',a.before.consumed_at===null&&a.before.consumed_receipt_id===null&&[0,1].includes(a.before.slot_index));
     check('fixed source and item',a.before.source_round===a.round&&a.after.item_id===(attacker?'ink':op)&&a.after.base_tier==='normal'&&a.operation===op,tuple);
   }
+  const parryDiagnostic=c.parryDiagnostic??null,parryResponseMode=c.parryResponseMode??'global';
+  const parryTimings=c.rounds.filter(r=>r.round%2===0).flatMap(r=>(r.pairTimings??[]).map(t=>({round:r.round,barrierAtMs:r.attackCompletedAtMs,...t})));
+  if(parryDiagnostic!==null){
+    check('explicit diagnostic-only response mode',smoke&&['global','pair'].includes(parryDiagnostic)&&
+      parryResponseMode===parryDiagnostic&&report.workload.parryDiagnostic===parryDiagnostic&&
+      report.workload.parryResponseMode===parryResponseMode&&!d.selectionEligible);
+    check('one pair timing per parry target',parryTimings.length===Math.ceil(rounds/2)*8&&
+      new Set(parryTimings.map(t=>[t.round,t.group,t.targetActor].join(':'))).size===Math.ceil(rounds/2)*8);
+    for(const t of parryTimings){
+      const tuple=[t.round,t.group,t.targetActor].join(':');
+      check('pair timing identity and ordering',t.targetActor===(t.sourceActor+4)%8&&
+        [t.attackStartedAtMs,t.attackCompletedAtMs,t.barrierAtMs,t.defenseReadStartedAtMs,t.defenseReadCompletedAtMs,
+          t.warningObservedAtMs,t.defenseSubmittedAtMs,t.defenseCompletedAtMs,t.dueAtMs,t.warningDueAtMs].every(Number.isFinite)&&
+        t.attackStartedAtMs<=t.attackCompletedAtMs&&t.attackCompletedAtMs<=t.defenseReadStartedAtMs&&
+        t.defenseReadStartedAtMs<=t.defenseReadCompletedAtMs&&t.defenseReadCompletedAtMs<=t.warningObservedAtMs&&
+        t.warningObservedAtMs<=t.defenseSubmittedAtMs&&t.defenseSubmittedAtMs<=t.defenseCompletedAtMs&&
+        t.attackCompletedAtMs<=t.barrierAtMs&&(parryResponseMode!=='global'||t.barrierAtMs<=t.defenseReadStartedAtMs)&&
+        t.warningPresent===true&&t.canParry===true&&t.childId&&t.resultCode==='PARRY_ACCEPTED'&&
+        t.warningDueAtMs===t.dueAtMs,tuple);
+    }
+  }
   const actions=d.commands.filter(x=>x.phase==='active'&&x.controlled);
   check('one command per assigned grant',actions.length===expectedItems&&new Set(actions.map(x=>x.controlled.grant)).size===expectedItems);
   check('one receipt per item action',new Set(actions.map(x=>x.receiptId)).size===expectedItems&&actions.every(x=>x.receiptId&&x.requestId));
@@ -93,7 +114,15 @@ export function auditControlledReport(report){
     d.status==='controlled_completed'&&d.controlledSelectionEligible===true&&d.selectionScope==='fixed-normal-ink-parry-correction-only');
   return {passed:!failures.length,smoke,naturalQualified:false,scope:'Fixed normal ink/parry/correction traffic only',
     sourceCommit:report.sourceCommit,packageSha256:report.releasePackage?.packageSha256,
-    planSha256:p.sha256,pool:report.workload.pool,failures,counts:{assignments:c.assignments.length,items:actions.length,moves:goodMoves.length,
+    planSha256:p.sha256,pool:report.workload.pool,parryDiagnostic,parryResponseMode,
+    parryTiming:{pairs:parryTimings.length,warningMissing:parryTimings.filter(t=>t.warningPresent===false).length,
+      warningClosed:parryTimings.filter(t=>t.warningPresent===true&&t.canParry===false).length,
+      defenseBeforeOtherAttacksComplete:parryTimings.filter(t=>Number.isFinite(t.barrierAtMs)&&t.defenseReadStartedAtMs<t.barrierAtMs).length,
+      ownAttackToDefenseReadMs:summary(parryTimings.map(t=>t.defenseReadStartedAtMs-t.attackCompletedAtMs)),
+      defenseReadMs:summary(parryTimings.map(t=>t.defenseReadCompletedAtMs-t.defenseReadStartedAtMs)),
+      dueSlackAtDefenseSubmitMs:summary(parryTimings.map(t=>t.dueAtMs-t.defenseSubmittedAtMs)),
+      parryClosedCommands:actions.filter(x=>x.operation==='parry'&&x.code==='PARRY_CLOSED').length},
+    failures,counts:{assignments:c.assignments.length,items:actions.length,moves:goodMoves.length,
       allGrants:ledger.length,itemStrata:strata,moveStrata},metrics:{peakMemoryMiB:memory.length?Math.max(...memory):null,
       movementActionMs:summary(goodMoves.map(x=>x.actionMs)),movementDocumentReadyMs:summary(goodMoves.map(x=>x.documentReadyMs)),
       itemActionMs:Object.fromEntries(Object.keys(expectedCodes).map(k=>[k,summary(actions.filter(x=>x.operation===k).map(x=>x.actionMs))])),
@@ -105,6 +134,7 @@ export function compareControlledReports(reports){
   const failures=[];const check=(name,ok)=>{if(!ok)failures.push(name);};
   check('both independently pass',audits.every(x=>x.passed&&!x.smoke));
   check('pool4 and pool6',audits[0].pool===4&&audits[1].pool===6);
+  check('non-diagnostic registered response mode',audits.every(x=>x.parryDiagnostic===null&&x.parryResponseMode==='global'));
   check('same source/package/plan',audits[0].sourceCommit===audits[1].sourceCommit&&audits[0].packageSha256===audits[1].packageSha256&&audits[0].planSha256===audits[1].planSha256);
   check('same actual item strata',equalMap(audits[0].counts.itemStrata,audits[1].counts.itemStrata));
   check('same actual movement strata',equalMap(audits[0].counts.moveStrata,audits[1].counts.moveStrata));

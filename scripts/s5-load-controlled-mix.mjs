@@ -35,6 +35,25 @@ export function controlledPlan(seconds){
   return plan;
 }
 
+// Both arms issue the same attacks concurrently. Only the earliest point at
+// which a target may request its own STATE differs. Attack acceptance plus
+// the attacker's normal post-action refresh are unchanged in both arms.
+// Pair mode drains in-flight work on failure before propagating the failure.
+export async function runControlledParryWave({mode,attacks,attack,defend,onAllAttacks}){
+  assert.ok(['global','pair'].includes(mode));
+  const pending=attacks.map(async assignment=>attack(assignment));
+  const barrier=Promise.all(pending).then(receipts=>{onAllAttacks();return receipts;});
+  if(mode==='global'){
+    const receipts=await barrier;
+    await Promise.all(receipts.map(defend));
+  }else{
+    const reactions=pending.map(receipt=>receipt.then(defend));
+    const settled=await Promise.allSettled([barrier,...reactions]);
+    const failed=settled.find(x=>x.status==='rejected');
+    if(failed)throw failed.reason;
+  }
+}
+
 export function prepareControlledMix({fixtures,actors,out,report,Connection,q,perform,save}){
   const e=process.env;
   assert.deepEqual([e.GITHUB_ACTIONS,e.GITHUB_EVENT_NAME,e.GITHUB_REPOSITORY,e.GITHUB_REF,
@@ -49,8 +68,12 @@ export function prepareControlledMix({fixtures,actors,out,report,Connection,q,pe
   assert.equal(fixtures.length,2);assert.equal(actors.length,16);
   assert.ok(fixtures.every(f=>f.users.length===8));
   const plan=controlledPlan(Number(e.S5_DUAL_SECONDS));
+  const parryDiagnostic=e.S5_CONTROLLED_PARRY_DIAGNOSTIC||null;
+  assert.ok(parryDiagnostic===null||['global','pair'].includes(parryDiagnostic));
+  assert.ok(parryDiagnostic===null||plan.seconds===60,'Paired diagnostic must stay within pre-registered smoke duration');
+  const parryResponseMode=parryDiagnostic??'global';
   const evidence=out.controlledMix={version:1,scenario:CONTROLLED_SCENARIO,plan,
-    naturalQualification:false,scope:plan.scope,status:'prepared',rounds:[],assignments:[],
+    naturalQualification:false,scope:plan.scope,parryDiagnostic,parryResponseMode,status:'prepared',rounds:[],assignments:[],
     actionReceipts:[],errors:[],finalChecks:null,qualified:false,
     changes:{columns:['ink_product_engine.ink_grants_v1.item_id','ink_product_engine.ink_grants_v1.base_tier'],
       oncePerNaturallyIssuedGrant:true,insertedGrants:0,deletedGrants:0,clearedHands:0,reusedGrants:0,
@@ -59,7 +82,8 @@ export function prepareControlledMix({fixtures,actors,out,report,Connection,q,pe
       'Assignment replaces item/tier on still-unconsumed synthetic grants. It intentionally controls fixture data and cannot turn a previous natural mixed-load failure into a pass.',
       'One extra persistent local SQL connection performs the bounded fixture assignment and ledger reads; its overhead and memory remain in both conditions.',
       'The ordinary movement schedule has a fixed count per actor. Last natural supply remains untouched; natural terminal settlement still runs at the original 20-minute deadline.',
-      'The script never retries an action or rerolls a grant. Any missing supply, failed command, missed parry window, unmatched item stratum or full-minute gap blocks this controlled gate.']};
+      'The script never retries an action or rerolls a grant. Any missing supply, failed command, missed parry window, unmatched item stratum or full-minute gap blocks this controlled gate.',
+      ...(parryDiagnostic?['Diagnostic-only 60s: global waits for every attack (including post-action refresh), pair reads STATE after its own accepted attack and refresh, corrections unchanged. No release or pool selection qualification. Client clocks/receipts do not identify exact server receive/lock timing.']:[])]};
   const connection=new Connection('controlled-grant-fixture');
   const used=new Set(),attempted=new Set(),abort=new AbortController();
   const sessions=fixtures.map(f=>q(f.session)+'::uuid').join(',');
@@ -172,31 +196,48 @@ export function prepareControlledMix({fixtures,actors,out,report,Connection,q,pe
         assert.ok(Date.now()<=attackAtMs+1500,'No accumulated catch-up burst after a slow fixture assignment');
         await waitUntil(attackAtMs);entry.status='actions';
         const attacks=assignments.filter(x=>x.operation==='attack');
-        const attackReceipts=await Promise.all(attacks.map(async x=>{
+        const defenses=assignments.filter(x=>x.operation!=='attack');
+        const timings=entry.pairTimings=attacks.map(x=>({group:x.grp,sourceActor:x.actor,targetActor:(x.actor+4)%8}));
+        const attack=async x=>{
           const source=actorFor(x.grp,x.actor),target=actorFor(x.grp,(x.actor+4)%8);
+          const timing=timings.find(t=>t.group===x.grp&&t.sourceActor===x.actor);
+          timing.attackStartedAtMs=Date.now();
           const targetId=target.session.snapshot().self.participantId;
           const result=await act(x,{grantId:x.after.grant_id,targetIds:[targetId]},attackAtMs);
           assert.equal(result.children?.length,1);assert.equal(result.children[0].targetParticipantId,targetId);
           assert.equal(result.tier,'normal');assert.ok(Number.isFinite(Date.parse(result.dueAt)));
-          return {source,target,assignment:x,receipt:result};
-        }));
-        entry.attackCompletedAtMs=Date.now();
-        const defenses=assignments.filter(x=>x.operation!=='attack');
-        if(round%2===1)await waitUntil(Math.max(...attackReceipts.map(x=>Date.parse(x.receipt.dueAt)))+100);
-        await Promise.all(defenses.map(async x=>{
-          const a=actorFor(x.grp,x.actor),attack=attackReceipts.find(y=>y.target===a);assert.ok(attack);
+          Object.assign(timing,{attackCompletedAtMs:Date.now(),dueAtMs:Date.parse(result.dueAt),childId:result.children[0].childId});
+          return {source,target,assignment:x,receipt:result,timing};
+        };
+        const onAllAttacks=()=>{entry.attackCompletedAtMs=Date.now();};
+        const defend=async attack=>{
+          const {target:a,timing}=attack;
+          const x=defenses.find(y=>y.grp===a.f.group&&y.actor===a.i);assert.ok(x);
+          timing.defenseReadStartedAtMs=Date.now();
           a.stateSource='controlled-defense';await a.readState({trailing:true});
+          timing.defenseReadCompletedAtMs=Date.now();
           if(x.operation==='parry'){
             const childId=attack.receipt.children[0].childId;
             const warning=a.session.snapshot().warnings.find(w=>w.childId===childId);
+            Object.assign(timing,{warningPresent:!!warning,canParry:warning?.canParry??false,
+              warningDueAtMs:warning?.dueAt??null,warningObservedAtMs:Date.now()});
             assert.ok(warning?.canParry,'Real pending attack warning must admit parry');
             assert.equal(warning.parryGrantId,x.after.grant_id);
-            const warningObservedAtMs=Date.now();
+            const warningObservedAtMs=timing.warningObservedAtMs;
+            timing.defenseSubmittedAtMs=Date.now();
             const result=await act(x,{childId},warningObservedAtMs,{childId,warningObservedAtMs,warningDueAtMs:warning.dueAt});
+            timing.defenseCompletedAtMs=Date.now();timing.resultCode=result.code;
             assert.equal(result.childId,childId);
           }else await act(x,{grantId:x.after.grant_id},Date.parse(attack.receipt.dueAt)+100,
             {childId:attack.receipt.children[0].childId});
-        }));
+        };
+        if(round%2===0){
+          await runControlledParryWave({mode:parryResponseMode,attacks,attack,defend,onAllAttacks});
+        }else{
+          const attackReceipts=await Promise.all(attacks.map(attack));onAllAttacks();
+          await waitUntil(Math.max(...attackReceipts.map(x=>Date.parse(x.receipt.dueAt)))+100);
+          await Promise.all(attackReceipts.map(defend));
+        }
         entry.ledger=await ledger(assignments);entry.status='completed';entry.completedAtMs=Date.now();save();
       }
       evidence.status='actions_completed';

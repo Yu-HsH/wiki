@@ -48,6 +48,7 @@ export async function dualRooms({fixtures,report,callRpc,admin,until,q,sqlAsync,
   const smoke=seconds===60,players=Number(e.S5_TOPOLOGY[0]),rooms=Number(e.S5_TOPOLOGY[2]);
   const controlledMode=e.S5_DUAL_CONTROLLED==='1';
   assert.ok(!e.S5_DUAL_CONTROLLED||controlledMode);
+  assert.ok(!e.S5_CONTROLLED_PARRY_DIAGNOSTIC||controlledMode&&smoke);
   if(controlledMode){
     assert.equal(e.S5_TOPOLOGY,'8x2');assert.equal(e.S5_DUAL_ARM,'readonly_sql');
     assert.equal(report.releasePackage?.state,'installed');
@@ -628,7 +629,8 @@ export async function dualRooms({fixtures,report,callRpc,admin,until,q,sqlAsync,
       controlled=prepareControlledMix({fixtures,actors,out,report,Connection,q,perform,save});
       report.mode='packaged-controlled-multiroom-http-realtime';
       Object.assign(report.workload,{naturalItemsOnly:false,controlledScenario:controlled.plan.scenario,
-        controlledPlanSha256:controlled.plan.sha256,itemCatalog:['ink','parry','correction'],
+        controlledPlanSha256:controlled.plan.sha256,parryDiagnostic:controlled.evidence.parryDiagnostic,
+        parryResponseMode:controlled.evidence.parryResponseMode,itemCatalog:['ink','parry','correction'],
         itemAttemptIntervalMs:null,controlledSupplyIntervalMs:25000,
         movesPerActor:controlled.plan.movesPerActor,selectionScope:controlled.plan.scope});
       report.limitations.push(...controlled.evidence.limitations);

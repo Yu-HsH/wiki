@@ -1,3 +1,12 @@
+## 2026-12-16 브라우저 재검증 승인 반영 및 패링 응답 경로 진단
+
+기준 커밋 `528264c0d2d27ddc63192f1f2d7cb4a17c758557`, Actions `49820477878` (B8L 시작 전 실패).
+
+- 조사 브랜치 전용 커밋으로 accessible 버튼 locator 17개 검사를 반영했다. CI source 검증은 통과했지만 disposable Supabase DB77 시작 시 registry rate limit 및 host 54322 포트 충돌, 기존 retry 분기에서 `rg: command not found`로 중단되었다. 실제 B8L 게임은 시작하지 않았으며 DB패키지 적용도 skipped; 기존 15분 실패는 그대로 유지한다.
+- 시작 전 실패에만 적용하는 기존 1회 재시도를 기본 GNU `grep -Eq`로 변경하고 registry rate limit을 명시적으로 분류한다. 조사 CI 동시 job 상한 2로 제한한다. 시작 이후 실험, fixture, 판정, 운영 코드 변경 없음.
+- 패링 진단 사전등록 `[s5-release-parry-diagnostic]`: B8L 15분 재검사 + Q4G/Q4P/Q6G/Q6P 각 60초, 같은 2방×8명·기존 등록 plan·패키지·정상 공격/방어/이동의 실제 경로. Global은 공격 8개 모두의 post-action refresh 완료 뒤 방어 STATE, Pair는 자기 대상 공격의 같은 완료 뒤 방어 STATE. 정정 라운드 unchanged. 실제 경고 필수/동일 grant/동일 마감/1회 제출/수락/원장 조건 유지. per-pair 완료 시점·STATE 읽기·경고 여부·제출 잔여시간 기록. 서버 lock/receive 시점은 직접 증명하지 못한다.
+- 각 Q 셀은 진단 전용이며 과거 원본 P4L/P6L 실패를 덮어쓰거나 풀 선택 및 20분 성능 합격으로 승격하지 않는다. 두 방식이 같은 source에서 60초 통과해도 round18 장시간 실패의 재현/해결 확인은 아니다. 실측 후 별도 장시간 pair 진단은 결과와 사용자 승인 범위에 따라 검토. main·운영 DB·pool은 변경하지 않는다.
+
 ## 2026-12-16 최종 장시간 검사 재개 — B8L 이름 오류와 P4L/P6L 패링 실패 확인
 
 기준 커밋 `e30845dae316d776a36797cdf4b72423a9e217fc`, Actions `49807639421`.

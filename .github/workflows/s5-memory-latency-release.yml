@@ -27,6 +27,7 @@ jobs:
     timeout-minutes: 50
     strategy:
       fail-fast: false
+      max-parallel: 2
       matrix:
         include: >-
           ${{ fromJSON(
@@ -34,6 +35,12 @@ jobs:
             '[{"cell":"P4L","mode":"controlled","pool":"4","seconds":"1200"},
               {"cell":"P6L","mode":"controlled","pool":"6","seconds":"1200"},
               {"cell":"B8L","mode":"sustained","pool":"6"}]' ||
+            contains(github.event.head_commit.message, '[s5-release-parry-diagnostic]') &&
+            '[{"cell":"B8L","mode":"sustained","pool":"6"},
+              {"cell":"Q4G","mode":"controlled","pool":"4","seconds":"60","parry":"global"},
+              {"cell":"Q4P","mode":"controlled","pool":"4","seconds":"60","parry":"pair"},
+              {"cell":"Q6G","mode":"controlled","pool":"6","seconds":"60","parry":"global"},
+              {"cell":"Q6P","mode":"controlled","pool":"6","seconds":"60","parry":"pair"}]' ||
             contains(github.event.head_commit.message, '[s5-release-sustained]') &&
             '[{"cell":"B8L","mode":"sustained","pool":"6"}]' ||
             contains(github.event.head_commit.message, '[s5-release-browser]') &&
@@ -58,6 +65,7 @@ jobs:
       S5_VALIDATION_DB_VARIANT: 'memory-latency-release'
       S5_DUAL_ROOMS: ${{ matrix.mode == 'controlled' && '1' || '' }}
       S5_DUAL_CONTROLLED: ${{ matrix.mode == 'controlled' && '1' || '' }}
+      S5_CONTROLLED_PARRY_DIAGNOSTIC: ${{ matrix.parry || '' }}
       S5_DUAL_SECONDS: ${{ matrix.seconds || '' }}
       S5_DUAL_ARM: ${{ matrix.mode == 'controlled' && 'readonly_sql' || '' }}
       S5_TOPOLOGY: ${{ matrix.mode == 'controlled' && '8x2' || '' }}
@@ -81,7 +89,7 @@ jobs:
         run: |
           set -euo pipefail
           node scripts/s5-roulette-db78-rehearsal.mjs --check-only
-          node --test tests/s5SustainedItemLocator.test.js
+          node --test tests/s5SustainedItemLocator.test.js tests/s5ControlledParryWave.test.js
           for file in scripts/s5-release-package*.mjs scripts/s5-load-controlled-*.mjs scripts/s5-load-dual-rooms.mjs scripts/s5-mixed-profile-ci.mjs scripts/s5-mixed-maintenance.mjs scripts/verify-s5-duel-v4-browser-ci.mjs scripts/verify-s5-sustained-play-check.mjs; do node --check "$file"; done
           test "$(git hash-object components/group-items-jungle/GroupItemsJungle.jsx)" = '89725060d76e9d2bb0d27add1343a5086bf6eba6'
           if [[ "$LOAD_CELL" == J ]]; then
@@ -95,7 +103,7 @@ jobs:
           startup_log="$(mktemp)"
           trap 'rm -f "$startup_log"' EXIT
           if ! npx --no-install supabase start --yes --exclude vector 2>&1 | tee "$startup_log"; then
-            if rg -q 'failed to bind host port .*:5432[0-9]/tcp: address already in use|Bus error \(core dumped\)' "$startup_log"; then
+            if grep -Eq 'failed to bind host port .*:5432[0-9]/tcp: address already in use|Bus error \(core dumped\)|error from registry: Rate exceeded' "$startup_log"; then
               echo '::warning::Disposable stack startup failed before any experiment; retrying startup once.'
               npx --no-install supabase stop --no-backup
               sleep 30

@@ -94,3 +94,12 @@ P4L/P6L은 각 먹물 384·패링 192·정정 192의 768개 소비, 일반 이�
 검사기의 `Promise.all(attacks)`는 8개 공격의 `perform` 완료를 기다리고 이후에야 8개 방어의 STATE 조회 및 반응을 시작한다. 실패 라운드의 공격 barrier 988/1362ms. P4L의 유일한 거절은 warning을 본 시점에 75ms가 남고 action 응답에 268ms가 걸렸다. P6L의 네 거절은 제출 시 남은 시간이 75/9/16/-11ms였고, 한 참가자는 pending warning을 받지 못했다. 실제 응답 수치만으로 DB가 정확히 언제 명령을 수신/잠금 획득했는지는 확정하지 않는다. 전역 barrier와 혼합 요청 지연이 함께 영향을 줬을 가능성이 있어 같은 조건의 유리한 결과를 찾는 반복이나 규칙·시간창 확장은 하지 않는다.
 
 다음 진단 후보: 공격 wave·자연 보급/효과/경기 시계·공개 API·수락 수·패링 시간창은 그대로 두고, 상대별 실제 경고를 즉시 독립 관측하도록 검사기만 분리. 경고 관측→제출→서버 영수증 시간과 상태 조회/대기·실패 코드를 명시 기록하고 원래 barrier 조건과 짧은 집중 원인 검사를 먼저 대조한다. 이 새 진단은 기존 P4L/P6L 합격으로 치환할 수 없으며, 실제 지연으로 창을 넘긴 요청을 수락 처리하거나 재시도하지 않는다. 자연 강화 룰렛 커버리지와 운영 풀4는 계속 보류한다.
+
+
+### 승인 후 재개: 별도 B8L 시작 실패 및 패링 진단 사전등록
+
+- `528264c0d2d27ddc63192f1f2d7cb4a17c758557` B8L-only Actions `49820477878`: locator 17개/source 확인 성공, 실제 DB77 시작 단계 registry rate exceeded → 54322 bind 충돌 → 기존 retry의 `rg` 미설치로 실패. 제품·패키지 workload 미실행. 과거 B8L 원본 실패 및 그 증거는 보존한다.
+- 기존 startup-only retry 분기 `grep -Eq`, registry rate exceeded 명시적 분류 및 CI matrix 최대 동시 2개. 이 단계는 실험 시작 전이며, 실제 workload는 retry하지 않는다.
+- 새 진단 `[s5-release-parry-diagnostic]`: B8L + Q4G/Q4P/Q6G/Q6P. 각 Q는 고정 60초 (3 round, 48 item, 112 movement, 2×8명, pool4/6) 동일 plan SHA. G=기존 8 공격 완료 장벽, P=각 공격의 동일 승인/후속 refresh 완료 이후 상대의 기존 STATE 경로 시작. Correction round는 공통으로 전체 공격 완료 후 가장 늦은 due+100ms를 기다린다. 공격 제출 시각, 게이트, recipient, 아이템, 1회 제출, 실제 warning/child/grant, 서버 due, ledger 및 이동 검증은 그대로다.
+- 새 per-pair 증거: 공격 시작/완료, 전체 공격 완료, 방어 STATE 시작/완료, warning 존재와 canParry, due/관측/제출/완료, 결과; 실패하면 기존 raw command/receipt와 함께 보존. Pair arm은 다른 pair의 in-flight 작업을 끝까지 수집하되 재시도 없이 실패를 전파한다. 5개 단위검사는 global barrier, 독립 반응, 공격 실패 시 방어 금지, 방어 실패/no retry, plan 일치 확인.
+- **선택 불가/진단 전용**: Q 셀은 게임 규칙/시간을 바꾸지 않고 60초 gate를 통과하는지 확인하는 별도 실험이다. P4L/P6L 20분 실패는 현재 판정. 서버 실제 수신/잠금 시점 및 ~7.5분 이후 누적 부하와 동일한 재현은 하지 못하므로 Q 결과로 장시간 성공 또는 원인 확정 주장을 하지 않는다. Pool4/운영 승인 HOLD.
